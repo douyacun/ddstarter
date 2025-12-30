@@ -1,0 +1,19 @@
+env: debug
+server_addr: 127.0.0.1:8080
+log:
+  level: debug
+cf_mysql:
+  host: 127.0.0.1
+  port: 3306
+  user: root
+  password: 123456
+  db_name: go_admin_prime
+redis:
+  addr: 127.0.0.1
+  port: 6379
+  password:
+middleware:
+  auth:
+    jwt_skip_paths: [ "/api/v1/captcha/id", "/api/v1/captcha/image", "/api/v1/login" ]
+    casbin_skip_paths: [ "/api/v1/current/*" ]
+    
