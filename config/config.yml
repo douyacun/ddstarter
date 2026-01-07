@@ -1,8 +1,9 @@
+# 本地 debug 测试 test 线上 prod
 env: debug
 server_addr: 127.0.0.1:8080
 log:
   level: debug
-cf_mysql:
+mysql:
   host: 127.0.0.1
   port: 3306
   user: root
@@ -14,6 +15,8 @@ redis:
   password:
 middleware:
   auth:
+    # jwt 跳过验证的路径
     jwt_skip_paths: [ "/api/v1/captcha/id", "/api/v1/captcha/image", "/api/v1/login" ]
-    casbin_skip_paths: [ "/api/v1/current/*" ]
+    # api接口权限跳过验证的路径
+    casbin_skip_paths: [ "/api/v1/current/*", "api/v1/common/*" ]
     
