@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Tree } from 'antd';
-import { fetchMenu } from '../../../../../../cf_admin_react/src/services/system/menu';
+import { fetchMenu } from '@/services/system/menu';
 import { convertTreeData } from '@/utils/util';
 
 type MenuTreeProps = {

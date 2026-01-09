@@ -3,9 +3,9 @@ import React, {useRef} from 'react';
 import {useIntl, useModel} from 'umi';
 import {Tabs, message, Col, Row, Space, Tag} from 'antd';
 import {ProForm, ProFormText, ProFormSwitch, ProFormTextArea} from '@ant-design/pro-components';
-import {updateCurrentUser, updateCurrentPassword} from '../../../../../cf_admin_react/src/services/system/login';
 import {Util} from '@/utils';
 import type {ProFormInstance} from '@ant-design/pro-components';
+import {updateCurrentPassword, updateCurrentUser} from "@/services/system/login";
 
 const Profile: React.FC = () => {
   const intl = useIntl();
@@ -41,8 +41,8 @@ const Profile: React.FC = () => {
             wrapperCol={{span: 16}}
             submitter={{
               searchConfig: {
-                submitText: intl.formatMessage({id: 'button.save'}),
-                resetText: '',
+                submitText: "保存",
+                resetText: '重置',
               },
               render: (props, doms) => {
                 return (
@@ -93,11 +93,24 @@ const Profile: React.FC = () => {
               name="email"
               label={intl.formatMessage({id: 'pages.system.user.form.email'})}
               placeholder={intl.formatMessage({id: 'pages.system.user.form.email.placeholder'})}
+              rules={[
+                {
+                  type: 'email',
+                  message: '请输入正确的邮箱格式！',
+                },
+              ]}
             />
             <ProFormText
               name="phone"
               label={intl.formatMessage({id: 'pages.system.user.form.phone'})}
               placeholder={intl.formatMessage({id: 'pages.system.user.form.phone.placeholder'})}
+              rules={[
+                {
+                  // 正则表达式：1开头，第二位是3-9，后面跟着9位数字
+                  pattern: /^1[3-9]\d{9}$/,
+                  message: '手机号格式不正确！',
+                },
+              ]}
             />
             <ProFormTextArea
               name="remark"
@@ -155,10 +168,14 @@ const Profile: React.FC = () => {
                 );
                 return false;
               }
+              const oldPassword = await Util.hashPassword(values.old_password);
+              const newPassword = await Util.hashPassword(values.new_password);
+
               await updateCurrentPassword({
-                old_password: Util.md5(values.old_password),
-                new_password: Util.md5(values.new_password),
+                old_password: oldPassword,
+                new_password: newPassword,
               });
+
               message.success(intl.formatMessage({id: 'component.message.success.save'}));
               securityFormRef.current?.resetFields();
               return true;

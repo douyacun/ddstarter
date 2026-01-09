@@ -85,12 +85,12 @@ const Menu: React.FC = () => {
       width: 160,
       key: 'code', // Query field name
     },
-    {
-      title: intl.formatMessage({ id: 'pages.system.menu.form.sequence' }),
-      dataIndex: 'sequence',
-      width: 120,
-      search: false,
-    },
+    // {
+    //   title: intl.formatMessage({ id: 'pages.system.menu.form.sequence' }),
+    //   dataIndex: 'sequence',
+    //   width: 120,
+    //   search: false,
+    // },
     {
       title: intl.formatMessage({ id: 'pages.system.menu.form.type' }),
       dataIndex: 'type',
@@ -140,6 +140,7 @@ const Menu: React.FC = () => {
     {
       title: intl.formatMessage({ id: 'pages.table.column.operation' }),
       valueType: 'option',
+      fixed: 'right', // 固定在右侧
       key: 'option',
       width: 130,
       render: (_, record) => (
@@ -189,6 +190,7 @@ const Menu: React.FC = () => {
         search={{
           labelWidth: 'auto',
         }}
+        scroll={{ x: 'max-content'}}
         pagination={false}
         options={{
           density: true,

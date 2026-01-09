@@ -10,6 +10,7 @@ import {Util, Auth} from '@/utils';
 import type {ProFormInstance} from '@ant-design/pro-components';
 import {HOST} from '@/services';
 import Footer from '@/components/Footer';
+import {hashPassword} from "@/utils/util";
 
 const Login: React.FC = () => {
   const {initialState, setInitialState} = useModel('@@initialState');
@@ -43,11 +44,9 @@ const Login: React.FC = () => {
   };
 
   const handleSubmit = async (values: API.LoginForm) => {
-    let errMsg = intl.formatMessage({id: 'pages.login.failure', defaultMessage: '登录失败'});
-
     try {
       values.captcha_id = captchaID;
-      values.password = Util.md5(values.password + "CF");
+      values.password = await hashPassword(values.password);
       const result = await login({...values});
       if (result.success) {
         message.success(
@@ -66,22 +65,10 @@ const Login: React.FC = () => {
 
         const urlParams = new URL(window.location.href).searchParams;
         window.location.href = urlParams.get('redirect') || '/';
-
-        // if (!history) return;
-        // const { query } = history.location;
-        // const { redirect } = query as { redirect: string };
-        // history.push(redirect || '/');
         return;
       }
+    } catch (error) {}
 
-      message.error(errMsg);
-    } catch (error) {
-      const e = error as { data: API.ResponseResult<any> };
-      if (e.data.message) {
-        errMsg = e.data.message || '';
-      }
-      message.error(errMsg);
-    }
     formRef.current?.resetFields(['captcha_code']);
     fetchCaptchaID();
   };
@@ -106,15 +93,15 @@ const Login: React.FC = () => {
           logo={<img alt="logo" src="/logo.svg"/>}
           title={Settings.title?.toString()}
           subTitle={intl.formatMessage({id: 'pages.layouts.userLayout.title'})}
-          initialValues={{
-            username: 'admin',
-            password: '123456',
-          }}
           actions={null}
           submitter={{
             searchConfig: {
               submitText: intl.formatMessage({id: 'pages.login.submit', defaultMessage: '登录'}),
             },
+          }}
+          initialValues={{
+            username:"go-admin-prime",
+            password:"go-admin-prime",
           }}
           onFinish={async (values: API.LoginForm) => {
             await handleSubmit(values);

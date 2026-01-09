@@ -1,11 +1,4 @@
-import MD5 from 'md5';
-
-/**
- * The function exports a TypeScript implementation of the MD5 hashing algorithm for a given string.
- */
-export function md5(str: string) {
-  return MD5(str);
-}
+import bcrypt from 'bcryptjs';
 
 /**
  * The function sets the username in the local storage.
@@ -39,12 +32,12 @@ export function convertTreeData<T>(
     const dataItem = convertT
       ? convertT(item)
       : (item as {
-          id: string;
-          name: string;
-          parent_id?: string;
-          disabled?: boolean;
-          children: T[];
-        });
+        id: string;
+        name: string;
+        parent_id?: string;
+        disabled?: boolean;
+        children: T[];
+      });
 
     const treeItem: API.TreeItem = {
       id: dataItem.id,
@@ -62,4 +55,12 @@ export function convertTreeData<T>(
     treeData.push(treeItem);
   });
   return treeData;
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  const msgBuffer = new TextEncoder().encode(password);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  // 转换为 16 进制字符串
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 }

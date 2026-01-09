@@ -1,7 +1,7 @@
 import {useState, useEffect} from 'react';
 import type {SelectProps} from 'antd';
 import {Select} from 'antd';
-import {fetchRole} from '../../../../../../cf_admin_react/src/services/system/role';
+import {fetchRole} from '@/services/system/role';
 
 type RoleSelectProps = {
   value?: API.UserRole[];
@@ -31,7 +31,7 @@ const RoleSelect: React.FC<RoleSelectProps> = (props) => {
 
   useEffect(() => {
     if (props.value) {
-      setValues(props.value.map((item) => item.role_id!));
+      setValues(props.value.map((item: API.UserRole) => item.role_id!));
     } else {
       setValues([]);
     }

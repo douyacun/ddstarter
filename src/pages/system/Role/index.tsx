@@ -4,7 +4,7 @@ import { useIntl } from 'umi';
 import type { ProColumns, ActionType } from '@ant-design/pro-components';
 import { ProTable } from '@ant-design/pro-components';
 import { Space, Tag, message } from 'antd';
-import { fetchRole, delRole } from '../../../../../cf_admin_react/src/services/system/role';
+import { fetchRole, delRole } from '@/services/system/role';
 import RoleModal from './components/SaveForm';
 import { AddButton, EditIconButton, DelIconButton } from '@/components/Button';
 
@@ -27,7 +27,7 @@ interface State {
 
 const Role: React.FC = () => {
   const intl = useIntl();
-  const actionRef = useRef<ActionType>();
+  const actionRef = useRef<ActionType>(null);
   const addTitle = intl.formatMessage({ id: 'pages.system.role.add' });
   const editTitle = intl.formatMessage({ id: 'pages.system.role.edit' });
   const delTip = intl.formatMessage({ id: 'pages.system.role.delTip' });
@@ -113,6 +113,7 @@ const Role: React.FC = () => {
       title: intl.formatMessage({ id: 'pages.table.column.operation' }),
       valueType: 'option',
       key: 'option',
+      fixed: 'right', // 固定在右侧
       width: 130,
       render: (_, record) => (
         <Space size={2}>
@@ -157,6 +158,7 @@ const Role: React.FC = () => {
           fullScreen: true,
           reload: true,
         }}
+        scroll={{ x: 'max-content'}}
         dateFormatter="string"
         toolBarRender={() => [
           <AddButton

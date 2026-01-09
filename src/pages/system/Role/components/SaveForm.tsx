@@ -11,7 +11,7 @@ import {
 } from '@ant-design/pro-components';
 import type { ProFormInstance } from '@ant-design/pro-components';
 import MenuTree from './MenuTree';
-import { addRole, getRole, updateRole } from '../../../../../../cf_admin_react/src/services/system/role';
+import { addRole, getRole, updateRole } from '@/services/system/role';
 
 type RoleModalProps = {
   onSuccess: () => void;

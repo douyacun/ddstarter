@@ -11,6 +11,9 @@ import {
 import {Button, Tooltip, Popconfirm} from 'antd';
 import type {ButtonProps, PopconfirmProps} from 'antd';
 import {useMatch, useModel, useIntl} from 'umi';
+import {ProFormInstance} from "@ant-design/pro-components";
+import {Auth} from "@/utils";
+import {curry} from "lodash";
 
 export type AddButtonProps = ButtonProps & { code: string };
 
@@ -149,7 +152,11 @@ const EditIconButton: React.FC<EditIconButtonProps> = (props) => {
     </>
   );
 };
-export type ExportButtonProps = ButtonProps & { code: string };
+export type ExportButtonProps = ButtonProps & {
+  code: string,
+  url: string,
+  formRef: React.RefObject<ProFormInstance | undefined>
+};
 
 const ExportButton: React.FC<ExportButtonProps> = (props) => {
   const {initialState} = useModel('@@initialState');
@@ -158,10 +165,25 @@ const ExportButton: React.FC<ExportButtonProps> = (props) => {
   const code = initialState?.routePathCodeMap![match?.pathname!];
   const show = initialState!.flatMenus!.hasOwnProperty(`${code}.${props.code}`);
 
+  const onClick = () => {
+    // 1. 获取原始参数
+    let params: Record<string, any> = {
+      "token": Auth.getToken()
+    };
+    const query = props.formRef?.current?.getFieldsValue()
+    Object.keys(query).forEach((key) => {
+      if (query[key] !== undefined) {
+        params[key] = query[key];
+      }
+    });
+    const searchParams = new URLSearchParams(params);
+    window.open(props.url + "?" + searchParams, "_blank");
+  }
+
   return (
     <>
       {show && (
-        <Button icon={<UploadOutlined/>} type="primary" {...props} title={undefined}>
+        <Button icon={<UploadOutlined/>} type="primary" {...props} title={undefined} onClick={onClick}>
           {props.title
             ? props.title
             : intl.formatMessage({id: 'button.export', defaultMessage: '导出'})}
@@ -192,5 +214,6 @@ const ImportButton: React.FC<ImportButtonProps> = (props) => {
     </>
   );
 };
+
 
 export {AddButton, AddIconButton, DelIconButton, EditIconButton, ExportButton, ImportButton};

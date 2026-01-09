@@ -2,7 +2,7 @@ import React, {useState, useEffect, useRef} from 'react';
 import {useIntl} from 'umi';
 import {message, Modal} from 'antd';
 import type {ProFormInstance} from '@ant-design/pro-components';
-import {addMenu, getMenu, updateMenu} from '../../../../../../cf_admin_react/src/services/system/menu';
+import {addMenu, getMenu, updateMenu} from '@/services/system/menu';
 import MenuForm from './MenuForm';
 import ResourceForm from './ResourceForm';
 
@@ -91,7 +91,7 @@ const MenuModal: React.FC<MenuModalProps> = (props: MenuModalProps) => {
     >
       <MenuForm
         formRef={menuFormRef}
-        typeDisabled={(props.parentID ? false : true) || props.id ? true : false}
+        typeDisabled={!!((!props.parentID) || props.id)}
       />
       <ResourceForm formRef={resourceFormRef}/>
     </Modal>

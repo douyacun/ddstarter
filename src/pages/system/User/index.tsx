@@ -1,12 +1,12 @@
-import { PageContainer } from '@ant-design/pro-components';
-import React, { useRef, useReducer } from 'react';
-import { useIntl } from 'umi';
-import type { ProColumns, ActionType } from '@ant-design/pro-components';
-import { ProTable } from '@ant-design/pro-components';
-import { Space, Tag, message } from 'antd';
-import { fetchUser, delUser } from '../../../../../cf_admin_react/src/services/system/user';
+import {PageContainer} from '@ant-design/pro-components';
+import React, {useRef, useReducer} from 'react';
+import {useIntl} from 'umi';
+import type {ProColumns, ActionType} from '@ant-design/pro-components';
+import {ProTable} from '@ant-design/pro-components';
+import {Space, Tag, message} from 'antd';
+import {fetchUser, delUser} from '@/services/system/user';
 import UserModal from './components/SaveForm';
-import { AddButton, EditIconButton, DelIconButton } from '@/components/Button';
+import {AddButton, EditIconButton, DelIconButton} from '@/components/Button';
 
 enum ActionTypeEnum {
   ADD,
@@ -27,10 +27,10 @@ interface State {
 
 const User: React.FC = () => {
   const intl = useIntl();
-  const actionRef = useRef<ActionType>();
-  const addTitle = intl.formatMessage({ id: 'pages.system.user.add' });
-  const editTitle = intl.formatMessage({ id: 'pages.system.user.edit' });
-  const delTip = intl.formatMessage({ id: 'pages.system.user.delTip' });
+  const actionRef = useRef<ActionType>(null);
+  const addTitle = intl.formatMessage({id: 'pages.system.user.add'});
+  const editTitle = intl.formatMessage({id: 'pages.system.user.edit'});
+  const delTip = intl.formatMessage({id: 'pages.system.user.delTip'});
 
   const [state, dispatch] = useReducer(
     (pre: State, action: Action) => {
@@ -56,25 +56,25 @@ const User: React.FC = () => {
           return pre;
       }
     },
-    { visible: false, title: '' },
+    {visible: false, title: ''},
   );
 
   const columns: ProColumns<API.User>[] = [
     {
-      title: intl.formatMessage({ id: 'pages.system.user.form.username' }),
+      title: intl.formatMessage({id: 'pages.system.user.form.username'}),
       dataIndex: 'username',
       width: 160,
       key: 'username', // Query field name
     },
     {
-      title: intl.formatMessage({ id: 'pages.system.user.form.name' }),
+      title: intl.formatMessage({id: 'pages.system.user.form.name'}),
       dataIndex: 'name',
       ellipsis: true,
       width: 160,
       key: 'name', // Query field name
     },
     {
-      title: intl.formatMessage({ id: 'pages.system.user.form.roles' }),
+      title: intl.formatMessage({id: 'pages.system.user.form.roles'}),
       dataIndex: 'roles',
       width: 200,
       search: false,
@@ -93,18 +93,18 @@ const User: React.FC = () => {
       },
     },
     {
-      title: intl.formatMessage({ id: 'pages.system.user.form.status' }),
+      title: intl.formatMessage({id: 'pages.system.user.form.status'}),
       dataIndex: 'status',
       width: 130,
       key: 'status', // Query field name
       valueType: 'select',
       valueEnum: {
         [1]: {
-          text: intl.formatMessage({ id: 'pages.system.user.form.status.activated' }),
+          text: intl.formatMessage({id: 'pages.system.user.form.status.activated'}),
           status: 'Success',
         },
         [0]: {
-          text: intl.formatMessage({ id: 'pages.system.user.form.status.freezed' }),
+          text: intl.formatMessage({id: 'pages.system.user.form.status.freezed'}),
           status: 'Error',
         },
       },
@@ -113,38 +113,39 @@ const User: React.FC = () => {
         return (
           <Tag color={status === 1 ? 'success' : 'error'}>
             {status === 1
-              ? intl.formatMessage({ id: 'pages.system.user.form.status.activated' })
-              : intl.formatMessage({ id: 'pages.system.user.form.status.freezed' })}
+              ? intl.formatMessage({id: 'pages.system.user.form.status.activated'})
+              : intl.formatMessage({id: 'pages.system.user.form.status.freezed'})}
           </Tag>
         );
       },
     },
     {
-      title: intl.formatMessage({ id: 'pages.system.user.form.created_at' }),
+      title: intl.formatMessage({id: 'pages.system.user.form.created_at'}),
       dataIndex: 'created_at',
       valueType: 'dateTime',
       search: false,
       width: 180,
     },
     {
-      title: intl.formatMessage({ id: 'pages.system.user.form.updated_at' }),
+      title: intl.formatMessage({id: 'pages.system.user.form.updated_at'}),
       dataIndex: 'updated_at',
       valueType: 'dateTime',
       search: false,
       width: 180,
     },
     {
-      title: intl.formatMessage({ id: 'pages.table.column.operation' }),
+      title: intl.formatMessage({id: 'pages.table.column.operation'}),
       valueType: 'option',
       key: 'option',
       width: 130,
+      fixed: 'right', // 固定在右侧
       render: (_, record) => (
         <Space size={2}>
           <EditIconButton
             key="edit"
             code="edit"
             onClick={() => {
-              dispatch({ type: ActionTypeEnum.EDIT, payload: record });
+              dispatch({type: ActionTypeEnum.EDIT, payload: record});
             }}
           />
           <DelIconButton
@@ -154,7 +155,7 @@ const User: React.FC = () => {
             onConfirm={async () => {
               const res = await delUser(record.id!);
               if (res.success) {
-                message.success(intl.formatMessage({ id: 'component.message.success.delete' }));
+                message.success(intl.formatMessage({id: 'component.message.success.delete'}));
                 actionRef.current?.reload();
               }
             }}
@@ -175,7 +176,8 @@ const User: React.FC = () => {
         search={{
           labelWidth: 'auto',
         }}
-        pagination={{ pageSize: 10, showSizeChanger: true }}
+        scroll={{x: 'max-content'}}
+        pagination={{pageSize: 10, showSizeChanger: true}}
         options={{
           density: true,
           fullScreen: true,
@@ -187,7 +189,7 @@ const User: React.FC = () => {
             key="add"
             code="add"
             onClick={() => {
-              dispatch({ type: ActionTypeEnum.ADD });
+              dispatch({type: ActionTypeEnum.ADD});
             }}
           />,
         ]}
@@ -198,10 +200,10 @@ const User: React.FC = () => {
         title={state.title}
         id={state.id}
         onCancel={() => {
-          dispatch({ type: ActionTypeEnum.CANCEL });
+          dispatch({type: ActionTypeEnum.CANCEL});
         }}
         onSuccess={() => {
-          dispatch({ type: ActionTypeEnum.CANCEL });
+          dispatch({type: ActionTypeEnum.CANCEL});
           actionRef.current?.reload();
         }}
       />

@@ -87,11 +87,11 @@ const MenuForm: React.FC<MenuFormProps> = (props: MenuFormProps) => {
           label={intl.formatMessage({ id: 'pages.system.menu.form.description' })}
           colProps={{ span: 12 }}
         />
-        <ProFormDigit
-          name="sequence"
-          label={intl.formatMessage({ id: 'pages.system.menu.form.sequence' })}
-          colProps={{ span: 12 }}
-        />
+        {/*<ProFormDigit*/}
+        {/*  name="sequence"*/}
+        {/*  label={intl.formatMessage({ id: 'pages.system.menu.form.sequence' })}*/}
+        {/*  colProps={{ span: 12 }}*/}
+        {/*/>*/}
         <ProFormSwitch
           name="statusChecked"
           label={intl.formatMessage({ id: 'pages.system.menu.form.status' })}
