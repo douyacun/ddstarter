@@ -52,8 +52,7 @@ var GenModel = &cobra.Command{
 			"admin_role",
 			"admin_role_menu",
 			"admin_user_role",
-			"members",
-			"member_injurys",
+			"admin_user_login_log",
 		}
 		for _, tableName := range tableNames {
 			g.GenerateModel(tableName)

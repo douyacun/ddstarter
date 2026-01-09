@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/dchest/captcha"
 	"github.com/go-admin-prime/go_admin_prime/config"
@@ -34,11 +35,13 @@ func NewJwtMiddleware() {
 	// the jwt middleware
 	var err error
 	AuthMiddleware, err = jwt.New(&jwt.HertzJWTMiddleware{
-		Realm:       "cf project",
-		Key:         []byte("LJdVrf7taeYQrMUCVCHh"),
+		Realm:       "go-admin-prime",
+		Key:         []byte(config.App.Middleware.Jwt.Key),
 		Timeout:     24 * time.Hour,
 		MaxRefresh:  24 * time.Hour,
 		IdentityKey: identityKey,
+		// 可以在get请求中使用token来鉴权或者在请求头中 Authorization
+		TokenLookup: "query:token,header:Authorization",
 		PayloadFunc: func(data interface{}) jwt.MapClaims {
 			if v, ok := data.(*AdminUser); ok {
 				return jwt.MapClaims{
@@ -55,22 +58,40 @@ func NewJwtMiddleware() {
 		},
 		Authenticator: func(ctx context.Context, c *app.RequestContext) (interface{}, error) {
 			var loginVals entity.LoginForm
-			if err := c.BindAndValidate(&loginVals); err != nil {
+			if err = c.BindAndValidate(&loginVals); err != nil {
 				return "", jwt.ErrMissingLoginValues
 			}
 			cli.Logger.CtxDebugf(ctx, "login: %+v", loginVals)
+
 			if config.App.Env != "prod" {
 				if loginVals.CaptchaCode != "6666" && !captcha.VerifyString(loginVals.CaptchaId, loginVals.CaptchaCode) {
-					return "", errors.New("captcha code error")
+					return "", errors.New("验证码错误")
 				}
 			} else {
 				if !captcha.VerifyString(loginVals.CaptchaId, loginVals.CaptchaCode) {
-					return "", errors.New("captcha code error")
+					return "", errors.New("验证码错误")
 				}
 			}
 
 			username := loginVals.Username
 			password := loginVals.Password
+			accountLockKey := fmt.Sprintf("login:account:%s", username)
+			ipLockKey := fmt.Sprintf("login:ip:%s", c.ClientIP())
+
+			//- 失败限制：同一用户名连续失败5次后锁定30分钟
+			accountErrCount := int64(0)
+			if accountErrCount, err = cli.RedisClient.Incr(ctx, accountLockKey).Result(); err != nil {
+				cli.Logger.CtxErrorf(ctx, "jwt.Authenticator account.lock.incr err %v", err)
+			} else if accountErrCount == 1 {
+				_, _ = cli.RedisClient.Expire(ctx, accountLockKey, 30*time.Minute).Result()
+			} else if accountErrCount > 5 {
+				return nil, errors.New("重试次数过多，请30分钟后再试")
+			}
+
+			//- IP限制：同一IP连续失败10次后锁定1小时
+			if ipErrCount, _ := cli.RedisClient.Get(ctx, ipLockKey).Int64(); ipErrCount > 10 {
+				return nil, errors.New("重试次数过多，请1小时后再试")
+			}
 
 			adminUser, err := dao.AdminUser.GetByUserName(ctx, username)
 			if err != nil || adminUser == nil {
@@ -79,11 +100,28 @@ func NewJwtMiddleware() {
 			}
 
 			if strings.ToUpper(password) == adminUser.Password {
+				// 登录成功，释放锁
+				_, _ = cli.RedisClient.Del(ctx, accountLockKey).Result()
+				loginLog := &model.AdminUserLoginLog{
+					UserID: adminUser.ID,
+					IP:     c.ClientIP(),
+				}
+				// 记录登录日志ip
+				_ = dao.AdminUserLoginLog.Create(ctx, loginLog)
+
 				return &AdminUser{
 					Id: adminUser.ID,
 				}, nil
 			}
-			return nil, jwt.ErrFailedAuthentication
+
+			_, _ = cli.RedisClient.Incr(ctx, ipLockKey).Result()
+
+			// 密码错误
+			if accountErrCount >= 5 {
+				return nil, errors.Errorf("密码错误，请30分钟后再试")
+			} else {
+				return nil, errors.Errorf("密码错误,还可以输入%d次", 5-accountErrCount)
+			}
 		},
 		LoginResponse: func(ctx context.Context, c *app.RequestContext, code int, token string, time time.Time) {
 			utils.SuccessResp(c, utils.H{"access_token": token, "expires_at": time, "token_type": "Bearer"})
@@ -112,7 +150,7 @@ func Auth() app.HandlerFunc {
 		act := string(c.Request.Method())
 
 		//cli.Logger.CtxDebugf(ctx, "request.path %s, skipPaths: %v", c.Request.Path(), config.App.Middleware.Auth.SkipPaths)
-		if SkipPath(obj, config.App.Middleware.Auth.JwtSkipPaths) {
+		if SkipPath(obj, config.App.Middleware.Jwt.SkipPaths) {
 			c.Next(ctx)
 			return
 		}
@@ -165,12 +203,12 @@ func Auth() app.HandlerFunc {
 		ctx = context.WithValue(ctx, adminUserKey, adminUser)
 
 		// Casbin 鉴权
-		if SkipPath(obj, config.App.Middleware.Auth.CasbinSkipPaths) {
+		if SkipPath(obj, config.App.Middleware.Casbin.SkipPaths) {
 			c.Next(ctx)
 			return
 		}
 		ok, err := Enforcer.Enforce(cast.ToString(identity), obj, act)
-		//cli.Logger.CtxDebugf(ctx, "权限验证:%v, path: %s act: %s", err, obj, act)
+		cli.Logger.CtxDebugf(ctx, "权限验证:%v, path: %s act: %s", err, obj, act)
 		if err != nil {
 			cli.Logger.CtxErrorf(ctx, "权限验证.error:%v, path: %s act: %s", err, obj, act)
 			utils.ErrorResp(c)

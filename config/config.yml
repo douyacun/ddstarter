@@ -14,9 +14,11 @@ redis:
   port: 6379
   password:
 middleware:
-  auth:
-    # jwt 跳过验证的路径
-    jwt_skip_paths: [ "/api/v1/captcha/id", "/api/v1/captcha/image", "/api/v1/login" ]
+  casbin:
     # api接口权限跳过验证的路径
-    casbin_skip_paths: [ "/api/v1/current/*", "api/v1/common/*" ]
-    
+    skip_paths: [ "/api/v1/current/*", "api/v1/common/*" ]
+  jwt:
+    # jwt
+    key: "GDTdNDEprz0f0n0aoWWx"
+    # 跳过验证的路径
+    skip_paths: [ "/api/v1/captcha/id", "/api/v1/captcha/image", "/api/v1/login" ]

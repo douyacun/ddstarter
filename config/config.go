@@ -10,8 +10,9 @@ type _config struct {
 	Env        string     `mapstructure:"env"`
 	ServerAddr string     `mapstructure:"server_addr"`
 	Log        Log        `mapstructure:"log"`
-	CfMysql    Mysql      `mapstructure:"cf_mysql"`
+	CfMysql    Mysql      `mapstructure:"mysql"`
 	Middleware Middleware `mapstructure:"middleware"`
+	Redis      Redis      `mapstructure:"redis"`
 }
 
 type Log struct {
@@ -26,13 +27,25 @@ type Mysql struct {
 	DbName   string `mapstructure:"db_name"`
 }
 
-type Middleware struct {
-	Auth MiddlewareAuth `mapstructure:"auth"`
+type Redis struct {
+	Addr     string `mapstructure:"addr"`
+	Password string `mapstructure:"password"`
+	Port     string `mapstructure:"port"`
+	DB       int    `mapstructure:"db"`
 }
 
-type MiddlewareAuth struct {
-	JwtSkipPaths    []string `mapstructure:"jwt_skip_paths"`
-	CasbinSkipPaths []string `mapstructure:"casbin_skip_paths"`
+type Middleware struct {
+	Casbin MiddlewareCasbin `mapstructure:"casbin"`
+	Jwt    MiddlewareJwt    `mapstructure:"jwt"`
+}
+
+type MiddlewareCasbin struct {
+	SkipPaths []string `mapstructure:"skip_paths"`
+}
+
+type MiddlewareJwt struct {
+	Key       string   `mapstructure:"key"`
+	SkipPaths []string `mapstructure:"skip_paths"`
 }
 
 func LoadConfig(configPath string) {

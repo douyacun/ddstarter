@@ -16,8 +16,8 @@ type BaseResp struct {
 
 func Resp(ctx *app.RequestContext, code int, msg string, data any) {
 	ctx.JSON(http.StatusOK, BaseResp{
-		ErrorCode:    code,
-		ErrorMessage: msg,
+		ErrorCode:    http.StatusOK,
+		ErrorMessage: "成功",
 		Data:         data,
 		Success:      true,
 	})
