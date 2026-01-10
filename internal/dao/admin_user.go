@@ -104,7 +104,6 @@ func (a *adminUser) FromEty(in *entity.AdminUser) *model.AdminUser {
 		Email:    in.Email,
 		Phone:    in.Phone,
 		Status:   in.Status,
-		IsAdmin:  in.IsAdmin,
 		Remark:   in.Remark,
 	}
 }
@@ -114,7 +113,6 @@ func (a *adminUser) ToEty(in *model.AdminUser) *entity.AdminUser {
 		ID:        in.ID,
 		Username:  in.Username,
 		Name:      in.Name,
-		IsAdmin:   in.IsAdmin,
 		Email:     in.Email,
 		Phone:     in.Phone,
 		Status:    in.Status,

@@ -30,6 +30,9 @@ const docTemplate = `{
                 "produces": [
                     "application/json"
                 ],
+                "tags": [
+                    "current"
+                ],
                 "summary": "当前登录用户信息",
                 "responses": {
                     "200": {
@@ -59,43 +62,61 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "created_at": {
-                    "type": "string"
+                    "description": "CreatedAt 创建时间",
+                    "type": "string",
+                    "example": "2020-01-01 12:00:00"
                 },
                 "email": {
-                    "type": "string"
+                    "description": "Email 邮箱，脱敏处理",
+                    "type": "string",
+                    "example": "example@example.com"
                 },
                 "id": {
-                    "type": "integer"
-                },
-                "is_admin": {
-                    "type": "integer"
+                    "description": "ID 管理用户ID",
+                    "type": "integer",
+                    "example": 1
                 },
                 "name": {
-                    "type": "string"
+                    "description": "Name 昵称",
+                    "type": "string",
+                    "example": "go-admin-prime"
                 },
                 "password": {
-                    "type": "string"
+                    "description": "Password 脱敏处理",
+                    "type": "string",
+                    "example": ""
                 },
                 "phone": {
-                    "type": "string"
+                    "description": "Phone 手机号，脱敏处理",
+                    "type": "string",
+                    "example": "13800138000"
                 },
                 "remark": {
-                    "type": "string"
+                    "description": "Remark 备注",
+                    "type": "string",
+                    "example": "ok"
                 },
                 "roles": {
+                    "description": "Roles 相关角色",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/entity.AdminUserRole"
                     }
                 },
                 "status": {
-                    "type": "integer"
+                    "description": "Status 状态",
+                    "type": "integer",
+                    "example": 1
                 },
                 "updated_at": {
-                    "type": "string"
+                    "description": "UpdatedAt 更新时间",
+                    "type": "string",
+                    "example": "2020-01-01 12:00:00"
                 },
                 "username": {
-                    "type": "string"
+                    "description": "Username 登录用户名",
+                    "type": "string",
+                    "example": "go-admin-prime"
                 }
             }
         },
@@ -103,12 +124,15 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "role_id": {
+                    "description": "RoleId 角色ID",
                     "type": "integer"
                 },
                 "role_name": {
+                    "description": "RoleName 角色名称",
                     "type": "string"
                 },
                 "user_id": {
+                    "description": "UserId 用户ID",
                     "type": "integer"
                 }
             }

@@ -15,6 +15,7 @@ func ScalarDoc(ctx context.Context, c *app.RequestContext) {
 
 	swaggerJSONPath := "/swagger/doc.json"
 
+	// 配置文档：https://scalar.com/products/api-references/configuration
 	htmlContent := fmt.Sprintf(`
 	<!doctype html>
 	<html>
@@ -28,7 +29,7 @@ func ScalarDoc(ctx context.Context, c *app.RequestContext) {
 	    <script
 	      id="api-reference"
 	      data-url="%s"
-	      data-configuration='{"theme":"purple","layout":"Modern"}'></script>
+	      data-configuration='{"theme":"purple","layout":"Modern", "defaultOpenAllTags": true, "expandAllResponses": true, "hideClientButton": true}'></script>
 	    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
 	  </body>
 	</html>`, swaggerJSONPath)

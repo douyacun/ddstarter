@@ -14,6 +14,7 @@ import (
 
 // CurrentUser
 // @Summary 当前登录用户信息
+// @Tags current
 // @Accept application/json
 // @Produce application/json
 // @Success	200	{object}	utils.BaseResp{data=entity.AdminUser}	"ok"

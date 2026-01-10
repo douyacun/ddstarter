@@ -1,18 +1,28 @@
 package entity
 
 type AdminUser struct {
-	ID        int64  `json:"id"`
-	Username  string `json:"username"`
-	Name      string `json:"name"`
-	Password  string `json:"password"`
-	Email     string `json:"email"`
-	Phone     string `json:"phone"`
-	Status    int32  `json:"status"`
-	IsAdmin   int32  `json:"is_admin"`
-	Remark    string `json:"remark"`
-	CreatedAt string `json:"created_at"`
-	UpdatedAt string `json:"updated_at"`
+	// ID 管理用户ID
+	ID int64 `json:"id" example:"1"`
+	// Username 登录用户名
+	Username string `json:"username" example:"go-admin-prime"`
+	// Name 昵称
+	Name string `json:"name" example:"go-admin-prime"`
+	// Password 脱敏处理
+	Password string `json:"password" example:""`
+	// Email 邮箱，脱敏处理
+	Email string `json:"email" example:"example@example.com"`
+	// Phone 手机号，脱敏处理
+	Phone string `json:"phone" example:"13800138000"`
+	// Status 状态
+	Status int32 `json:"status" example:"1"`
+	// Remark 备注
+	Remark string `json:"remark" example:"ok"`
+	// CreatedAt 创建时间
+	CreatedAt string `json:"created_at" example:"2020-01-01 12:00:00"`
+	// UpdatedAt 更新时间
+	UpdatedAt string `json:"updated_at" example:"2020-01-01 12:00:00"`
 
+	// Roles 相关角色
 	Roles []*AdminUserRole `json:"roles"`
 }
 
