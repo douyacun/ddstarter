@@ -629,7 +629,7 @@ func AdminUserUpdate(ctx context.Context, c *app.RequestContext) {
 	ctx, tx = cli.Begin(ctx)
 
 	ety.ID = id
-	if err = dao.AdminUser.Update(ctx, ety); err != nil {
+	if err = dao.AdminUser.Update(ctx, ety, nil); err != nil {
 		tx.Rollback()
 		cli.Logger.CtxErrorf(ctx, "AdminUserUpdate.err %v", err)
 		utils.ErrorResp(c)

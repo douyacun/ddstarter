@@ -36,7 +36,7 @@ func NewDbClient(cfg config.Mysql) (*gorm.DB, error) {
 		)),
 			&gorm.Config{Logger: NewCustomLogger()})
 		if err != nil {
-			Logger.Error("数据库连接失败: %+v", err)
+			Logger.Errorf("数据库连接失败: %+v", err)
 			return nil, err
 		}
 		return client, nil
@@ -46,7 +46,7 @@ func NewDbClient(cfg config.Mysql) (*gorm.DB, error) {
 		)),
 			&gorm.Config{Logger: NewCustomLogger()})
 		if err != nil {
-			Logger.Error("数据库连接失败: %+v", err)
+			Logger.Errorf("数据库连接失败: %+v", err)
 			return nil, err
 		}
 		return client, nil

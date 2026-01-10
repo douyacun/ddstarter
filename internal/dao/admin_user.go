@@ -71,13 +71,18 @@ func (a *adminUser) Create(ctx context.Context, ety *entity.AdminUser) error {
 	return nil
 }
 
-func (a *adminUser) Update(ctx context.Context, ety *entity.AdminUser) error {
+func (a *adminUser) Update(ctx context.Context, ety *entity.AdminUser, fields []interface{}) error {
+	if ety.ID == 0 {
+		return nil
+	}
 	data := a.FromEty(ety)
-	fields := []interface{}{"name", "email", "phone", "status", "remark"}
+	if len(fields) == 0 {
+		fields = []interface{}{"name", "email", "phone", "status", "remark"}
+	}
 	if ety.Password != "" {
 		fields = append(fields, "password")
 	}
-	if err := cli.Session(ctx).Select("username", fields...).Where("id = ?", ety.ID).Updates(data).Error; err != nil {
+	if err := cli.Session(ctx).Select("id", fields...).Where("id = ?", ety.ID).Updates(data).Error; err != nil {
 		return errors.Wrapf(err, "adminUser.Update")
 	}
 	return nil

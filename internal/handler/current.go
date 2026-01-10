@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/go-admin-prime/go_admin_prime/internal/cli"
 	"github.com/go-admin-prime/go_admin_prime/internal/dao"
+	"github.com/go-admin-prime/go_admin_prime/internal/entity"
 	"github.com/go-admin-prime/go_admin_prime/internal/middleware"
 	"github.com/go-admin-prime/go_admin_prime/internal/utils"
 
@@ -11,6 +12,12 @@ import (
 	"net/http"
 )
 
+// CurrentUser
+// @Summary 当前登录用户信息
+// @Accept application/json
+// @Produce application/json
+// @Success	200	{object}	utils.BaseResp{data=entity.AdminUser}	"ok"
+// @Router /api/v1/current/user [get]
 func CurrentUser(ctx context.Context, c *app.RequestContext) {
 	userId := middleware.CtxUserId(ctx)
 	user, err := dao.AdminUser.GetByUserId(ctx, userId)
@@ -64,4 +71,20 @@ func CurrentMenu(ctx context.Context, c *app.RequestContext) {
 	etyList := menuList.ToEtyList()
 
 	utils.SuccessResp(c, etyList.ToTree())
+}
+
+func CurrentUserUpdate(ctx context.Context, c *app.RequestContext) {
+	ety := &entity.AdminUser{}
+	if err := c.BindAndValidate(ety); err != nil {
+		utils.BadReq(c)
+		return
+	}
+	ety.ID = middleware.CtxUserId(ctx)
+
+	if err := dao.AdminUser.Update(ctx, ety, []interface{}{"name", "email", "phone", "remark"}); err != nil {
+		cli.Logger.CtxErrorf(ctx, "AdminUserUpdate.err %v", err)
+		utils.ErrorResp(c)
+		return
+	}
+	utils.SuccessResp(c, nil)
 }

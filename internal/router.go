@@ -1,13 +1,14 @@
 package internal
 
 import (
+	"github.com/cloudwego/hertz/pkg/app/server"
 	"github.com/go-admin-prime/go_admin_prime/internal/handler"
 	"github.com/go-admin-prime/go_admin_prime/internal/middleware"
-
-	"github.com/cloudwego/hertz/pkg/app/server"
 )
 
 func Register(route *server.Hertz) {
+	//route.GET("/swagger/*any", adaptor.HertzHandler(httpSwagger.WrapHandler))
+
 	apiV1 := route.Group("/api/v1", middleware.Auth())
 	{
 		apiV1.GET("/captcha/id", handler.LoginCaptchaId)
@@ -17,7 +18,9 @@ func Register(route *server.Hertz) {
 		current := apiV1.Group("/current")
 		{
 			current.GET("/user", handler.CurrentUser)
+			current.PUT("/user", handler.CurrentUserUpdate)
 			current.GET("/menus", handler.CurrentMenu)
+			current.POST("/logout", middleware.AuthMiddleware.LogoutHandler)
 		}
 
 		menus := apiV1.Group("/menus")
