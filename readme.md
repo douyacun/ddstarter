@@ -29,7 +29,8 @@
       - 比较难用，就没有打开，如果需要的话，可以将取消注释：
     
         ```
-        //swagger 默认UI
+
+[//]: # (        //swagger 默认UI)
         //route.GET("/swagger/doc.json", adaptor.HertzHandler(httpSwagger.WrapHandler))
         ```
     
