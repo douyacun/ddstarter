@@ -2,7 +2,6 @@ package command
 
 import (
 	"context"
-
 	"github.com/go-admin-prime/go_admin_prime/config"
 	"github.com/go-admin-prime/go_admin_prime/internal"
 	"github.com/go-admin-prime/go_admin_prime/internal/cli"

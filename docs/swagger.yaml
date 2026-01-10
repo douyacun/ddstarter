@@ -1,0 +1,84 @@
+basePath: /
+definitions:
+  entity.AdminUser:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      id:
+        type: integer
+      is_admin:
+        type: integer
+      name:
+        type: string
+      password:
+        type: string
+      phone:
+        type: string
+      remark:
+        type: string
+      roles:
+        items:
+          $ref: '#/definitions/entity.AdminUserRole'
+        type: array
+      status:
+        type: integer
+      updated_at:
+        type: string
+      username:
+        type: string
+    type: object
+  entity.AdminUserRole:
+    properties:
+      role_id:
+        type: integer
+      role_name:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  utils.BaseResp:
+    properties:
+      data: {}
+      errorCode:
+        type: integer
+      errorMessage:
+        type: string
+      success:
+        type: boolean
+      total:
+        type: integer
+    type: object
+host: localhost:8080
+info:
+  contact:
+    name: daning
+    url: https://github.com/go-admin-prime/go_admin_prime
+  description: 接口文档
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
+  title: go_admin_prime api
+  version: "1.0"
+paths:
+  /api/v1/current/user:
+    get:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: ok
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.BaseResp'
+            - properties:
+                data:
+                  $ref: '#/definitions/entity.AdminUser'
+              type: object
+      summary: 当前登录用户信息
+schemes:
+- http
+swagger: "2.0"

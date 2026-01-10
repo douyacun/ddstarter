@@ -7,14 +7,63 @@
   - 使用字节跳动开源的 Go 微服务 [Hertz](https://www.cloudwego.io/zh/docs/hertz/) 框架，具有高易用性、高性能、高扩展性等特点，可快速构建企业级应用
   - Hertz提供了很多[中间件](https://www.cloudwego.io/zh/docs/hertz/tutorials/third-party/middleware/)（跨域、JWT、trace链路追踪、访问日志、CSRF、Casbin）等中间件，不用自己造轮子了。
   - 数据库使用GORM操作，实现自定义Logger，测试环境可打印全部sql（返回行数，执行时间），方便调试及Sql优化，开发时会把所有sql都看一遍
-- API以及文档：
+
+- 接口文档：
   - RESTful API路由，路由看起来会更优雅一点。
-  - 集成 Swagger + Knife4j 提供API接口文档，页面看起来比较好看
+
+  - 集成 Swagger提供API接口文档
     - Swagger 安装 `go install github.com/swaggo/swag/cmd/swag@latest`
-    - [Swagger example](https://github.com/swaggo/swag/blob/master/example/basic/api/api.go)
-    - Swagger 文档更新
+    - swagger官方提供的一些写法案例，[Swagger example](https://github.com/swaggo/swag/blob/master/example/basic/api/api.go)
+    - Swagger 文档更新，提供了
       - `swag init`
-      - `make swag`
+      - 也可以 `make swag`，一样的命令
+    
+  - swagger ui
+    
+    - ui接入原理：
+    
+      - 核心：`swagger/doc.json` ，这里可以理解为数据，UI都是基于数据展示
+    
+    - 默认库。这里他们的[live demo](https://petstore.swagger.io/)
+    
+      - 比较难用，就没有打开，如果需要的话，可以将取消注释：
+    
+        ```
+        //swagger 默认UI
+        //route.GET("/swagger/doc.json", adaptor.HertzHandler(httpSwagger.WrapHandler))
+        ```
+    
+    - 其他[官方库](https://github.com/swagger-api/swagger-ui/tree/master/dist)
+    
+    - scalar 文档：
+    
+      - 官方有提供[CDN地址](https://cdn.jsdelivr.net/npm/@scalar/api-reference) , 对外开放建议替换成国内的CDN，并将代码ScalarDoc函数中的CDN替换
+    
+    - Knife4j 文档：
+      - 文档地址：[https://github.com/xiaoymin/knife4j](https://github.com/xiaoymin/knife4j)
+      - 没有提供go的接入文档，需要自己打包，已经打包一份好放到 `swagger-ui/Knife4j` 下面，可以直接使用
+      - 如何打包问题，只需要Knife4j的UI页面
+        - 修改 `knife4j-vue3/src/layout/BasicLayout.vue` 文件中 `initKnife4jFront` 函数中的`url:/services.json` 为 `Knife4j/service.json`
+          - go后端提供的路由是 `Knife4j/services.json`, 也可以把 go后端路由的 `Knife4j/services.json` 改成 `services.json`, 接口要一致
+        - 打包命令：`npm run build:Knife4jFront`
+        - 将打包出来的dist下面的文件复制到 `swagger-ui/Knife4j` 下
+      
+    - 下面时Gemini给出的对比结果：
+    
+      - | **维度**        | **Scalar (2025/2026 流行方案)**                     | **Knife4j (经典国产方案)**                     |
+      | :-------------- | --------------------------------------------------- | ---------------------------------------------- |
+      | **设计布局**    | **现代三栏式**（左导航/中详情/右代码）。            | **经典两栏式**（左侧树状菜单），支持多页签。   |
+      | **视觉风格**    | **极高**。磨砂玻璃质感、极致动画、支持多主题。      | **稳重**。标准 Ant Design 风格，符合国内习惯。 |
+      | **Go 集成成本** | **极低**。一行 CDN 代码渲染，不占项目体积。         | **较高**。包装库已失效，需手动管理静态资源。   |
+      | **搜索体验**    | **IDE 级**。支持 `Cmd/Ctrl + K` 全局闪电搜索。      | **传统级**。基于菜单标题的关键词搜索。         |
+      | **代码片段**    | **极其强大**。生成 30+ 种请求示例（含 Go/Native）。 | **基础**。提供 cURL 和简易请求示例。           |
+      | **调试测试**    | 现代化调试器，环境管理功能强。                      | 调试面板丰富，支持**参数缓存**。               |
+      | **离线导出**    | 较弱。主要针对在线展示。                            | **极强**。支持导出 **Word / PDF / Markdown**。 |
+      | **响应式适配**  | **完美**。在手机和 Tablet 上阅读体验极佳。          | **较差**。主要适配 PC，移动端布局易错位。      |
+      | **生态背景**    | 全球化开源，OpenAPI 官方社区推荐。                  | 国内开发者维护，深受 Java/Spring 圈喜爱。      |
+
+
+
 - 安全性
   - 使用Casbin实现RBAC + API的权限控制，可满足大部分中心企业权限需求控制 
     - casbin rbac的实现方式是，把每一种 user、role、menu、api 多对多的条件平铺成一条string，启动时直接加载到内存中，所以如何很复杂的话建议使用redis优化存储
@@ -27,11 +76,25 @@
     - 支持手机号、身份证、真实姓名等信息AES脱敏，数据库存储支持通过密钥获取原文
 
 
+
 ## 截图
 
+#### 登录页面
+
 ![login.png](assert/login.png)
+
+
+
+#### 权限管理页面
+
 ![rbac.png](assert/rbac.png)
+
+
+
+
+
 ## todo
+
 - 支持LDAP接入
 - 生成docker镜像 
 

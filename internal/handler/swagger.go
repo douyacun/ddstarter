@@ -4,11 +4,12 @@ import (
 	"context"
 	"fmt"
 	"github.com/cloudwego/hertz/pkg/app"
+	"github.com/go-admin-prime/go_admin_prime/docs"
 	"net/http"
 )
 
-// ScalarHandler 渲染漂亮的 API 文档界面
-func ScalarHandler(ctx context.Context, c *app.RequestContext) {
+// ScalarDoc 渲染API文档界面
+func ScalarDoc(ctx context.Context, c *app.RequestContext) {
 	// 1. 明确设置响应头（非常关键）
 	c.Header("Content-Type", "text/html; charset=utf-8")
 
@@ -27,7 +28,7 @@ func ScalarHandler(ctx context.Context, c *app.RequestContext) {
 	    <script
 	      id="api-reference"
 	      data-url="%s"
-	      data-configuration='{"theme":"purple","layout":"classic"}'></script>
+	      data-configuration='{"theme":"purple","layout":"Modern"}'></script>
 	    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
 	  </body>
 	</html>`, swaggerJSONPath)
@@ -36,14 +37,18 @@ func ScalarHandler(ctx context.Context, c *app.RequestContext) {
 	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(htmlContent))
 }
 
-func SwaggerServices(ctx context.Context, c *app.RequestContext) {
+func Knife4jServices(ctx context.Context, c *app.RequestContext) {
 	data := []map[string]string{
 		{
 			"name":           "v1路由",
 			"url":            "/swagger/doc.json",
 			"swaggerVersion": "2.0",
-			"location":       "/api/doc/swagger.json",
+			"location":       "/swagger/doc.json",
 		},
 	}
 	c.JSON(http.StatusOK, data)
+}
+
+func SwaggerDoc(ctx context.Context, c *app.RequestContext) {
+	c.Write([]byte(docs.SwaggerInfo.ReadDoc()))
 }
