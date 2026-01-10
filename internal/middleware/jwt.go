@@ -12,6 +12,7 @@ import (
 	"github.com/go-admin-prime/go_admin_prime/internal/entity"
 	"github.com/go-admin-prime/go_admin_prime/internal/model"
 	"github.com/go-admin-prime/go_admin_prime/internal/utils"
+	"github.com/go-admin-prime/go_admin_prime/internal/utils/sensitive"
 	"github.com/hertz-contrib/jwt"
 	"github.com/pkg/errors"
 	"github.com/spf13/cast"
@@ -99,7 +100,7 @@ func NewJwtMiddleware() {
 				return nil, jwt.ErrFailedAuthentication
 			}
 
-			if strings.ToUpper(password) == adminUser.Password {
+			if sensitive.IPasswordImpl.Compare(adminUser.Password, password) {
 				// 登录成功，释放锁
 				_, _ = cli.RedisClient.Del(ctx, accountLockKey).Result()
 				loginLog := &model.AdminUserLoginLog{
@@ -113,7 +114,6 @@ func NewJwtMiddleware() {
 					Id: adminUser.ID,
 				}, nil
 			}
-
 			_, _ = cli.RedisClient.Incr(ctx, ipLockKey).Result()
 
 			// 密码错误
