@@ -2,6 +2,7 @@ package internal
 
 import (
 	"github.com/cloudwego/hertz/pkg/app/server"
+	"github.com/go-admin-prime/go_admin_prime/config"
 	"github.com/go-admin-prime/go_admin_prime/internal/handler"
 	"github.com/go-admin-prime/go_admin_prime/internal/middleware"
 	// 生成的 docs 路径
@@ -9,20 +10,22 @@ import (
 )
 
 func Register(route *server.Hertz) {
-	// swagger 核心数据
-	route.GET("/swagger/doc.json", handler.SwaggerDoc)
-	// swagger 默认文档
-	//route.GET("/swagger/doc.json", adaptor.HertzHandler(httpSwagger.WrapHandler))
-	// scalar 接口文档
-	route.GET("/scalar/doc.html", handler.ScalarDoc)
-	// Knife4j 接口文档, /Knife4j/doc.html 是入口文件
-	Knife4j := route.Group("/Knife4j")
-	{
-		Knife4j.GET("/swagger/doc.json", handler.SwaggerDoc)
-		// 提供 /swagger/doc.json 路由配置，并且指定分组
-		Knife4j.GET("/services.json", handler.Knife4jServices)
-		// vue3打包出来项目，实际使用建议将 swagger-ui/Knife4j 转至CDN
-		Knife4j.Static("/", "./swagger-ui/")
+	if config.App.Env != "prod" {
+		// swagger 核心数据
+		route.GET("/swagger/doc.json", handler.SwaggerDoc)
+		// swagger 默认文档
+		//route.GET("/swagger/doc.json", adaptor.HertzHandler(httpSwagger.WrapHandler))
+		// scalar 接口文档
+		route.GET("/scalar/doc.html", handler.ScalarDoc)
+		// Knife4j 接口文档, /Knife4j/doc.html 是入口文件
+		Knife4j := route.Group("/Knife4j")
+		{
+			Knife4j.GET("/swagger/doc.json", handler.SwaggerDoc)
+			// 提供 /swagger/doc.json 路由配置，并且指定分组
+			Knife4j.GET("/services.json", handler.Knife4jServices)
+			// vue3打包出来项目，实际使用建议将 swagger-ui/Knife4j 转至CDN
+			Knife4j.Static("/", "./swagger-ui/")
+		}
 	}
 
 	apiV1 := route.Group("/api/v1", middleware.Auth())

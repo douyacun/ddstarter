@@ -1,6 +1,6 @@
 # go-admin-prime
 
-本框架是站在巨人肩膀上（[gin-adimn](https://github.com/LyricTian/gin-admin)）的，前端react实现优雅，但是GO后端API不能满足微服务化需求。
+本框架是站在巨人肩膀上（[gin-adimn](https://github.com/LyricTian/gin-admin)）的，前端react实现优雅，但是GO后端API不能满足实际需求。
 
 ## 功能特性
 
