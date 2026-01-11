@@ -114,15 +114,15 @@ Scalar 接口文档
 │   ├── login.png
 │   ├── rbac.png
 │   └── scalar.png
-├── command   																		（命令行工具）
+├── command   															（命令行工具）
 │   ├── before.go
 │   ├── gen_model.go
 │   └── server.go
-├── config																				（配置）
+├── config																	（配置）
 │   ├── config.go
 │   ├── config.yml
 │   └── rbac_model.conf
-├── docs																					（swagger文档目录）
+├── docs																		（swagger文档目录）
 │   ├── docs.go
 │   ├── swagger.json
 │   └── swagger.yaml
@@ -130,12 +130,12 @@ Scalar 接口文档
 ├── go.sum
 ├── idl
 ├── internal
-│   ├── cli																				（实例化的客户端）
+│   ├── cli																	（实例化的客户端）
 │   │   ├── gorm_logger.go
 │   │   ├── logger.go
 │   │   ├── mysql.go
 │   │   └── redis.go
-│   ├── dao																				（dao层，数据访问对象，基本就是sql）
+│   ├── dao																	（dao层，数据访问对象，基本就是sql）
 │   │   ├── admin_menu.go
 │   │   ├── admin_menu_resource.go
 │   │   ├── admin_role.go
@@ -143,7 +143,7 @@ Scalar 接口文档
 │   │   ├── admin_user.go
 │   │   ├── admin_user_login_log.go
 │   │   └── admin_user_role.go
-│   ├── entity																		（entity实体层，数据结构）
+│   ├── entity															（entity实体层，数据结构）
 │   │   ├── admin_menu.go
 │   │   ├── admin_menu_test.go
 │   │   ├── admin_role.go
@@ -151,15 +151,15 @@ Scalar 接口文档
 │   │   ├── admin_user.go
 │   │   ├── admin_user_role.go
 │   │   └── login.go
-│   ├── handler																		（路由处理函数）
-│   │   ├── current.go														（当前登录用户）
-│   │   ├── login.go															（登录处理逻辑）
-│   │   ├── rbac.go																（权限处理逻辑）
-│   │   └── swagger.go														（接口文档逻辑）
-│   ├── middleware																（中间件）
-│   │   ├── casbin.go															（API权限验证）
-│   │   └── jwt.go																（JWT登录权限验证）
-│   ├── model																			（gorm gen生成，不负责对外数据）
+│   ├── handler															（路由处理函数）
+│   │   ├── current.go											（当前登录用户）
+│   │   ├── login.go												（登录处理逻辑）
+│   │   ├── rbac.go													（权限处理逻辑）
+│   │   └── swagger.go											（接口文档逻辑）
+│   ├── middleware													（中间件）
+│   │   ├── casbin.go												（API权限验证）
+│   │   └── jwt.go													（JWT登录权限验证）
+│   ├── model																（gorm gen生成，不负责对外数据）
 │   │   ├── admin_menu.gen.go
 │   │   ├── admin_menu_resource.gen.go
 │   │   ├── admin_role.gen.go
@@ -167,17 +167,17 @@ Scalar 接口文档
 │   │   ├── admin_user.gen.go
 │   │   ├── admin_user_login_log.gen.go
 │   │   └── admin_user_role.gen.go			
-│   ├── query																			（gorm gen生成，已忽略提交）
-│   ├── router.go																	（路由）
+│   ├── query																（gorm gen生成，已忽略提交）
+│   ├── router.go														（路由）
 │   └── utils
-│       ├── resp.go																（基础响应）
-│       └── sensitive															（脱敏函数）
-│           ├── aes.go														（AES脱敏）
+│       ├── resp.go													（基础响应）
+│       └── sensitive												（脱敏函数）
+│           ├── aes.go											（AES脱敏）
 │           ├── aes_test.go
-│           ├── bcrypt.go													（bcrypt脱敏，密码）
+│           ├── bcrypt.go										（bcrypt脱敏，密码）
 │           ├── bcrypt_test.go
 │           └── interface.go											
-├── main.go																				（入口文件）
+├── main.go																	（入口文件）
 ├── readme.md
 ├── scripts
 │   └── mysql_bak.sh
