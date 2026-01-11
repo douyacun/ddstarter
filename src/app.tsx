@@ -1,4 +1,4 @@
-import {UserOutlined} from '@ant-design/icons';
+import {BookOutlined, LinkOutlined, UserOutlined} from '@ant-design/icons';
 import type {Settings as LayoutSettings} from '@ant-design/pro-components';
 // import {SettingDrawer} from '@ant-design/pro-components';
 import type {RequestConfig, RunTimeLayoutConfig} from '@umijs/max';
@@ -17,7 +17,7 @@ import routes from "../config/routes";
 import {createStyles} from "antd-style";
 import {Avatar} from "antd";
 
-// const isDev = process.env.NODE_ENV === 'development';
+const isDev = process.env.NODE_ENV === 'development';
 const loginPath = '/user/login';
 
 type InitialStateProps = {
@@ -36,6 +36,7 @@ type InitialStateProps = {
  * @see  https://umijs.org/zh-CN/plugins/plugin-initial-state
  * */
 export async function getInitialState(): Promise<InitialStateProps> {
+  console.log("isDev",  isDev);
   const fetchInitData = async () => {
 
     const convToMenuItems = (
@@ -200,14 +201,18 @@ export const layout: RunTimeLayoutConfig = ({
     //     width: '331px',
     //   },
     // ],
-    // links: isDev
-    //   ? [
-    //       <Link key="openapi" to="/umi/plugin/openapi" target="_blank">
-    //         <LinkOutlined />
-    //         <span>OpenAPI 文档</span>
-    //       </Link>,
-    //     ]
-    //   : [],
+    links: isDev
+      ? [
+          <a key="openapi" href="http://127.0.0.1:8080/scalar/doc.html" target="_blank">
+            <LinkOutlined />
+            <span>Scalar接口文档</span>
+          </a>,
+        <a key="openapi" href="http://127.0.0.1:8080/Knife4j/doc.html" target="_blank">
+          <LinkOutlined />
+          <span>Knife4j接口文档</span>
+        </a>,
+        ]
+      : [],
     menuHeaderRender: undefined,
     // 自定义 403 页面
     // unAccessible: <div>unAccessible</div>,
@@ -232,6 +237,7 @@ export const layout: RunTimeLayoutConfig = ({
           {/*)}*/}
         </>
       );
+
     },
     ...initialState?.settings,
   };
@@ -243,6 +249,9 @@ export const layout: RunTimeLayoutConfig = ({
  * @doc https://umijs.org/docs/max/request#配置
  */
 export const request: RequestConfig = {
-  // baseURL: 'https://proapi.azurewebsites.net',
+// 根据环境自动切换域名
+  baseURL: process.env.NODE_ENV === 'production'
+    ? 'https://api.production.com'
+    : '', // 开发环境通常留空，走 proxy 代理
   ...errorConfig,
 };

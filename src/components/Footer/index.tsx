@@ -8,7 +8,7 @@ const Footer: React.FC = () => {
       style={{
         background: 'none',
       }}
-      copyright="Powered by Ant Desgin"
+      copyright="Powered by Go Admin Prime"
       links={[
         {
           key: 'Ant Design Pro',
@@ -19,13 +19,13 @@ const Footer: React.FC = () => {
         {
           key: 'github',
           title: <GithubOutlined />,
-          href: 'https://github.com/ant-design/ant-design-pro',
+          href: 'https://github.com/go-admin-prime/go_admin_prime',
           blankTarget: true,
         },
         {
-          key: 'Ant Design',
-          title: 'Ant Design',
-          href: 'https://ant.design',
+          key: 'go-admin-prime',
+          title: 'go-admin-prime',
+          href: 'https://github.com/go-admin-prime/go_admin_prime',
           blankTarget: true,
         },
       ]}

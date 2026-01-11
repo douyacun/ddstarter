@@ -182,7 +182,7 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
         label={intl.formatMessage({id: 'pages.system.user.form.phone'})}
         placeholder={intl.formatMessage({id: 'pages.system.user.form.phone.placeholder'})}
         colProps={{span: 12}}
-        disabled={!!props.id}
+        // disabled={!!props.id}
         rules={[
           {
             // 正则表达式：1开头，第二位是3-9，后面跟着9位数字

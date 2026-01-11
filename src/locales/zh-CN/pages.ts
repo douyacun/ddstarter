@@ -1,6 +1,6 @@
 export default {
   'pages.layouts.userLayout.title':
-    'CrossFit 一级训练指南 管理后台',
+    '基于 Hertz + GORM  + Casbin + 的轻量级、优雅且微服务化的 RBAC 脚手架',
   'pages.login.accountLogin.tab': '账户密码登录',
   'pages.login.failure': '登录失败，请重试！',
   'pages.login.success': '登录成功！',

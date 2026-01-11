@@ -3,10 +3,8 @@ import { useIntl } from 'umi';
 import {
   ProForm,
   ProFormText,
-  ProFormDigit,
   ProFormRadio,
   ProFormSwitch,
-  ProFormTextArea,
 } from '@ant-design/pro-components';
 import type { ProFormInstance } from '@ant-design/pro-components';
 
@@ -87,11 +85,6 @@ const MenuForm: React.FC<MenuFormProps> = (props: MenuFormProps) => {
           label={intl.formatMessage({ id: 'pages.system.menu.form.description' })}
           colProps={{ span: 12 }}
         />
-        {/*<ProFormDigit*/}
-        {/*  name="sequence"*/}
-        {/*  label={intl.formatMessage({ id: 'pages.system.menu.form.sequence' })}*/}
-        {/*  colProps={{ span: 12 }}*/}
-        {/*/>*/}
         <ProFormSwitch
           name="statusChecked"
           label={intl.formatMessage({ id: 'pages.system.menu.form.status' })}
@@ -100,13 +93,6 @@ const MenuForm: React.FC<MenuFormProps> = (props: MenuFormProps) => {
             unCheckedChildren: intl.formatMessage({ id: 'pages.system.menu.form.status.disabled' }),
           }}
           colProps={{ span: 12 }}
-        />
-        <ProFormTextArea
-          name="properties"
-          tooltip="JSON"
-          label={intl.formatMessage({ id: 'pages.system.menu.form.properties' })}
-          fieldProps={{ rows: 3 }}
-          colProps={{ span: 24 }}
         />
       </ProForm.Group>
     </ProForm>
