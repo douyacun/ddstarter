@@ -44,7 +44,7 @@ func (a *_adminMenuResource) DeleteByIds(ctx context.Context, ids ...int64) erro
 	if len(ids) == 0 {
 		return nil
 	}
-	if err := cli.Session(ctx).Where("id in (?)", ids).Delete(&model.AdminMenuResource{}).Error; err != nil {
+	if err := cli.Session(ctx).Model(&model.AdminMenuResource{}).Where("id in (?)", ids).UpdateColumn("status", -1).Error; err != nil {
 		return errors.Wrapf(err, "AdminMenuResource.DeleteByIds")
 	}
 	return nil

@@ -6,10 +6,22 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"io"
+	"strings"
 )
 
 import (
 	"errors"
+)
+
+const (
+	// MaskName 姓名脱敏
+	MaskName = "name"
+	// MaskPhone 手机号脱敏
+	MaskPhone = "phone"
+	// MaskEmail 邮箱脱敏
+	MaskEmail = "email"
+	// MaskIdCardNum 身份证号脱敏
+	MaskIdCardNum = "id_card_num"
 )
 
 // AesGcmV1 支持可逆加密的实现（适用于身份证、手机号）
@@ -18,11 +30,54 @@ type AesGcmV1 struct {
 }
 
 // Mask 掩码显示：身份证脱敏通常保留前三后四，中间加星号
-func (a *AesGcmV1) Mask(data string) string {
-	if len(data) < 10 {
+func (a *AesGcmV1) Mask(data string, maskType string) string {
+	if data == "" {
+		return ""
+	}
+
+	switch maskType {
+	case MaskName:
+		// 姓名脱敏：张三 -> 张*；李小龙 -> 李*龙；欧阳锋 -> 欧**锋
+		runes := []rune(data)
+		length := len(runes)
+		if length <= 1 {
+			return data
+		}
+		if length == 2 {
+			return string(runes[:1]) + "*"
+		}
+		return string(runes[:1]) + strings.Repeat("*", length-2) + string(runes[length-1:])
+
+	case MaskEmail:
+		// 邮箱脱敏：example@gmail.com -> e******e@gmail.com
+		parts := strings.Split(data, "@")
+		if len(parts) != 2 {
+			return "****" // 格式错误返回默认掩码
+		}
+		prefix := parts[0]
+		if len(prefix) <= 2 {
+			return "*@" + parts[1]
+		}
+		return prefix[:1] + strings.Repeat("*", 6) + prefix[len(prefix)-1:] + "@" + parts[1]
+
+	case MaskPhone:
+		// 手机号脱敏：13812345678 -> 138****5678
+		if len(data) < 11 {
+			return "****"
+		}
+		return data[:3] + "****" + data[len(data)-4:]
+
+	case MaskIdCardNum:
+		// 身份证脱敏：前三后四，中间固定 11 位星号（或根据实际长度）
+		if len(data) < 10 {
+			return "****"
+		}
+		return data[:3] + "***********" + data[len(data)-4:]
+
+	default:
+		// 未知类型，默认全脱敏或返回原样
 		return "****"
 	}
-	return data[:3] + "***********" + data[len(data)-4:]
 }
 
 // Encrypt 加密：使用 AES-GCM

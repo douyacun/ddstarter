@@ -13,9 +13,10 @@ const TableNameAdminMenuResource = "admin_menu_resource"
 // AdminMenuResource 菜单绑定的接口
 type AdminMenuResource struct {
 	ID        int64     `gorm:"column:id;primaryKey;autoIncrement:true" json:"id"`
-	MenuID    int64     `gorm:"column:menu_id;not null;comment:菜单id" json:"menu_id"` // 菜单id
-	Method    string    `gorm:"column:method;not null;comment:请求方法" json:"method"`   // 请求方法
-	Path      string    `gorm:"column:path;not null;comment:接口路径" json:"path"`       // 接口路径
+	MenuID    int64     `gorm:"column:menu_id;not null;comment:菜单id" json:"menu_id"`               // 菜单id
+	Method    string    `gorm:"column:method;not null;comment:请求方法" json:"method"`                 // 请求方法
+	Path      string    `gorm:"column:path;not null;comment:接口路径" json:"path"`                     // 接口路径
+	Status    int32     `gorm:"column:status;not null;default:1;comment:1 有效 -1 删除" json:"status"` // 1 有效 -1 删除
 	CreatedAt time.Time `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP" json:"created_at"`
 	UpdatedAt time.Time `gorm:"column:updated_at;not null;default:CURRENT_TIMESTAMP" json:"updated_at"`
 }

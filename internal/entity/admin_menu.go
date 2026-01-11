@@ -11,7 +11,6 @@ type AdminMenu struct {
 	Type        string `json:"type"`
 	ParentID    int64  `json:"parent_id"`
 	Path        string `json:"path"`
-	Properties  string `json:"properties"`
 	Status      int32  `json:"status"`
 	ParentPath  string `json:"parent_path"`
 	CreatedAt   string `json:"created_at"`

@@ -95,7 +95,7 @@ func AdminMenuAdd(ctx context.Context, c *app.RequestContext) {
 				Path:   resource.Path,
 			})
 		}
-		if err := dao.AdminMenuResource.BatchCreate(ctx, data); err != nil {
+		if err = dao.AdminMenuResource.BatchCreate(ctx, data); err != nil {
 			cli.Logger.CtxErrorf(ctx, "AdminMenuAdd.err %v", err)
 			tx.Rollback()
 			utils.ErrorResp(c)
@@ -560,7 +560,7 @@ func AdminUserList(ctx context.Context, c *app.RequestContext) {
 		}
 	}
 
-	utils.ListResp(c, list, total)
+	utils.ListResp(c, res, total)
 }
 
 func AdminUserAdd(ctx context.Context, c *app.RequestContext) {

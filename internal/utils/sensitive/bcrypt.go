@@ -12,14 +12,14 @@ var IPasswordImpl = &BcryptV1{}
 
 type BcryptV1 struct{}
 
-func (b *BcryptV1) Mask(data string) string {
+func (b *BcryptV1) Mask(data string, _type string) string {
 	// Sum256 接收字节切片 []byte，返回一个 [32]byte 数组
 	hash := sha256.Sum256([]byte(data))
 	return fmt.Sprintf("%x", hash)
 }
 
 func (b *BcryptV1) Encrypt(password string) (string, error) {
-	_sh256 := b.Mask(password)
+	_sh256 := b.Mask(password, "")
 	bytes, err := bcrypt.GenerateFromPassword([]byte(_sh256), bcrypt.DefaultCost)
 	if err != nil {
 		return "", err

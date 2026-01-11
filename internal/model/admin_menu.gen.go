@@ -20,7 +20,6 @@ type AdminMenu struct {
 	Type        string    `gorm:"column:type;not null;comment:button | menu" json:"type"` // button | menu
 	ParentID    int64     `gorm:"column:parent_id;not null" json:"parent_id"`
 	Path        string    `gorm:"column:path;not null" json:"path"`
-	Properties  string    `gorm:"column:properties;not null" json:"properties"`
 	Status      int32     `gorm:"column:status;not null;default:1;comment:1 启用 0 禁用" json:"status"` // 1 启用 0 禁用
 	ParentPath  string    `gorm:"column:parent_path;not null" json:"parent_path"`
 	CreatedAt   time.Time `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP" json:"created_at"`

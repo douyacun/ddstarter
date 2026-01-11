@@ -89,7 +89,6 @@ func (m *_adminMenu) FromEty(in *entity.AdminMenu) *model.AdminMenu {
 		Type:        in.Type,
 		ParentID:    in.ParentID,
 		Path:        in.Path,
-		Properties:  in.Properties,
 		Status:      in.Status,
 		ParentPath:  in.ParentPath,
 	}
@@ -105,7 +104,6 @@ func (m *_adminMenu) ToEty(in *model.AdminMenu) *entity.AdminMenu {
 		Type:        in.Type,
 		ParentID:    in.ParentID,
 		Path:        in.Path,
-		Properties:  in.Properties,
 		Status:      in.Status,
 		ParentPath:  in.ParentPath,
 		CreatedAt:   in.CreatedAt.Format(time.DateTime),
