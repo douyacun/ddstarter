@@ -172,7 +172,7 @@ const Profile: React.FC = () => {
             submitter={{
               searchConfig: {
                 submitText: intl.formatMessage({ id: 'button.confirm' }),
-                resetText: '',
+                resetText: '重置',
               },
               render: (props, doms) => {
                 return (
