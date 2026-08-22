@@ -28,6 +28,8 @@ func Register(route *server.Hertz) {
 		}
 	}
 
+	route.GET("/api/v1/login/public-key", handler.LoginPublicKey)
+
 	apiV1 := route.Group("/api/v1", middleware.Auth())
 	{
 		apiV1.GET("/captcha/id", handler.LoginCaptchaId)
@@ -38,6 +40,7 @@ func Register(route *server.Hertz) {
 		{
 			current.GET("/user", handler.CurrentUser)
 			current.PUT("/user", handler.CurrentUserUpdate)
+			current.PUT("/password", handler.CurrentPasswordUpdate)
 			current.GET("/menus", handler.CurrentMenu)
 			current.POST("/logout", middleware.AuthMiddleware.LogoutHandler)
 		}

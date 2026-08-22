@@ -35,27 +35,15 @@ func TestBcryptV1_Encrypt(t *testing.T) {
 }
 
 func TestBcryptV1_Compare(t *testing.T) {
-	type args struct {
-		password string
+	b := &BcryptV1{}
+	hash, err := b.Encrypt("go-admin-prime")
+	if err != nil {
+		t.Fatal(err)
 	}
-	tests := []struct {
-		name string
-		args args
-		want string
-	}{
-		{
-			name: "TestBcryptV1 Compare",
-			args: args{
-				"",
-			},
-		},
+	if !b.Compare(hash, "go-admin-prime") {
+		t.Fatal("bcrypt password should match")
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			b := &BcryptV1{}
-			if got := b.Mask(tt.args.password, ""); got != tt.want {
-				t.Errorf("Hash() = %v, want %v", got, tt.want)
-			}
-		})
+	if b.Compare(hash, "wrong-password") {
+		t.Fatal("wrong password should not match")
 	}
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-admin-prime/go_admin_prime/internal/cli"
 	"github.com/go-admin-prime/go_admin_prime/internal/utils"
+	"github.com/go-admin-prime/go_admin_prime/internal/utils/sensitive"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/dchest/captcha"
@@ -14,6 +15,10 @@ func LoginCaptchaId(ctx context.Context, c *app.RequestContext) {
 	utils.SuccessResp(c, utils.H{
 		"captcha_id": captcha.NewLen(4),
 	})
+}
+
+func LoginPublicKey(ctx context.Context, c *app.RequestContext) {
+	utils.SuccessResp(c, utils.H{"public_key": sensitive.PublicKey()})
 }
 
 func LoginCaptcha(ctx context.Context, c *app.RequestContext) {

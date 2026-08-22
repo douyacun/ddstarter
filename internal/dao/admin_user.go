@@ -5,9 +5,9 @@ import (
 	"github.com/go-admin-prime/go_admin_prime/internal/cli"
 	"github.com/go-admin-prime/go_admin_prime/internal/entity"
 	"github.com/go-admin-prime/go_admin_prime/internal/model"
+	"github.com/go-admin-prime/go_admin_prime/internal/utils/sensitive"
 	"github.com/pkg/errors"
 	"gorm.io/gorm"
-	"strings"
 	"time"
 )
 
@@ -63,7 +63,10 @@ func (a *adminUser) GetByUserId(ctx context.Context, userId int64) (admin *model
 }
 
 func (a *adminUser) Create(ctx context.Context, ety *entity.AdminUser) error {
-	data := a.FromEty(ety)
+	data, err := a.FromEty(ety)
+	if err != nil {
+		return err
+	}
 	if err := cli.Session(ctx).Create(data).Error; err != nil {
 		return errors.Wrapf(err, "adminUser.Create")
 	}
@@ -75,7 +78,10 @@ func (a *adminUser) Update(ctx context.Context, ety *entity.AdminUser, fields []
 	if ety.ID == 0 {
 		return nil
 	}
-	data := a.FromEty(ety)
+	data, err := a.FromEty(ety)
+	if err != nil {
+		return err
+	}
 	if len(fields) == 0 {
 		fields = []interface{}{"name", "email", "phone", "status", "remark"}
 	}
@@ -95,17 +101,25 @@ func (a *adminUser) Delete(ctx context.Context, id int64) error {
 	return nil
 }
 
-func (a *adminUser) FromEty(in *entity.AdminUser) *model.AdminUser {
+func (a *adminUser) FromEty(in *entity.AdminUser) (*model.AdminUser, error) {
+	password := in.Password
+	if password != "" {
+		var err error
+		password, err = sensitive.IPasswordImpl.Encrypt(password)
+		if err != nil {
+			return nil, err
+		}
+	}
 	return &model.AdminUser{
 		ID:       in.ID,
 		Username: in.Username,
 		Name:     in.Name,
-		Password: strings.ToUpper(in.Password),
+		Password: password,
 		Email:    in.Email,
 		Phone:    in.Phone,
 		Status:   in.Status,
 		Remark:   in.Remark,
-	}
+	}, nil
 }
 
 func (a *adminUser) ToEty(in *model.AdminUser) *entity.AdminUser {

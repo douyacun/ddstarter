@@ -7,6 +7,7 @@ import (
 	"github.com/go-admin-prime/go_admin_prime/internal/entity"
 	"github.com/go-admin-prime/go_admin_prime/internal/middleware"
 	"github.com/go-admin-prime/go_admin_prime/internal/utils"
+	"github.com/go-admin-prime/go_admin_prime/internal/utils/sensitive"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"net/http"
@@ -84,6 +85,35 @@ func CurrentUserUpdate(ctx context.Context, c *app.RequestContext) {
 
 	if err := dao.AdminUser.Update(ctx, ety, []interface{}{"name", "email", "phone", "remark"}); err != nil {
 		cli.Logger.CtxErrorf(ctx, "AdminUserUpdate.err %v", err)
+		utils.ErrorResp(c)
+		return
+	}
+	utils.SuccessResp(c, nil)
+}
+
+func CurrentPasswordUpdate(ctx context.Context, c *app.RequestContext) {
+	form := new(entity.UpdateLoginPassword)
+	if err := c.BindAndValidate(form); err != nil {
+		utils.BadReq(c)
+		return
+	}
+	oldPassword, err := sensitive.DecryptPassword(form.OldPassword)
+	if err != nil {
+		utils.BadReq(c)
+		return
+	}
+	newPassword, err := sensitive.DecryptPassword(form.NewPassword)
+	if err != nil {
+		utils.BadReq(c)
+		return
+	}
+	user, err := dao.AdminUser.GetByUserId(ctx, middleware.CtxUserId(ctx))
+	if err != nil || user == nil || !sensitive.IPasswordImpl.Compare(user.Password, oldPassword) {
+		utils.UnAuthResp(c, http.StatusUnauthorized, "旧密码错误")
+		return
+	}
+	if err = dao.AdminUser.Update(ctx, &entity.AdminUser{ID: user.ID, Password: newPassword}, nil); err != nil {
+		cli.Logger.CtxErrorf(ctx, "CurrentPasswordUpdate.err %v", err)
 		utils.ErrorResp(c)
 		return
 	}

@@ -75,7 +75,10 @@ func NewJwtMiddleware() {
 			}
 
 			username := loginVals.Username
-			password := loginVals.Password
+			password, err := sensitive.DecryptPassword(loginVals.Password)
+			if err != nil {
+				return "", jwt.ErrFailedAuthentication
+			}
 			accountLockKey := fmt.Sprintf("login:account:%s", username)
 			ipLockKey := fmt.Sprintf("login:ip:%s", c.ClientIP())
 
@@ -201,6 +204,10 @@ func Auth() app.HandlerFunc {
 		}
 		c.Set(adminUserKey, adminUser)
 		ctx = context.WithValue(ctx, adminUserKey, adminUser)
+		if adminUser.IsAdmin == 1 {
+			c.Next(ctx)
+			return
+		}
 
 		// Casbin 鉴权
 		if SkipPath(obj, config.App.Middleware.Casbin.SkipPaths) {

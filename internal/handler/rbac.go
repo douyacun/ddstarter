@@ -9,6 +9,7 @@ import (
 	"github.com/go-admin-prime/go_admin_prime/internal/middleware"
 	"github.com/go-admin-prime/go_admin_prime/internal/model"
 	"github.com/go-admin-prime/go_admin_prime/internal/utils"
+	"github.com/go-admin-prime/go_admin_prime/internal/utils/sensitive"
 	"github.com/spf13/cast"
 	"gorm.io/gorm"
 )
@@ -569,6 +570,12 @@ func AdminUserAdd(ctx context.Context, c *app.RequestContext) {
 		utils.BadReq(c)
 		return
 	}
+	password, err := sensitive.DecryptPassword(ety.Password)
+	if err != nil {
+		utils.BadReq(c)
+		return
+	}
+	ety.Password = password
 
 	var tx *gorm.DB
 	ctx, tx = cli.Begin(ctx)
@@ -610,6 +617,14 @@ func AdminUserUpdate(ctx context.Context, c *app.RequestContext) {
 	if err := c.BindAndValidate(ety); err != nil {
 		utils.BadReq(c)
 		return
+	}
+	if ety.Password != "" {
+		password, err := sensitive.DecryptPassword(ety.Password)
+		if err != nil {
+			utils.BadReq(c)
+			return
+		}
+		ety.Password = password
 	}
 	id := cast.ToInt64(c.Param("id"))
 	if id == 0 {

@@ -28,6 +28,7 @@ func main() {
 		},
 	}
 	rootCmd.AddCommand(command.GenModel)
+	rootCmd.AddCommand(command.ResetPassword)
 	rootCmd.AddCommand(command.ServerCmd)
 	rootCmd.Execute()
 }
