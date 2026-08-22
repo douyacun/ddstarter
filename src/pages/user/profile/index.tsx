@@ -1,16 +1,26 @@
-import {PageContainer, ProFormItem} from '@ant-design/pro-components';
-import React, {useRef} from 'react';
-import {useIntl, useModel} from 'umi';
-import {Tabs, message, Col, Row, Space, Tag} from 'antd';
-import {ProForm, ProFormText, ProFormSwitch, ProFormTextArea} from '@ant-design/pro-components';
-import {Util} from '@/utils';
-import type {ProFormInstance} from '@ant-design/pro-components';
-import {updateCurrentPassword, updateCurrentUser} from "@/services/system/login";
+import type { ProFormInstance } from '@ant-design/pro-components';
+import {
+  PageContainer,
+  ProForm,
+  ProFormItem,
+  ProFormSwitch,
+  ProFormText,
+  ProFormTextArea,
+} from '@ant-design/pro-components';
+import { Col, message, Row, Space, Tabs, Tag } from 'antd';
+import React, { useRef } from 'react';
+import { useIntl, useModel } from 'umi';
+import {
+  updateCurrentPassword,
+  updateCurrentUser,
+} from '@/services/system/login';
+import { Util } from '@/utils';
 
 const Profile: React.FC = () => {
   const intl = useIntl();
-  const {initialState, setInitialState} = useModel('@@initialState');
-  const securityFormRef = useRef<ProFormInstance<API.UpdateLoginPassword>>(null);
+  const { initialState, setInitialState } = useModel('@@initialState');
+  const securityFormRef =
+    useRef<ProFormInstance<API.UpdateLoginPassword>>(null);
 
   const fetchInitData = async () => {
     const initData = await initialState?.fetchInitData?.();
@@ -23,25 +33,25 @@ const Profile: React.FC = () => {
   };
 
   return (
-    <PageContainer title={intl.formatMessage({id: 'menu.account.settings'})}>
+    <PageContainer title={intl.formatMessage({ id: 'menu.account.settings' })}>
       <Tabs
         tabPosition="left"
         defaultActiveKey="profile"
-        style={{background: '#fff', paddingTop: 25, paddingBottom: 50}}
+        style={{ background: '#fff', paddingTop: 25, paddingBottom: 50 }}
       >
         <Tabs.TabPane
-          style={{justifyContent: 'center'}}
-          tab={intl.formatMessage({id: 'pages.user.profile.tab.basic'})}
+          style={{ justifyContent: 'center' }}
+          tab={intl.formatMessage({ id: 'pages.user.profile.tab.basic' })}
           key="basic"
         >
           <ProForm<API.User>
-            style={{width: 500}}
+            style={{ width: 500 }}
             layout="horizontal"
-            labelCol={{span: 6}}
-            wrapperCol={{span: 16}}
+            labelCol={{ span: 6 }}
+            wrapperCol={{ span: 16 }}
             submitter={{
               searchConfig: {
-                submitText: "保存",
+                submitText: '保存',
                 resetText: '重置',
               },
               render: (props, doms) => {
@@ -62,19 +72,27 @@ const Profile: React.FC = () => {
                 email: values.email,
                 remark: values.remark,
               });
-              message.success(intl.formatMessage({id: 'component.message.success.save'}));
+              message.success(
+                intl.formatMessage({ id: 'component.message.success.save' }),
+              );
               await fetchInitData();
               return true;
             }}
           >
             <ProFormText
               name="username"
-              label={intl.formatMessage({id: 'pages.system.user.form.username'})}
+              label={intl.formatMessage({
+                id: 'pages.system.user.form.username',
+              })}
               disabled
             />
             {initialState?.currentUser?.roles?.length === 0 && (
               <Col span={24}>
-                <ProFormItem label={intl.formatMessage({id: 'pages.system.user.form.roles'})}>
+                <ProFormItem
+                  label={intl.formatMessage({
+                    id: 'pages.system.user.form.roles',
+                  })}
+                >
                   <Space wrap>
                     {initialState?.currentUser?.roles?.map((role) => (
                       <Tag color="processing" key={role.id}>
@@ -87,12 +105,14 @@ const Profile: React.FC = () => {
             )}
             <ProFormText
               name="name"
-              label={intl.formatMessage({id: 'pages.system.user.form.name'})}
+              label={intl.formatMessage({ id: 'pages.system.user.form.name' })}
             />
             <ProFormText
               name="email"
-              label={intl.formatMessage({id: 'pages.system.user.form.email'})}
-              placeholder={intl.formatMessage({id: 'pages.system.user.form.email.placeholder'})}
+              label={intl.formatMessage({ id: 'pages.system.user.form.email' })}
+              placeholder={intl.formatMessage({
+                id: 'pages.system.user.form.email.placeholder',
+              })}
               rules={[
                 {
                   type: 'email',
@@ -102,8 +122,10 @@ const Profile: React.FC = () => {
             />
             <ProFormText
               name="phone"
-              label={intl.formatMessage({id: 'pages.system.user.form.phone'})}
-              placeholder={intl.formatMessage({id: 'pages.system.user.form.phone.placeholder'})}
+              label={intl.formatMessage({ id: 'pages.system.user.form.phone' })}
+              placeholder={intl.formatMessage({
+                id: 'pages.system.user.form.phone.placeholder',
+              })}
               rules={[
                 {
                   // 正则表达式：1开头，第二位是3-9，后面跟着9位数字
@@ -114,12 +136,16 @@ const Profile: React.FC = () => {
             />
             <ProFormTextArea
               name="remark"
-              label={intl.formatMessage({id: 'pages.system.user.form.remark'})}
-              fieldProps={{rows: 2}}
+              label={intl.formatMessage({
+                id: 'pages.system.user.form.remark',
+              })}
+              fieldProps={{ rows: 2 }}
             />
             <ProFormSwitch
               name="statusChecked"
-              label={intl.formatMessage({id: 'pages.system.user.form.status'})}
+              label={intl.formatMessage({
+                id: 'pages.system.user.form.status',
+              })}
               fieldProps={{
                 checkedChildren: intl.formatMessage({
                   id: 'pages.system.user.form.status.activated',
@@ -133,19 +159,19 @@ const Profile: React.FC = () => {
           </ProForm>
         </Tabs.TabPane>
         <Tabs.TabPane
-          style={{justifyContent: 'center'}}
-          tab={intl.formatMessage({id: 'pages.user.profile.tab.security'})}
+          style={{ justifyContent: 'center' }}
+          tab={intl.formatMessage({ id: 'pages.user.profile.tab.security' })}
           key="security"
         >
           <ProForm<API.UpdateLoginPassword>
             formRef={securityFormRef}
-            style={{width: 500}}
+            style={{ width: 500 }}
             layout="horizontal"
-            labelCol={{span: 8}}
-            wrapperCol={{span: 16}}
+            labelCol={{ span: 8 }}
+            wrapperCol={{ span: 16 }}
             submitter={{
               searchConfig: {
-                submitText: intl.formatMessage({id: 'button.confirm'}),
+                submitText: intl.formatMessage({ id: 'button.confirm' }),
                 resetText: '',
               },
               render: (props, doms) => {
@@ -168,15 +194,21 @@ const Profile: React.FC = () => {
                 );
                 return false;
               }
-              const oldPassword = await Util.hashPassword(values.old_password);
-              const newPassword = await Util.hashPassword(values.new_password);
+              const oldPassword = await Util.encryptPassword(
+                values.old_password,
+              );
+              const newPassword = await Util.encryptPassword(
+                values.new_password,
+              );
 
               await updateCurrentPassword({
                 old_password: oldPassword,
                 new_password: newPassword,
               });
 
-              message.success(intl.formatMessage({id: 'component.message.success.save'}));
+              message.success(
+                intl.formatMessage({ id: 'component.message.success.save' }),
+              );
               securityFormRef.current?.resetFields();
               return true;
             }}

@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import { request } from 'umi';
 
 /**
  * The function sets the username in the local storage.
@@ -32,12 +32,12 @@ export function convertTreeData<T>(
     const dataItem = convertT
       ? convertT(item)
       : (item as {
-        id: string;
-        name: string;
-        parent_id?: string;
-        disabled?: boolean;
-        children: T[];
-      });
+          id: string;
+          name: string;
+          parent_id?: string;
+          disabled?: boolean;
+          children: T[];
+        });
 
     const treeItem: API.TreeItem = {
       id: dataItem.id,
@@ -46,7 +46,9 @@ export function convertTreeData<T>(
       value: dataItem.id,
       label: dataItem.name,
       parent_id: dataItem.parent_id,
-      children: dataItem.children ? convertTreeData(dataItem.children, convertT) : [],
+      children: dataItem.children
+        ? convertTreeData(dataItem.children, convertT)
+        : [],
     };
 
     if (dataItem.disabled) {
@@ -57,10 +59,39 @@ export function convertTreeData<T>(
   return treeData;
 }
 
-export async function hashPassword(password: string): Promise<string> {
-  const msgBuffer = new TextEncoder().encode(password);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  // 转换为 16 进制字符串
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+let publicKeyPromise: Promise<CryptoKey> | undefined;
+
+function loadPublicKey(): Promise<CryptoKey> {
+  if (!publicKeyPromise) {
+    publicKeyPromise = request<{ data?: { public_key?: string } }>(
+      '/api/v1/login/public-key',
+    ).then(async (result: { data?: { public_key?: string } }) => {
+      const pem = result.data?.public_key;
+      if (!pem) throw new Error('登录公钥不存在');
+      const der = Uint8Array.from(
+        atob(pem.replace(/-----[^-]+-----|\s/g, '')),
+        (char) => char.charCodeAt(0),
+      );
+      return crypto.subtle.importKey(
+        'spki',
+        der,
+        { name: 'RSA-OAEP', hash: 'SHA-256' },
+        false,
+        ['encrypt'],
+      );
+    });
+  }
+  return publicKeyPromise as Promise<CryptoKey>;
+}
+
+export async function encryptPassword(password: string): Promise<string> {
+  const encrypted = await crypto.subtle.encrypt(
+    { name: 'RSA-OAEP' },
+    await loadPublicKey(),
+    new TextEncoder().encode(password),
+  );
+  let binary = '';
+  for (const byte of new Uint8Array(encrypted))
+    binary += String.fromCharCode(byte);
+  return btoa(binary);
 }

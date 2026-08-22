@@ -1,19 +1,22 @@
-import {LockOutlined, UserOutlined, SafetyOutlined} from '@ant-design/icons';
-import {LoginForm, ProFormText} from '@ant-design/pro-components';
-import {message, Col, Row, Button} from 'antd';
-import React, {useState, useEffect, useRef} from 'react';
-import Settings from '../../../../config/defaultSettings';
-import {history, useModel, useIntl, SelectLang, Helmet} from 'umi';
-import {getCaptchaId, getCaptchaImageURL, login} from '@/services/system/login';
-import styles from './index.less';
-import {Util, Auth} from '@/utils';
-import type {ProFormInstance} from '@ant-design/pro-components';
-import {HOST} from '@/services';
+import { LockOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
+import type { ProFormInstance } from '@ant-design/pro-components';
+import { LoginForm, ProFormText } from '@ant-design/pro-components';
+import { Button, Col, message, Row } from 'antd';
+import React, { useEffect, useRef, useState } from 'react';
+import { Helmet, history, SelectLang, useIntl, useModel } from 'umi';
 import Footer from '@/components/Footer';
-import {hashPassword} from "@/utils/util";
+import { HOST } from '@/services';
+import {
+  getCaptchaId,
+  getCaptchaImageURL,
+  login,
+} from '@/services/system/login';
+import { Auth, Util } from '@/utils';
+import Settings from '../../../../config/defaultSettings';
+import styles from './index.less';
 
 const Login: React.FC = () => {
-  const {initialState, setInitialState} = useModel('@@initialState');
+  const { initialState, setInitialState } = useModel('@@initialState');
   const intl = useIntl();
   const formRef = useRef<ProFormInstance<API.LoginForm>>(null);
   const [captchaID, setCaptchaID] = useState('');
@@ -46,11 +49,14 @@ const Login: React.FC = () => {
   const handleSubmit = async (values: API.LoginForm) => {
     try {
       values.captcha_id = captchaID;
-      values.password = await hashPassword(values.password);
-      const result = await login({...values});
+      values.password = await Util.encryptPassword(values.password);
+      const result = await login({ ...values });
       if (result.success) {
         message.success(
-          intl.formatMessage({id: 'pages.login.success', defaultMessage: '登录成功'}),
+          intl.formatMessage({
+            id: 'pages.login.success',
+            defaultMessage: '登录成功',
+          }),
         );
         Util.setUsername(values.username);
 
@@ -85,23 +91,28 @@ const Login: React.FC = () => {
         </title>
       </Helmet>
       <div className={styles.lang} data-lang>
-        {SelectLang && <SelectLang/>}
+        {SelectLang && <SelectLang />}
       </div>
       <div className={styles.content}>
         <LoginForm<API.LoginForm>
           formRef={formRef}
-          logo={<img alt="logo" src="/logo.svg"/>}
+          logo={<img alt="logo" src="/logo.svg" />}
           title={Settings.title?.toString()}
-          subTitle={intl.formatMessage({id: 'pages.layouts.userLayout.title'})}
+          subTitle={intl.formatMessage({
+            id: 'pages.layouts.userLayout.title',
+          })}
           actions={null}
           submitter={{
             searchConfig: {
-              submitText: intl.formatMessage({id: 'pages.login.submit', defaultMessage: '登录'}),
+              submitText: intl.formatMessage({
+                id: 'pages.login.submit',
+                defaultMessage: '登录',
+              }),
             },
           }}
           initialValues={{
-            username:"go-admin-prime",
-            password:"go-admin-prime",
+            username: 'go-admin-prime',
+            password: 'go-admin-prime',
           }}
           onFinish={async (values: API.LoginForm) => {
             await handleSubmit(values);
@@ -111,7 +122,7 @@ const Login: React.FC = () => {
             name="username"
             fieldProps={{
               size: 'large',
-              prefix: <UserOutlined className={styles.prefixIcon}/>,
+              prefix: <UserOutlined className={styles.prefixIcon} />,
             }}
             placeholder={intl.formatMessage({
               id: 'pages.login.username.placeholder',
@@ -131,7 +142,7 @@ const Login: React.FC = () => {
             name="password"
             fieldProps={{
               size: 'large',
-              prefix: <LockOutlined className={styles.prefixIcon}/>,
+              prefix: <LockOutlined className={styles.prefixIcon} />,
             }}
             placeholder={intl.formatMessage({
               id: 'pages.login.password.placeholder',
@@ -153,7 +164,7 @@ const Login: React.FC = () => {
               <ProFormText
                 fieldProps={{
                   size: 'large',
-                  prefix: <SafetyOutlined/>,
+                  prefix: <SafetyOutlined />,
                 }}
                 placeholder={intl.formatMessage({
                   id: 'pages.login.captcha.placeholder',
@@ -174,7 +185,12 @@ const Login: React.FC = () => {
             <Col span={7}>
               <Button
                 loading={!captchaURL}
-                style={{height: 40, width: '100%', padding: 0, overflow: 'hidden'}}
+                style={{
+                  height: 40,
+                  width: '100%',
+                  padding: 0,
+                  overflow: 'hidden',
+                }}
                 onClick={() => {
                   setCaptchaURL(getCaptchaImageURL(captchaID));
                 }}
@@ -183,7 +199,7 @@ const Login: React.FC = () => {
                   <img
                     src={`${HOST}${captchaURL}`}
                     alt=""
-                    style={{width: '100%', height: '100%'}}
+                    style={{ width: '100%', height: '100%' }}
                   />
                 )}
               </Button>
@@ -191,7 +207,7 @@ const Login: React.FC = () => {
           </Row>
         </LoginForm>
       </div>
-      <Footer/>
+      <Footer />
     </div>
   );
 };

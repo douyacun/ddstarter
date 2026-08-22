@@ -1,17 +1,17 @@
-import React, {useState, useEffect, useRef} from 'react';
-import {useIntl} from 'umi';
-import {message, Col} from 'antd';
+import type { ProFormInstance } from '@ant-design/pro-components';
 import {
   ModalForm,
+  ProFormItem,
+  ProFormSwitch,
   ProFormText,
   ProFormTextArea,
-  ProFormSwitch,
-  ProFormItem,
 } from '@ant-design/pro-components';
-import type {ProFormInstance} from '@ant-design/pro-components';
+import { Col, message } from 'antd';
+import React, { useEffect, useRef, useState } from 'react';
+import { useIntl } from 'umi';
+import { addUser, getUser, updateUser } from '@/services/system/user';
+import { Util } from '@/utils';
 import RoleSelect from './RoleSelect';
-import {addUser, getUser, updateUser} from '@/services/system/user';
-import {hashPassword} from "@/utils/util";
 
 type UserModalProps = {
   onSuccess: () => void;
@@ -52,12 +52,12 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
       formRef={formRef}
       layout="horizontal"
       grid={true}
-      rowProps={{gutter: 20}}
+      rowProps={{ gutter: 20 }}
       submitTimeout={3000}
       submitter={{
         searchConfig: {
-          submitText: intl.formatMessage({id: 'button.confirm'}),
-          resetText: intl.formatMessage({id: 'button.cancel'}),
+          submitText: intl.formatMessage({ id: 'button.confirm' }),
+          resetText: intl.formatMessage({ id: 'button.cancel' }),
         },
       }}
       modalProps={{
@@ -70,7 +70,9 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
       onFinish={async (values: API.User) => {
         values.status = values.statusChecked ? 1 : 0;
         delete values.statusChecked;
-        values.password = values.password ? await hashPassword(values.password) : undefined;
+        values.password = values.password
+          ? await Util.encryptPassword(values.password)
+          : undefined;
 
         if (props.id) {
           if (userData?.roles) {
@@ -90,20 +92,26 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
           await addUser(values);
         }
 
-        message.success(intl.formatMessage({id: 'component.message.success.save'}));
+        message.success(
+          intl.formatMessage({ id: 'component.message.success.save' }),
+        );
         props.onSuccess();
         return true;
       }}
-      initialValues={{statusChecked: true}}
+      initialValues={{ statusChecked: true }}
     >
       <ProFormText
         name="username"
-        label={intl.formatMessage({id: 'pages.system.user.form.username'})}
-        placeholder={intl.formatMessage({id: 'pages.system.user.form.username.placeholder'})}
+        label={intl.formatMessage({ id: 'pages.system.user.form.username' })}
+        placeholder={intl.formatMessage({
+          id: 'pages.system.user.form.username.placeholder',
+        })}
         rules={[
           {
             required: true,
-            message: intl.formatMessage({id: 'pages.system.user.form.username.required'}),
+            message: intl.formatMessage({
+              id: 'pages.system.user.form.username.required',
+            }),
           },
           {
             // 正则说明：
@@ -114,62 +122,78 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
             message: '用户名必须是英文数字组合，且不能以数字开头',
           },
         ]}
-        colProps={{span: 12}}
+        colProps={{ span: 12 }}
       />
       <ProFormText.Password
         name="password"
-        label={intl.formatMessage({id: 'pages.system.user.form.password'})}
+        label={intl.formatMessage({ id: 'pages.system.user.form.password' })}
         placeholder={
           props.id
-            ? intl.formatMessage({id: 'pages.system.user.form.password.update.placeholder'})
-            : intl.formatMessage({id: 'pages.system.user.form.password.placeholder'})
+            ? intl.formatMessage({
+                id: 'pages.system.user.form.password.update.placeholder',
+              })
+            : intl.formatMessage({
+                id: 'pages.system.user.form.password.placeholder',
+              })
         }
-        colProps={{span: 12}}
+        colProps={{ span: 12 }}
         // 动态校验规则
         rules={[
           {
             required: !props.id, // 如果没有 id (新增)，则为必填；有 id (更新) 则为可选
-            message: intl.formatMessage({id: 'pages.system.user.form.password.placeholder'}), // 提示文字
+            message: intl.formatMessage({
+              id: 'pages.system.user.form.password.placeholder',
+            }), // 提示文字
           },
           {
             min: 8,
             message: '密码长度不能少于 8 位',
-          }
+          },
         ]}
       />
       <ProFormText
         name="name"
-        label={intl.formatMessage({id: 'pages.system.user.form.name'})}
-        placeholder={intl.formatMessage({id: 'pages.system.user.form.name.placeholder'})}
+        label={intl.formatMessage({ id: 'pages.system.user.form.name' })}
+        placeholder={intl.formatMessage({
+          id: 'pages.system.user.form.name.placeholder',
+        })}
         rules={[
           {
             required: true,
-            message: intl.formatMessage({id: 'pages.system.user.form.name.required'}),
+            message: intl.formatMessage({
+              id: 'pages.system.user.form.name.required',
+            }),
           },
         ]}
-        colProps={{span: 12}}
+        colProps={{ span: 12 }}
       />
       <Col span={12}>
         <ProFormItem
           name="roles"
-          label={intl.formatMessage({id: 'pages.system.user.form.roles'})}
+          label={intl.formatMessage({ id: 'pages.system.user.form.roles' })}
           rules={[
             {
               required: true,
-              message: intl.formatMessage({id: 'pages.system.user.form.roles.required'}),
+              message: intl.formatMessage({
+                id: 'pages.system.user.form.roles.required',
+              }),
             },
           ]}
         >
           <RoleSelect
-            placeholder={intl.formatMessage({id: 'pages.system.user.form.roles.placeholder'})}
+            placeholder={intl.formatMessage({
+              id: 'pages.system.user.form.roles.placeholder',
+            })}
           />
         </ProFormItem>
       </Col>
       <ProFormText
         name="email"
-        label={intl.formatMessage({id: 'pages.system.user.form.email'})}
-        placeholder={intl.formatMessage({id: 'pages.system.user.form.email.placeholder'})}
-        colProps={{span: 12}}
+        label={intl.formatMessage({ id: 'pages.system.user.form.email' })}
+        placeholder={intl.formatMessage({
+          id: 'pages.system.user.form.email.placeholder',
+        })}
+        colProps={{ span: 12 }}
         rules={[
           {
             type: 'email',
@@ -179,9 +203,11 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
       />
       <ProFormText
         name="phone"
-        label={intl.formatMessage({id: 'pages.system.user.form.phone'})}
-        placeholder={intl.formatMessage({id: 'pages.system.user.form.phone.placeholder'})}
-        colProps={{span: 12}}
+        label={intl.formatMessage({ id: 'pages.system.user.form.phone' })}
+        placeholder={intl.formatMessage({
+          id: 'pages.system.user.form.phone.placeholder',
+        })}
+        colProps={{ span: 12 }}
         // disabled={!!props.id}
         rules={[
           {
@@ -193,18 +219,22 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
       />
       <ProFormTextArea
         name="remark"
-        label={intl.formatMessage({id: 'pages.system.user.form.remark'})}
-        fieldProps={{rows: 2}}
-        colProps={{span: 24}}
+        label={intl.formatMessage({ id: 'pages.system.user.form.remark' })}
+        fieldProps={{ rows: 2 }}
+        colProps={{ span: 24 }}
       />
       <ProFormSwitch
         name="statusChecked"
-        label={intl.formatMessage({id: 'pages.system.user.form.status'})}
+        label={intl.formatMessage({ id: 'pages.system.user.form.status' })}
         fieldProps={{
-          checkedChildren: intl.formatMessage({id: 'pages.system.user.form.status.activated'}),
-          unCheckedChildren: intl.formatMessage({id: 'pages.system.user.form.status.freezed'}),
+          checkedChildren: intl.formatMessage({
+            id: 'pages.system.user.form.status.activated',
+          }),
+          unCheckedChildren: intl.formatMessage({
+            id: 'pages.system.user.form.status.freezed',
+          }),
         }}
-        colProps={{span: 12}}
+        colProps={{ span: 12 }}
       />
     </ModalForm>
   );

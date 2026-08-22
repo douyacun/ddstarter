@@ -9,7 +9,7 @@ declare namespace API {
     captcha_code: string;
     /** Captcha verify id */
     captcha_id: string;
-    /** Login password (md5 hash) */
+    /** RSA-OAEP encrypted password */
     password: string;
     /** Login name */
     username: string;
@@ -25,10 +25,10 @@ declare namespace API {
   };
 
   type UpdateLoginPassword = {
-    /** New password (md5 hash) */
+    /** RSA-OAEP encrypted new password */
     new_password: string;
     confirm_password?: string;
-    /** Old password (md5 hash) */
+    /** RSA-OAEP encrypted old password */
     old_password: string;
   };
 
