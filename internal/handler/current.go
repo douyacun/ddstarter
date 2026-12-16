@@ -37,36 +37,9 @@ func CurrentUser(ctx context.Context, c *app.RequestContext) {
 }
 
 func CurrentMenu(ctx context.Context, c *app.RequestContext) {
-	//if middleware.CtxIsAdmin(ctx) {
-	//	AdminMenuList(ctx, c)
-	//	return
-	//}
-	userRoleList, err := dao.AdminUserRole.FindByUserIds(ctx, middleware.CtxUserId(ctx))
+	menuList, err := dao.AdminMenu.EnabledForUser(ctx, middleware.CtxUserId(ctx))
 	if err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminUserRole.FindByUserIds err: %v", err)
-		utils.ErrorResp(c)
-		return
-	}
-	// 没有角色
-	if len(userRoleList) == 0 {
-		utils.SuccessResp(c, nil)
-		return
-	}
-	roleMenuList, err := dao.AdminRoleMenu.FindByRoleIds(ctx, userRoleList.GetRoleIdList()...)
-	if err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminUserRole.FindByUserIds err: %v", err)
-		utils.ErrorResp(c)
-		return
-	}
-	// 没有菜单
-	if len(roleMenuList) == 0 {
-		utils.SuccessResp(c, nil)
-		return
-	}
-
-	menuList, err := dao.AdminMenu.FindByIds(ctx, roleMenuList.GetMenuIdList()...)
-	if err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminUserRole.FindByUserIds err: %v", err)
+		cli.Logger.CtxErrorf(ctx, "AdminMenu.EnabledForUser err: %v", err)
 		utils.ErrorResp(c)
 		return
 	}

@@ -111,3 +111,14 @@ func (list AdminUserRoleList) GroupByUserId(RoleList AdminRoleList) map[int64]en
 	}
 	return res
 }
+
+// CountAccounts 按角色编号统计未删除的关联账号，含停用账号；多角色账号在本角色只算一次。
+// 返回查询错误时调用方不得将结果解释为无人受影响。这里只统计绑定关系，不推断最终权限。
+func (a *adminUserRole) CountAccounts(ctx context.Context, roleID int64) (int64, error) {
+	var count int64
+	err := cli.Session(ctx).Table("admin_user_role AS ur").
+		Joins("JOIN admin_user AS u ON u.id = ur.user_id").
+		Where("ur.role_id = ? AND u.status >= 0", roleID).
+		Distinct("ur.user_id").Count(&count).Error
+	return count, errors.Wrap(err, "统计角色关联账号")
+}

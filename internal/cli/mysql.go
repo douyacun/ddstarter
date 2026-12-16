@@ -17,7 +17,7 @@ var CfDb *gorm.DB
 
 func Begin(ctx context.Context) (context.Context, *gorm.DB) {
 	tx := CfDb.Begin()
-	ctx = context.WithValue(ctx, "SessionKey", tx)
+	ctx = context.WithValue(ctx, SessionKey, tx)
 	return ctx, tx
 }
 

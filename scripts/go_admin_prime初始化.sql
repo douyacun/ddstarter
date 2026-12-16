@@ -80,23 +80,23 @@ CREATE TABLE `admin_menu_resource` (
 -- Records of admin_menu_resource
 -- ----------------------------
 BEGIN;
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (1, 3, 'GET', '/api/admin/menus', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (2, 3, 'GET', '/api/admin/menus/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (3, 4, 'POST', '/api/admin/menus', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (4, 5, 'PUT', '/api/admin/menus/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (5, 6, 'DELETE', '/api/admin/menus/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (6, 8, 'GET', '/api/admin/menus', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (7, 8, 'GET', '/api/admin/roles', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (8, 8, 'GET', '/api/admin/roles/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (9, 9, 'POST', '/api/admin/roles', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (10, 10, 'PUT', '/api/admin/roles/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (11, 11, 'DELETE', '/api/admin/roles/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (12, 13, 'GET', '/api/admin/roles', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (13, 13, 'GET', '/api/admin/users', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (14, 13, 'GET', '/api/admin/users/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (15, 14, 'POST', '/api/admin/users', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (16, 15, 'PUT', '/api/admin/users/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
-INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (17, 16, 'DELETE', '/api/admin/users/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (1, 3, 'GET', '/api/v1/menus', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (2, 3, 'GET', '/api/v1/menus/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (3, 4, 'POST', '/api/v1/menus', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (4, 5, 'PUT', '/api/v1/menus/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (5, 6, 'DELETE', '/api/v1/menus/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (6, 8, 'GET', '/api/v1/menus', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (7, 8, 'GET', '/api/v1/roles', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (8, 8, 'GET', '/api/v1/roles/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (9, 9, 'POST', '/api/v1/roles', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (10, 10, 'PUT', '/api/v1/roles/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (11, 11, 'DELETE', '/api/v1/roles/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (12, 13, 'GET', '/api/v1/roles', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (13, 13, 'GET', '/api/v1/users', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (14, 13, 'GET', '/api/v1/users/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (15, 14, 'POST', '/api/v1/users', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (16, 15, 'PUT', '/api/v1/users/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
+INSERT INTO `admin_menu_resource` (`id`, `menu_id`, `method`, `path`, `created_at`, `updated_at`) VALUES (17, 16, 'DELETE', '/api/v1/users/:id', '2025-12-20 09:53:41', '2026-03-24 21:12:39');
 COMMIT;
 
 -- ----------------------------
@@ -112,6 +112,8 @@ CREATE TABLE `admin_role` (
   `status` tinyint NOT NULL,
   `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `active_code` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci GENERATED ALWAYS AS (CASE WHEN status >= 0 THEN code ELSE NULL END) VIRTUAL,
+  UNIQUE KEY `uk_admin_role_active_code` (`active_code`),
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='后台角色';
 

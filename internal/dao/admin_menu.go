@@ -122,3 +122,13 @@ func (list MenuList) ToEtyList() entity.AdminMenuList {
 	}
 	return res
 }
+
+// EnabledForUser 按已启用角色合并菜单集合，隐藏停用项，不改变角色编辑时的原始绑定。
+func (m *_adminMenu) EnabledForUser(ctx context.Context, userID int64) (MenuList, error) {
+	db := cli.Session(ctx)
+	grants := db.Table("admin_user_role ur").Joins("JOIN admin_role r ON r.id=ur.role_id AND r.status=1").
+		Joins("JOIN admin_role_menu rm ON rm.role_id=r.id").Where("ur.user_id=?", userID).Select("rm.menu_id")
+	var items MenuList
+	err := db.Where("status=1 AND id IN (?)", grants).Find(&items).Error
+	return items, err
+}

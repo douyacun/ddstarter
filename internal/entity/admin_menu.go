@@ -3,6 +3,8 @@ package entity
 import "sort"
 
 type AdminMenu struct {
+	// 仅角色分配界面需要资源分类；未知时不应参与批选。
+	HasWrite    *bool  `json:"has_write,omitempty"`
 	ID          int64  `json:"id"`
 	Code        string `json:"code"`
 	Name        string `json:"name"`

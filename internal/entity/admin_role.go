@@ -1,14 +1,16 @@
 package entity
 
 type AdminRole struct {
-	ID          int64  `json:"id"`
-	Code        string `json:"code"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Sequence    int64  `json:"sequence"`
-	Status      int32  `json:"status"`
-	CreatedAt   string `json:"created_at"`
-	UpdatedAt   string `json:"updated_at"`
+	Version      string `json:"version,omitempty"`
+	AccountCount *int64 `json:"account_count,omitempty"`
+	ID           int64  `json:"id"`
+	Code         string `json:"code"`
+	Name         string `json:"name"`
+	Description  string `json:"description"`
+	Sequence     int64  `json:"sequence"`
+	Status       int32  `json:"status"`
+	CreatedAt    string `json:"created_at"`
+	UpdatedAt    string `json:"updated_at"`
 
 	Menus AdminRoleMenuList `json:"menus"`
 }

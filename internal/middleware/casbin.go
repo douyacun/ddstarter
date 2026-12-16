@@ -7,14 +7,14 @@ import (
 	"github.com/spf13/cast"
 )
 
-var Enforcer *casbin.Enforcer
+var Enforcer *casbin.SyncedEnforcer
 
 func InitCasbin() {
 	// 1. 初始化适配器（Casbin 会自动创建 casbin_rule 表）
 	adapter, _ := gormadapter.NewAdapterByDB(cli.CfDb)
 
 	// 2. 创建执行器
-	e, _ := casbin.NewEnforcer("config/rbac_model.conf", adapter)
+	e, _ := casbin.NewSyncedEnforcer("config/rbac_model.conf", adapter)
 
 	// 3. 开启自动保存，这样调用 AddPolicy 时会自动写回数据库
 	e.EnableAutoSave(true)
@@ -40,7 +40,8 @@ func RefreshCasbinPolicies() {
 		Select("admin_role_menu.role_id, r.path, r.method").
 		Joins("JOIN admin_menu_resource r ON admin_role_menu.menu_id = r.menu_id").
 		Joins("left join admin_role ro on admin_role_menu.role_id = ro.id").
-		Where("ro.status = 1").
+		Joins("JOIN admin_menu m ON m.id = admin_role_menu.menu_id").
+		Where("ro.status = 1 AND m.status = 1").
 		Scan(&rolePermissions)
 
 	for _, rp := range rolePermissions {
@@ -59,4 +60,14 @@ func RefreshCasbinPolicies() {
 		// g, user_1, role_1
 		Enforcer.AddGroupingPolicy(cast.ToString(ur.UserID), cast.ToString(ur.RoleID))
 	}
+}
+
+// SyncedEnforcer.LoadPolicy 分开锁定读取和替换。串行执行整个刷新，
+// 避免较早读出的快照覆盖新提交的策略或与账号分组变更交错。
+func ReloadPolicies() error {
+	e := Enforcer
+	lock := e.GetLock()
+	lock.Lock()
+	defer lock.Unlock()
+	return e.Enforcer.LoadPolicy()
 }
