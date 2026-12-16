@@ -1,0 +1,35 @@
+## Codex 业务开发流程
+
+先读 `ddstarter.yaml`，本项目已选 {{.Targets}}。从实际调用方跟到服务端或平台实现，列出最小修改范围。明确谁能操作哪些记录、哪些字段可见可写、失败后能否重试，再编写业务代码。不要从表字段推断授权，不创建 CRUD 配置或自动开放工具。
+
+{{if .API}}### 参考实现：角色管理
+
+1. 从 `proto/system/v1/system.proto` 的 RoleService 查找 ListRoles、GetRole、CreateRole、UpdateRole、DeleteRole。字段编号由契约维护，响应显式选字段。兼容 REST 是历史入口，不是新模块必须复制的接口。
+2. 对照 `api_go/internal/http.go` 的服务注册、`api_go/internal/access/catalog.go` 的方法声明和 `api_go/internal/middleware/permission.go` 的鉴权。当前系统目录读取 system.v1 描述符并校验兼容路由。独立业务包要显式接入描述符、服务及生成目标，不能只写 Proto 或为了过检查伪造路由。新操作默认不授权。
+3. 沿 `api_go/internal/handler/system.go` 的 UpdateRole 进入 `api_go/internal/handler/rbac.go` 的 doUpdateRole 和 applyRoleUpdate，对照 `api_go/internal/handler/scope.go` 的 guardRole 与 `api_go/internal/handler/role_version.go` 的版本计算。事务内重新核对操作者、目标、可分配范围及版本。不要照搬角色特有的菜单同步逻辑。
+4. 查询参考 `api_go/internal/dao/admin_role.go`，检查列表和总数使用相同条件。新表同步维护 `api_go/scripts/init.sql`、独立升级脚本和 `api_go/command/gen_model.go` 的表清单。新菜单与操作绑定另核对 `api_go/scripts/seed.sql`，既有角色授权须显式决定。
+5. 回归参考 `api_go/command/connect_test.go` 与 `api_go/internal/handler/role_permissions_test.go`。至少覆盖成功、重复值、无权或越范围、撤权、过期版本和失败后数据保持。权限或并发改动另在 api_go 执行 `go test -race ./...`。
+
+模型比较只连接已明确选择的开发库。先执行 `ddstarter gen model`，检查差异后用同次返回的摘要执行 `ddstarter gen model --apply 摘要`，最后执行 `ddstarter gen model --check`。表结构和生成器输入变化后重新预览。只读检查不执行迁移，不自动删除旧模型。
+
+{{end}}{{if .Admin}}### 管理后台
+
+以角色编辑为例，从 `admin_react/config/routes.ts` 和 `admin_react/src/access.ts` 核对入口，再看 `admin_react/src/services/system/role.ts`、`admin_react/src/pages/system/Role/index.tsx` 和 `admin_react/src/pages/system/Role/components/SaveForm.tsx`。编辑应使用详情返回的版本。权限变化时清理旧状态，冲突时提示刷新，不自动覆盖。用 `admin_react/src/pages/system/Role/permissions.test.ts` 对照按钮授权，页面隐藏不能替代服务端鉴权。
+
+{{end}}{{if .Web}}### 网站
+
+在 `web_nextjs/project.json` 核对静态或会员模式，修改源文件后通过 `pnpm build` 准备路由。{{if .Member}}在 `web_nextjs/lib/backend.ts` 核对身份、缓存隔离和退出后旧请求失效。{{else}}静态导出不要引入会员接口或服务端运行依赖。{{end}}
+
+{{end}}{{if .Mobile}}### 移动端
+
+从 `mobile_uniapp/src/pages.json` 核对页面和分包，已选平台为 {{.Platforms}}。微信核对主包及分包预算，App 分别记录资源编译、签名和真机结果。{{if .Member}}会员页面参考 `mobile_uniapp/src/account/index.vue`，补弱网、前后台切换及换号回归。{{end}}
+
+{{end}}{{if .Desktop}}### 桌面端
+
+核对 `desktop_tauri/src/main.tsx` 与 `desktop_tauri/src-tauri/src/main.rs` 的命令参数、文件选择、取消和禁止覆盖。Rust 测试与前端构建通过不代表已签名发行。
+
+{{end}}{{if .AgentConfig}}业务助手只在 `agent/config.yaml` 和 `agent/skills/` 维护项目配置和指令。工具写操作与手工操作共用校验和事务，引擎独立维护。
+
+{{end}}### 验证与交付
+
+使用创建项目时的 CLI（需支持 verify，可通过 ddstarter --help 核对）。从项目根执行 `ddstarter verify --dry-run` 预览，再用 `ddstarter verify --targets {{.Example}} --json` 检查受影响的端。省略 --targets 执行全部已选应用的检查。{{if .Proto}}协议改动先运行 `ddstarter gen proto`，再执行 `ddstarter gen proto --check`，有基线时增加 --against 参数。{{end}}检查失败先修复原因并复跑。交付列出实际执行结果、未覆盖项、迁移顺序和恢复方式。遇到环境缺项要说明，不能把跳过记为通过。

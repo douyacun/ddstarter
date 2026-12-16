@@ -128,20 +128,7 @@ func render(path string, b []byte, c config) ([]byte, error) {
 			b = bytes.ReplaceAll(b, []byte("'http://127.0.0.1:8080'"), v)
 		}
 	case "AGENTS.md":
-		// 与仓库共用规范源。去掉只适用于模板维护者或未选客户端的章节，
-		// 避免新项目引用不存在的 CLI、文档或测试路径。
-		section := "## 模板仓库专用"
-		if !slices.Contains(c.Targets, "admin") {
-			section = "## 管理端验证"
-		}
-		common, _, ok := strings.Cut(string(b), "\n"+section+"\n")
-		if !ok {
-			return nil, invalid("开发指南缺少章节 " + section)
-		}
-		b = []byte(strings.TrimSpace(common) + "\n")
-		if e := replace("# DDStarter 开发约定", "# "+id+" 开发约定"); e != nil {
-			return nil, e
-		}
+		return projectGuide(b, c)
 	case "proto/buf.gen.yaml":
 		b = bytes.ReplaceAll(b, []byte("=ddstarter/api_go/gen/"), []byte("="+module+"/gen/"))
 	case "api_go/go.mod":
@@ -254,6 +241,7 @@ func prepare(root string, c *config) (files, error) {
 	if f["deploy/.env.example"] != nil {
 		guide += "\n容器部署请复制 deploy/.env.example 为 deploy/.env，独立设置密码、项目名与域名。进入 deploy 目录执行 docker compose config -q 校验。新库要先显式初始化。项目根目录可执行 ddstarter docker build --version v1 和 ddstarter deploy --env local --version v1 --dry-run。云效模板 deploy/flow.yml 在替换占位符和配置审批前不可启用。\n"
 	}
+	guide += "\n开发前阅读 [AGENTS.md](AGENTS.md) 的业务示例与验证流程。用 ddstarter verify --dry-run 核对本项目检查项。\n"
 	f["README.md"] = []byte(guide)
 	return f, nil
 }

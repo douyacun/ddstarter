@@ -7,7 +7,7 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/ddstarter-verify.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 cd "$tmp"
-git archive --remote="$repo" refs/tags/cli/v1.2.2 scripts/install.sh >installer.tar
+git archive --remote="$repo" refs/tags/cli/v1.3.0 scripts/install.sh >installer.tar
 tar -xf installer.tar scripts/install.sh
 cmp scripts/install.sh "$base/scripts/install.sh"
 prefix="$tmp/test prefix"
@@ -18,15 +18,15 @@ reject() {
 # 先做无缓存安装，再切换两个真实版本，确认重复安装不会覆盖回退记录。
 install_cli
 cli="$prefix/bin/ddstarter"
-"$cli" version | grep -F 'ddstarter 1.2.2 '
+"$cli" version | grep -F 'ddstarter 1.3.0 '
 reject install_cli --version 9.9.9
-install_cli --version 1.2.1
-install_cli --offline --version 1.2.1
+install_cli --version 1.2.2
+install_cli --offline --version 1.2.2
 install_cli --rollback
-"$cli" version | grep -F 'ddstarter 1.2.2 '
-printf 'bad' >>"$prefix/lib/ddstarter/1.2.1/ddstarter"
+"$cli" version | grep -F 'ddstarter 1.3.0 '
+printf 'bad' >>"$prefix/lib/ddstarter/1.2.2/ddstarter"
 reject install_cli --rollback
-"$cli" version | grep -F 'ddstarter 1.2.2 '
+"$cli" version | grep -F 'ddstarter 1.3.0 '
 
 # 首次预览不写缓存。实际生成后切断 Git 网络，校验缓存创建、补端和摘要拒绝。
 export HOME="$tmp/home"
@@ -45,7 +45,7 @@ test -f "$cache"
 grep -Fq "$sha" sample/ddstarter.yaml
 (
   export GIT_SSH_COMMAND=false
-  (cd sample && "$cli" add web --offline --yes && "$cli" check)
+  (cd sample && "$cli" add web --offline --yes && "$cli" check && "$cli" verify --dry-run --json)
   "$cli" create cached --targets web --git none --yes
   echo invalid >"$cache"
   reject "$cli" create broken --targets web --offline --git none --yes

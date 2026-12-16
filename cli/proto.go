@@ -209,36 +209,9 @@ func protoGen(o options, r *result) error {
 	if o.check {
 		return conflict("协议生成物有差异 " + strings.Join(r.Changes, ", "))
 	}
-	// 对新增文件使用独占创建。已有文件复用模型更新的摘要复核和回滚。
-	changed := files{}
-	created := []string{}
-	complete := false
-	defer func() {
-		if !complete {
-			for _, p := range created {
-				if b, e := read(".", p); e == nil && bytes.Equal(b, after[p]) {
-					os.Remove(p)
-				}
-			}
-		}
-	}()
-	for _, p := range r.Changes {
-		if _, ok := before[p]; ok {
-			changed[p] = after[p]
-			continue
-		}
-		if e = os.MkdirAll(filepath.Dir(p), 0755); e != nil {
-			return e
-		}
-		if e = os.Link(filepath.Join(stage, p), p); e != nil {
-			return e
-		}
-		created = append(created, p)
-	}
-	if e = applyGenerated(stage, before, changed); e != nil {
+	if e = publishGenerated(stage, before, after, r.Changes); e != nil {
 		return e
 	}
-	complete = true
 	r.Message = "协议代码已更新"
 	return nil
 }

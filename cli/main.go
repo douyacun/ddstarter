@@ -18,12 +18,13 @@ import (
 	"unicode"
 )
 
-const version = "1.2.2"
+const version = "1.3.0"
 const declaration = "ddstarter.yaml"
 const usage = `ddstarter version | check | doctor [--source DIR] [--targets api,admin]
 ddstarter create [ID] --module example.com/ID [--name 名称] [--targets api,admin]
   [--source DIR] [--config FILE] [--git mono|none|separate] [--deploy docker|none] [--yes] [--dry-run]
 ddstarter add 目标 [--platforms weixin,android,ios] [--source DIR] [--yes]
+ddstarter verify [--targets api,admin,web,mobile,desktop] [--platforms weixin] [--against 旧协议目录] [--dry-run]
 ddstarter dev | build [--targets api,admin,web,mobile,desktop] [--platforms weixin]
 ddstarter infra up|down [--env local] --yes
 ddstarter docker build [--targets api,admin,web,agent] [--version TAG]
@@ -34,9 +35,9 @@ ddstarter pack --source DIR --output FILE
 创建或增补可用 --api-url URL。默认 Codeup 模板 1.2.1，--offline 仅使用缓存，--source DIR 使用本地模板。
 自建模板站需 --source URL --sha256 SHA --template-version 1.2.1
 ddstarter gen proto [--targets api,admin] [--check] [--against 旧协议目录] [--dry-run]
-ddstarter gen model [--dry-run | --apply 摘要]
+ddstarter gen model [--dry-run | --check | --apply 摘要]
 通用选项 --json --non-interactive --verbose
-默认从当前目录选择模板，在当前目录下创建 ID 子目录。`
+项目在当前目录下按 ID 创建。`
 
 // config 描述项目身份、模板版本、生成目标和 Git 布局。
 type config struct {
@@ -85,6 +86,8 @@ type result struct {
 	Message string   `json:"message"`
 	Changes []string `json:"changes,omitempty"`
 	Error   string   `json:"error,omitempty"`
+	// 只提供未配置的变量名，便于自动化区分检查成功和数据库集成覆盖完整。
+	MissingIntegration []string `json:"missingIntegration,omitempty"`
 }
 
 // failure 区分参数错误和写入冲突，供脚本依据退出码处理。
@@ -204,7 +207,7 @@ func run(args []string, r *result) error {
 		fs.StringVar(&o.source, "source", ".", "")
 		fs.StringVar(&o.output, "output", "", "")
 	}
-	if cmd == "build" || cmd == "dev" || cmd == "add" || cmd == "create" || cmd == "doctor" {
+	if cmd == "verify" || cmd == "build" || cmd == "dev" || cmd == "add" || cmd == "create" || cmd == "doctor" {
 		fs.StringVar(&o.targets, "targets", "", "")
 		fs.StringVar(&o.platforms, "platforms", "", "")
 	}
@@ -228,12 +231,16 @@ func run(args []string, r *result) error {
 	if cmd == "gen model" {
 		fs.StringVar(&o.apply, "apply", "", "")
 	}
-	if cmd == "gen proto" {
+	if cmd == "gen proto" || cmd == "gen model" {
 		fs.BoolVar(&o.check, "check", false, "")
+	}
+	if cmd == "gen proto" || cmd == "verify" {
 		fs.StringVar(&o.against, "against", "", "")
+	}
+	if cmd == "gen proto" {
 		fs.StringVar(&o.targets, "targets", "", "")
 	}
-	if cmd == "add" || cmd == "dev" || cmd == "build" || cmd == "create" || cmd == "gen proto" || cmd == "gen model" {
+	if cmd == "verify" || cmd == "add" || cmd == "dev" || cmd == "build" || cmd == "create" || cmd == "gen proto" || cmd == "gen model" {
 		fs.BoolVar(&o.dry, "dry-run", false, "")
 	}
 	if e := fs.Parse(args); e == flag.ErrHelp {
@@ -267,7 +274,7 @@ func run(args []string, r *result) error {
 		return nil
 	case "gen proto":
 		return protoGen(o, r)
-	case "check", "gen model":
+	case "verify", "check", "gen model":
 		c, e := load(declaration)
 		if e != nil {
 			return e
@@ -277,6 +284,9 @@ func run(args []string, r *result) error {
 		}
 		if e = check(".", c); e != nil {
 			return e
+		}
+		if cmd == "verify" {
+			return verify(c, o, r)
 		}
 		if cmd == "gen model" {
 			if !has(c, "api") {
@@ -428,7 +438,7 @@ func main() {
 	} else if code != 0 {
 		fmt.Fprintln(os.Stderr, r.Error)
 	} else {
-		if r.Status == "preview" || slices.Contains(args, "--verbose") || r.Command == "gen model" {
+		if r.Status == "preview" || slices.Contains(args, "--verbose") || r.Command == "gen model" || r.Command == "verify" {
 			for _, p := range r.Changes {
 				fmt.Println(p)
 			}
