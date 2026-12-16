@@ -1,6 +1,6 @@
 export default {
   'pages.layouts.userLayout.title':
-    'A lightweight, flexible, elegant and full-featured RBAC scaffolding based on GIN + GORM 2.0 + Casbin 2.0 + Wire DI.',
+    'Sign in with your administrator account',
   'pages.login.accountLogin.tab': 'Account Login',
   'pages.login.failure': 'Login failed, please try again!',
   'pages.login.success': 'Login successful!',

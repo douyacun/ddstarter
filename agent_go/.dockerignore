@@ -1,0 +1,9 @@
+**
+!go.mod
+!go.sum
+!*.go
+!internal/**/*.go
+!gen/**/*.go
+**/*_test.go
+**/config.yml
+**/.env*

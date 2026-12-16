@@ -1,0 +1,6 @@
+# 网站仅生成会员和助手契约，禁止引入后台权限服务。
+version: v2
+plugins:
+  - local: protoc-gen-es
+    out: web_nextjs/src/gen
+    opt: target=ts

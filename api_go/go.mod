@@ -1,4 +1,4 @@
-module github.com/go-admin-prime/go_admin_prime
+module ddstarter/api_go
 
 go 1.24.2
 
@@ -9,9 +9,7 @@ require (
 	github.com/dchest/captcha v1.1.0
 	github.com/go-sql-driver/mysql v1.9.3
 	github.com/hertz-contrib/jwt v1.0.4
-	github.com/hertz-contrib/logger/accesslog v0.0.0-20241107070745-e4ce8c54dd97
 	github.com/hertz-contrib/logger/slog v1.0.0
-	github.com/hertz-contrib/requestid v1.1.0
 	github.com/pkg/errors v0.9.1
 	github.com/redis/go-redis/v9 v9.17.2
 	github.com/spf13/cast v1.10.0
@@ -25,6 +23,7 @@ require (
 )
 
 require (
+	connectrpc.com/connect v1.18.1
 	filippo.io/edwards25519 v1.1.0 // indirect
 	github.com/KyleBanks/depth v1.2.1 // indirect
 	github.com/bmatcuk/doublestar/v4 v4.6.1 // indirect
@@ -83,7 +82,7 @@ require (
 	golang.org/x/sys v0.39.0 // indirect
 	golang.org/x/text v0.32.0 // indirect
 	golang.org/x/tools v0.40.0 // indirect
-	google.golang.org/protobuf v1.34.1 // indirect
+	google.golang.org/protobuf v1.36.6
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 	gorm.io/datatypes v1.2.7 // indirect
 	gorm.io/driver/postgres v1.5.9 // indirect

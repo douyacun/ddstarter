@@ -16,7 +16,7 @@ definitions:
         type: integer
       name:
         description: Name 昵称
-        example: go-admin-prime
+        example: ddstarter
         type: string
       password:
         description: Password 脱敏处理
@@ -45,7 +45,7 @@ definitions:
         type: string
       username:
         description: Username 登录用户名
-        example: go-admin-prime
+        example: ddstarter
         type: string
     type: object
   entity.AdminUserRole:
@@ -74,14 +74,12 @@ definitions:
     type: object
 host: localhost:8080
 info:
-  contact:
-    name: daning
-    url: https://github.com/go-admin-prime/go_admin_prime
+  contact: {}
   description: 接口文档
   license:
     name: Apache 2.0
     url: http://www.apache.org/licenses/LICENSE-2.0.html
-  title: go_admin_prime api
+  title: DDStarter API
   version: "1.0"
 paths:
   /api/v1/current/user:

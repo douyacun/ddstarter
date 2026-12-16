@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env*
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+src-tauri/target/
+src-tauri/gen/
+unpackage/

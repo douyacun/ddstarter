@@ -5,6 +5,7 @@ import defaultSettings from '../config/defaultSettings';
 const { pwa } = defaultSettings;
 const isHttps = document.location.protocol === 'https:';
 
+/** 清理历史缓存，避免旧资源干扰新版本。 */
 const clearCache = () => {
   // remove all caches
   if (window.caches) {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { useIntl } from 'umi';
+import { useIntl } from '@umijs/max';
 import {
   ProForm,
   ProFormText,
@@ -9,10 +9,11 @@ import {
 import type { ProFormInstance } from '@ant-design/pro-components';
 
 type MenuFormProps = {
-  formRef: React.RefObject<ProFormInstance<API.Menu> | null>;
+  formRef: React.RefObject<ProFormInstance<API.Menu> | undefined>;
   typeDisabled: boolean;
 };
 
+/** 编辑菜单基本属性，资源绑定由外层表单统一提交。 */
 const MenuForm: React.FC<MenuFormProps> = (props: MenuFormProps) => {
   const intl = useIntl();
 

@@ -4,7 +4,7 @@ import React, { useRef, useReducer } from 'react';
 import type { ProColumns, ActionType } from '@ant-design/pro-components';
 import { ProTable } from '@ant-design/pro-components';
 import { Space, Tag } from 'antd';
-import { useIntl } from 'umi';
+import { useIntl } from '@umijs/max';
 import { fetchMenu, delMenu } from '@/services/system/menu';
 import MenuModal from './components/SaveForm';
 import { AddButton, AddIconButton, EditIconButton, DelIconButton } from '@/components/Button';
@@ -28,6 +28,7 @@ interface State {
   parentID?: number;
 }
 
+/** 展示菜单树，操作完成后重新读取服务端状态。 */
 const Menu: React.FC = () => {
   const intl = useIntl();
   const actionRef = useRef<ActionType>(null);

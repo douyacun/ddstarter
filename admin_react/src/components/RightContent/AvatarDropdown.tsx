@@ -17,6 +17,7 @@ export type GlobalHeaderRightProps = {
   children?: React.ReactNode;
 };
 
+/** 展示当前登录账号的名称。 */
 export const AvatarName = () => {
   const {initialState} = useModel('@@initialState');
   const {currentUser} = initialState || {};
@@ -41,6 +42,7 @@ const useStyles = createStyles(({token}) => {
   };
 });
 
+/** 提供本人资料与退出入口，退出后清理本地登录状态。 */
 export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
                                                                    menu,
                                                                    children,

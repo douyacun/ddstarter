@@ -25,6 +25,7 @@ export type HeaderDropdownProps = {
     | 'bottomCenter';
 } & Omit<DropDownProps, 'overlay'>;
 
+/** 为顶部菜单提供一致的弹出层样式。 */
 const HeaderDropdown: React.FC<HeaderDropdownProps> = ({
   overlayClassName: cls,
   ...restProps

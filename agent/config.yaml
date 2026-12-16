@@ -1,0 +1,19 @@
+# 项目助手入口。由 AGENT_CONFIG 指定，启动时只读加载。
+version: 1
+models:
+  flash: deepseek-flash
+  pro: deepseek-v4-pro
+assistants:
+  - name: assistant
+    description: 后台助手
+    model: flash
+    skill: roles.md
+    # 查询角色及创建菜单变更草案。实际授权及最终提交由业务 API 负责。
+    tools: [read_role, draft_role_menus]
+  # 独立的会员入口，不向会员模型暴露管理工具。
+  - name: member
+    audience: member
+    description: 文本助手
+    model: flash
+    skill: member.md
+    tools: []

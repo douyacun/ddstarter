@@ -1,65 +1,39 @@
 package middleware
 
 import (
+	"fmt"
+
+	"ddstarter/api_go/internal/cli"
+
 	"github.com/casbin/casbin/v2"
 	gormadapter "github.com/casbin/gorm-adapter/v3"
-	"github.com/go-admin-prime/go_admin_prime/internal/cli"
-	"github.com/spf13/cast"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
+// Enforcer 保存当前实例的兼容策略执行器，启动时初始化。
 var Enforcer *casbin.SyncedEnforcer
 
-func InitCasbin() {
+// InitCasbin 在服务接受请求前加载策略，适配器或模型初始化失败时终止启动。
+func InitCasbin() error {
 	// 1. 初始化适配器（Casbin 会自动创建 casbin_rule 表）
-	adapter, _ := gormadapter.NewAdapterByDB(cli.CfDb)
+	adapter, err := gormadapter.NewAdapterByDB(cli.CfDb)
+	if err != nil {
+		return err
+	}
 
 	// 2. 创建执行器
-	e, _ := casbin.NewSyncedEnforcer("config/rbac_model.conf", adapter)
+	e, err := casbin.NewSyncedEnforcer("config/rbac_model.conf", adapter)
+	if err != nil {
+		return err
+	}
 
 	// 3. 开启自动保存，这样调用 AddPolicy 时会自动写回数据库
 	e.EnableAutoSave(true)
 
 	Enforcer = e
 
-	// 4. 【关键】全量从你的业务表同步到 Casbin
-	//RefreshCasbinPolicies()
-}
-
-// RefreshCasbinPolicies 全量刷入策略
-func RefreshCasbinPolicies() {
-	Enforcer.ClearPolicy() // 先清空当前 Casbin 内存和数据库中的规则
-
-	// A. 加载 [角色 - 资源] 关系 (p 策略)
-	// 逻辑：admin_role_menu -> admin_menu_resource
-	var rolePermissions []struct {
-		RoleID string
-		Path   string
-		Method string
-	}
-	cli.CfDb.Table("admin_role_menu").
-		Select("admin_role_menu.role_id, r.path, r.method").
-		Joins("JOIN admin_menu_resource r ON admin_role_menu.menu_id = r.menu_id").
-		Joins("left join admin_role ro on admin_role_menu.role_id = ro.id").
-		Joins("JOIN admin_menu m ON m.id = admin_role_menu.menu_id").
-		Where("ro.status = 1 AND m.status = 1").
-		Scan(&rolePermissions)
-
-	for _, rp := range rolePermissions {
-		// p, role_1, /api/user, GET
-		Enforcer.AddPolicy(cast.ToString(rp.RoleID), rp.Path, rp.Method)
-	}
-
-	// B. 加载 [用户 - 角色] 关系 (g 策略)
-	var userRoles []struct {
-		UserID string
-		RoleID string
-	}
-	cli.CfDb.Table("admin_user_role").Select("user_id, role_id").Scan(&userRoles)
-
-	for _, ur := range userRoles {
-		// g, user_1, role_1
-		Enforcer.AddGroupingPolicy(cast.ToString(ur.UserID), cast.ToString(ur.RoleID))
-	}
+	return nil
 }
 
 // SyncedEnforcer.LoadPolicy 分开锁定读取和替换。串行执行整个刷新，
@@ -70,4 +44,46 @@ func ReloadPolicies() error {
 	lock.Lock()
 	defer lock.Unlock()
 	return e.Enforcer.LoadPolicy()
+}
+
+// legacySnapshot 使用调用方的事务读取策略，避免回切到其他实例的旧缓存。
+// 仅兼容期使用，写入前锁住当前策略，暂不支持非标准策略形状。
+func legacySnapshot(db *gorm.DB, lock bool) (*casbin.Enforcer, error) {
+	e, err := casbin.NewEnforcer("config/rbac_model.conf")
+	if err != nil {
+		return nil, err
+	}
+	var rules []struct {
+		Ptype string
+		V0    string
+		V1    string
+		V2    string
+		V3    string
+		V4    string
+		V5    string
+	}
+	q := db.Table("casbin_rule")
+	if lock {
+		q = q.Clauses(clause.Locking{Strength: "SHARE"})
+	}
+	if err = q.Find(&rules).Error; err != nil {
+		return nil, err
+	}
+	for _, r := range rules {
+		if r.V3 != "" || r.V4 != "" || r.V5 != "" || (r.Ptype == "g" && r.V2 != "") {
+			return nil, fmt.Errorf("策略字段与模板模型不符")
+		}
+		switch r.Ptype {
+		case "p":
+			_, err = e.AddPolicy(r.V0, r.V1, r.V2)
+		case "g":
+			_, err = e.AddGroupingPolicy(r.V0, r.V1)
+		default:
+			return nil, fmt.Errorf("无法读取策略类型 %s", r.Ptype)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	return e, nil
 }

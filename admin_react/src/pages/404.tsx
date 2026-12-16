@@ -2,6 +2,7 @@ import { history, useIntl } from '@umijs/max';
 import { Button, Card, Result } from 'antd';
 import React from 'react';
 
+/** 为未匹配的路径提供返回首页入口。 */
 const NoFoundPage: React.FC = () => (
   <Card variant="borderless">
     <Result

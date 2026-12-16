@@ -27,6 +27,7 @@ type Props = {
   onChange: (next: Set<string>) => void;
 };
 
+/** 展示角色授权树，选择变更通过回调交给上层保存。 */
 export default function MenuTree({ roots, selected, onChange }: Props) {
   const { token } = theme.useToken();
   const [modal, holder] = Modal.useModal();

@@ -17,6 +17,7 @@ var rsaKey struct {
 	publicKey  string
 }
 
+// initRSAKey 首次访问时创建本进程的密钥对，并发请求复用同一结果。
 func initRSAKey() {
 	rsaKey.Do(func() {
 		key, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -32,11 +33,13 @@ func initRSAKey() {
 	})
 }
 
+// PublicKey 返回当前进程的 PEM 公钥，实例重启后客户端应重新获取。
 func PublicKey() string {
 	initRSAKey()
 	return rsaKey.publicKey
 }
 
+// DecryptPassword 解码并解密登录密文，格式错误、密钥不匹配或空密码均失败。
 func DecryptPassword(ciphertext string) (string, error) {
 	initRSAKey()
 	data, err := base64.StdEncoding.DecodeString(ciphertext)
@@ -48,7 +51,7 @@ func DecryptPassword(ciphertext string) (string, error) {
 		return "", err
 	}
 	if len(password) == 0 {
-		return "", errors.New("password is empty")
+		return "", errors.New("密码不能为空")
 	}
 	return string(password), nil
 }

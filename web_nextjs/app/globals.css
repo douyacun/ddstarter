@@ -1,0 +1,37 @@
+@import 'tailwindcss';
+:root {
+  --background: #f7f8f3;
+  --foreground: #112f29;
+}
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: system-ui, 'PingFang SC', sans-serif;
+}
+::selection {
+  background: #ddf99f;
+  color: #143f35;
+}
+button,
+a,
+input,
+textarea,
+select {
+  outline-color: #26735d;
+}
+input:not([type='file']),
+select {
+  border: 1px solid #bccac3;
+  border-radius: 0.75rem;
+  padding: 0.7rem 1rem;
+  min-width: 0;
+  background: white;
+}
+textarea {
+  resize: vertical;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

@@ -1,0 +1,23 @@
+# 新库使用 rbac。旧库先执行 migrate_permissions，再以 shadow 核对。
+authorization: rbac
+# 本地 debug 测试 test 线上 prod
+env: debug
+server_addr: 127.0.0.1:8080
+log:
+  level: debug
+mysql:
+  host: 127.0.0.1
+  port: 3306
+  user: root
+  password: ""
+  db_name: ddstarter
+redis:
+  db: 0
+  prefix: ddstarter
+  addr: 127.0.0.1
+  port: 6379
+  password: ""
+middleware:
+  jwt:
+    # 启动服务前通过 DDSTARTER_MIDDLEWARE_JWT_KEY 提供独立的随机密钥（至少 32 字节）
+    key: ""

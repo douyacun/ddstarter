@@ -4,9 +4,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"github.com/go-admin-prime/go_admin_prime/internal/dao"
-	"github.com/go-admin-prime/go_admin_prime/internal/model"
 	"slices"
+
+	"ddstarter/api_go/internal/dao"
+	"ddstarter/api_go/internal/model"
 )
 
 // roleVersion 对角色可编辑字段和全部绑定生成稳定摘要。排序消除查询顺序差异，

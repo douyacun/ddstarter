@@ -1,0 +1,8 @@
+{
+  "productName":"行简",
+  "identifier":"com.ddstarter.lines",
+  "version":"0.1.0",
+  "build":{"beforeDevCommand":"pnpm dev","devUrl":"http://127.0.0.1:1420","beforeBuildCommand":"pnpm build","frontendDist":"../dist"},
+  "app":{"windows":[{"title":"行简","width":1060,"height":720,"minWidth":680,"minHeight":520}],"security":{"csp":"default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:"}},
+  "bundle":{"active":true,"targets":"all","icon":["icons/icon.png","icons/icon.icns","icons/icon.ico"]}
+}

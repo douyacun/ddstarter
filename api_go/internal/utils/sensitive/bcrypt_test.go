@@ -15,7 +15,7 @@ func TestBcryptV1_Encrypt(t *testing.T) {
 		{
 			name: "TestBcryptV1 Encrypt",
 			args: args{
-				"go-admin-prime",
+				"ddstarter",
 			},
 			want:    "",
 			wantErr: false,
@@ -36,11 +36,11 @@ func TestBcryptV1_Encrypt(t *testing.T) {
 
 func TestBcryptV1_Compare(t *testing.T) {
 	b := &BcryptV1{}
-	hash, err := b.Encrypt("go-admin-prime")
+	hash, err := b.Encrypt("ddstarter")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !b.Compare(hash, "go-admin-prime") {
+	if !b.Compare(hash, "ddstarter") {
 		t.Fatal("bcrypt password should match")
 	}
 	if b.Compare(hash, "wrong-password") {

@@ -1,7 +1,7 @@
-import {BookOutlined, LinkOutlined, UserOutlined} from '@ant-design/icons';
+import {LinkOutlined, UserOutlined} from '@ant-design/icons';
 import type {Settings as LayoutSettings} from '@ant-design/pro-components';
-// import {SettingDrawer} from '@ant-design/pro-components';
 import type {RequestConfig, RunTimeLayoutConfig} from '@umijs/max';
+import { getToken } from '@/utils/auth';
 import {history, Link} from '@umijs/max';
 import React from 'react';
 import {
@@ -10,7 +10,6 @@ import {
 } from '@/components';
 import defaultSettings from '../config/defaultSettings';
 import {errorConfig} from './requestErrorConfig';
-import '@ant-design/v5-patch-for-react-19';
 import {getFlatMenus, MenuDataItem, transformRoute} from "@umijs/route-utils";
 import {fetchCurrentMenus, getCurrentUser} from "@/services/system/login";
 import routes from "../config/routes";
@@ -33,10 +32,9 @@ type InitialStateProps = {
 };
 
 /**
- * @see  https://umijs.org/zh-CN/plugins/plugin-initial-state
+ * 构建路由与操作编码映射，登录页只提供登录成功后的初始化入口。
  * */
 export async function getInitialState(): Promise<InitialStateProps> {
-  console.log("isDev",  isDev);
   const fetchInitData = async () => {
 
     const convToMenuItems = (
@@ -151,14 +149,27 @@ export const layout: RunTimeLayoutConfig = ({
                                             }) => {
 
   const {styles} = useStyles();
+  // 撤权后只刷新账号和菜单，避免迟到请求覆盖新账号，也不重放业务写入。
+  React.useEffect(() => {
+    let generation = 0;
+    const refresh = async () => {
+      const token = getToken();
+      const version = ++generation;
+      if (!token || !initialState?.fetchInitData) return;
+      const data = await initialState.fetchInitData();
+      if (version === generation && getToken() === token && data?.currentUser) {
+        setInitialState(prev => ({ ...prev, ...data }));
+      }
+    };
+    window.addEventListener('ddstarter:permissions', refresh);
+    return () => {
+      generation++;
+      window.removeEventListener('ddstarter:permissions', refresh);
+    };
+  }, [initialState?.fetchInitData, setInitialState]);
 
   return {
-    // actionsRender: () => [
-    //   <Question key="doc"/>,
-    // <SelectLang key="SelectLang"/>,
-    // ],
     avatarProps: {
-      // src: ,
       title: <div className={styles.avatar}>
         <Avatar
           size="small"
@@ -173,7 +184,6 @@ export const layout: RunTimeLayoutConfig = ({
     waterMarkProps: {
       content: initialState?.currentUser?.name,
     },
-    // footerRender: () => <Footer/>,
     onPageChange: () => {
       const {location} = history;
       // 如果没有登录，重定向到 login
@@ -181,64 +191,19 @@ export const layout: RunTimeLayoutConfig = ({
         history.push(loginPath);
       }
     },
-    // bgLayoutImgList: [
-    //   {
-    //     src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/D2LWSqNny4sAAAAAAAAAAAAAFl94AQBr',
-    //     left: 85,
-    //     bottom: 100,
-    //     height: '303px',
-    //   },
-    //   {
-    //     src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/C2TWRpJpiC0AAAAAAAAAAAAAFl94AQBr',
-    //     bottom: -68,
-    //     right: -45,
-    //     height: '303px',
-    //   },
-    //   {
-    //     src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/F6vSTbj8KpYAAAAAAAAAAAAAFl94AQBr',
-    //     bottom: 0,
-    //     left: 0,
-    //     width: '331px',
-    //   },
-    // ],
     links: isDev
       ? [
-          <a key="openapi" href="http://127.0.0.1:8080/scalar/doc.html" target="_blank">
+          <a key="scalar" href="/scalar/doc.html" target="_blank">
             <LinkOutlined />
             <span>Scalar接口文档</span>
           </a>,
-        <a key="openapi" href="http://127.0.0.1:8080/Knife4j/doc.html" target="_blank">
+        <a key="knife4j" href="/Knife4j/doc.html" target="_blank">
           <LinkOutlined />
           <span>Knife4j接口文档</span>
         </a>,
         ]
       : [],
     menuHeaderRender: undefined,
-    // 自定义 403 页面
-    // unAccessible: <div>unAccessible</div>,
-    // 增加一个 loading 的状态
-    childrenRender: (children) => {
-      // if (initialState?.loading) return <PageLoading />;
-      return (
-        <>
-          {children}
-          {/*{isDev && (*/}
-          {/*  <SettingDrawer*/}
-          {/*    disableUrlParams*/}
-          {/*    enableDarkTheme*/}
-          {/*    settings={initialState?.settings}*/}
-          {/*    onSettingChange={(settings) => {*/}
-          {/*      setInitialState((preInitialState) => ({*/}
-          {/*        ...preInitialState,*/}
-          {/*        settings,*/}
-          {/*      }));*/}
-          {/*    }}*/}
-          {/*  />*/}
-          {/*)}*/}
-        </>
-      );
-
-    },
     ...initialState?.settings,
   };
 };
@@ -250,8 +215,7 @@ export const layout: RunTimeLayoutConfig = ({
  */
 export const request: RequestConfig = {
 // 根据环境自动切换域名
-  baseURL: process.env.NODE_ENV === 'production'
-    ? 'https://api.production.com'
-    : '', // 开发环境通常留空，走 proxy 代理
+  // 开发环境由 Umi 代理，生产环境由同源网关转发 /api/。
+  baseURL: '',
   ...errorConfig,
 };

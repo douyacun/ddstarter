@@ -1,0 +1,17 @@
+**
+!go.mod
+!go.sum
+!*.go
+!internal/**/*.go
+!gen/**/*.go
+!command/*.go
+!config/*.go
+!config/config.example.yml
+!scripts/init.go
+!scripts/init.sql
+!scripts/seed.sql
+!docs/docs.go
+!config/rbac_model.conf
+**/*_test.go
+**/config.yml
+**/.env*

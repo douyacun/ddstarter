@@ -1,0 +1,190 @@
+syntax = "proto3";
+package member.v1;
+
+// Profile 本人资料，不包含凭据和外部标识。
+message Profile {
+  // 会员编号，与管理员编号独立。
+  int64 id = 1;
+  // 显示名称。
+  string name = 2;
+  // 是否已绑定本应用的微信身份。
+  bool wechat_bound = 3;
+  // 是否允许使用会员助手。
+  bool assistant = 4;
+}
+
+// FileInfo 会员私有文件。
+message FileInfo {
+  // 文件随机编号。
+  string id = 1;
+  // 显示文件名。
+  string name = 2;
+  // 文件字节数。
+  int64 size = 3;
+  // 内容摘要。
+  string sha256 = 4;
+  // 创建时间，Unix 毫秒。
+  int64 created_at = 5;
+}
+
+// RegisterRequest 输入。
+message RegisterRequest {
+  // 必填账号，4 到 32 个英文字母数字或下划线。
+  string account = 1;
+  // 必填密码，8 到 72 字节，须通过加密连接传输。
+  string password = 2;
+}
+
+// RegisterResponse 输出。
+message RegisterResponse {
+  // 仅在登录成功时返回的设备令牌，网站由服务端接收。
+  string token = 1;
+  // 到期时间，Unix 秒。
+  int64 expires_at = 2;
+  // 登录会员。
+  Profile profile = 3;
+}
+
+// LoginRequest 输入。
+message LoginRequest {
+  // 必填账号，4 到 32 个英文字母数字或下划线。
+  string account = 1;
+  // 必填密码，8 到 72 字节，须通过加密连接传输。
+  string password = 2;
+}
+
+// LoginResponse 输出。
+message LoginResponse {
+  // 仅在登录成功时返回的设备令牌，网站由服务端接收。
+  string token = 1;
+  // 到期时间，Unix 秒。
+  int64 expires_at = 2;
+  // 登录会员。
+  Profile profile = 3;
+}
+
+// WechatLoginRequest 输入。
+message WechatLoginRequest {
+  // 必填微信临时登录凭证，不可重放。
+  string code = 1;
+}
+
+// WechatLoginResponse 输出。
+message WechatLoginResponse {
+  // 仅在登录成功时返回的设备令牌，网站由服务端接收。
+  string token = 1;
+  // 到期时间，Unix 秒。
+  int64 expires_at = 2;
+  // 登录会员。
+  Profile profile = 3;
+}
+
+// BindWechatRequest 输入。
+message BindWechatRequest {
+  // 必填微信临时登录凭证，不可重放。
+  string code = 1;
+}
+
+// BindWechatResponse 输出。
+message BindWechatResponse {
+  // 更新后的本人资料。
+  Profile profile = 1;
+}
+
+// GetProfileRequest 输入。
+message GetProfileRequest {}
+
+// GetProfileResponse 输出。
+message GetProfileResponse {
+  // 本人资料。
+  Profile profile = 1;
+}
+
+// UpdateProfileRequest 输入。
+message UpdateProfileRequest {
+  // 必填显示名称，最多 48 个字符。
+  string name = 1;
+}
+
+// UpdateProfileResponse 输出。
+message UpdateProfileResponse {
+  // 更新后的本人资料。
+  Profile profile = 1;
+}
+
+// LogoutRequest 输入。
+message LogoutRequest {
+  // 默认仅当前设备。
+  bool all_devices = 1;
+}
+
+// LogoutResponse 输出。
+message LogoutResponse {}
+
+// ListFilesRequest 输入。
+message ListFilesRequest {
+  // 上页游标，缺省为最新一页。
+  int64 before = 1;
+}
+
+// ListFilesResponse 输出。
+message ListFilesResponse {
+  // 最多二十项。
+  repeated FileInfo files = 1;
+  // 下一页游标，零表示结束。
+  int64 next = 2;
+}
+
+// UploadFileRequest 输入。
+message UploadFileRequest {
+  // 同一次上传的唯一键，重试保持不变。
+  string request_id = 1;
+  // 必填 TXT 或 MD 文件名。
+  string name = 2;
+  // 非空 UTF-8 文件，最多 1 MiB。
+  bytes content = 3;
+}
+
+// UploadFileResponse 输出。
+message UploadFileResponse {
+  // 已保存的文件。
+  FileInfo file = 1;
+}
+
+// DownloadFileRequest 输入。
+message DownloadFileRequest {
+  // 必填文件编号。
+  string id = 1;
+}
+
+// DownloadFileResponse 输出。
+message DownloadFileResponse {
+  // 文件元数据。
+  FileInfo file = 1;
+  // 核验后的文件字节。
+  bytes content = 2;
+}
+
+// MemberService 管理终端会员，设备令牌与后台身份不能互用。
+service MemberService {
+  // Register 公开注册新会员并签发独立会话，账号重复返回 already_exists。
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  // Login 公开账号登录，凭据无效或停用返回 unauthenticated。
+  rpc Login(LoginRequest) returns (LoginResponse);
+  // WechatLogin 仅接受已绑定的微信身份，未绑定返回 failed_precondition。
+  rpc WechatLogin(WechatLoginRequest) returns (WechatLoginResponse);
+  // BindWechat 已登录会员显式绑定验证后的微信身份，冲突返回 already_exists。
+  rpc BindWechat(BindWechatRequest) returns (BindWechatResponse);
+  // GetProfile 读取当前有效会话的本人资料，失效时重新登录。
+  rpc GetProfile(GetProfileRequest) returns (GetProfileResponse);
+  // UpdateProfile 仅更新本人名称，空名称返回 invalid_argument。
+  rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse);
+  // Logout 撤销本设备或本人所有设备的会话，失效返回 unauthenticated。
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+  // ListFiles 按本人归属倒序查询一页文件，失效时重新登录。
+  rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
+  // UploadFile 本人上传文本，重复请求键仅允许相同文件，冲突返回 already_exists。
+  rpc UploadFile(UploadFileRequest) returns (UploadFileResponse);
+  // DownloadFile 下载本人的私有文件，缺失或越权返回 not_found。
+  rpc DownloadFile(DownloadFileRequest) returns (DownloadFileResponse);
+}

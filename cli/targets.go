@@ -1,0 +1,306 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// 顺序也是生成声明和启动进程的稳定顺序，避免平台增补产生无关差异。
+var targets = []string{"api", "admin", "web", "mobile", "desktop", "member", "agent"}
+var platforms = []string{"weixin", "android", "ios"}
+var directories = map[string]string{"api": "api_go", "admin": "admin_react", "web": "web_nextjs", "mobile": "mobile_uniapp", "desktop": "desktop_tauri"}
+
+func has(c config, t string) bool { return slices.Contains(c.Targets, t) }
+func normalize(c *config) {
+	for _, pair := range []struct{ list, order []string }{{c.Targets, targets}, {c.Platforms, platforms}} {
+		slices.SortFunc(pair.list, func(a, b string) int { return slices.Index(pair.order, a) - slices.Index(pair.order, b) })
+	}
+	c.APIURL = strings.TrimSuffix(c.APIURL, "/")
+}
+
+// 校验客户端组合。服务地址只表示无凭据的源，业务前缀由各端适配层附加。
+func validateTargets(c config) error {
+	for _, pair := range []struct{ list, order []string }{{c.Targets, targets}, {c.Platforms, platforms}} {
+		for i, v := range pair.list {
+			if !slices.Contains(pair.order, v) || slices.Contains(pair.list[:i], v) {
+				return invalid("未知或重复的选择 " + v)
+			}
+		}
+	}
+	if len(c.Targets) == 0 || has(c, "mobile") != (len(c.Platforms) > 0) {
+		return invalid("请指定目标，mobile 与 --platforms 必须同时指定")
+	}
+	if has(c, "member") && !has(c, "api") && !has(c, "web") && !has(c, "mobile") && !has(c, "desktop") {
+		return invalid("会员需要客户端或 API")
+	}
+	if (has(c, "member") || has(c, "admin")) && !has(c, "api") && c.APIURL == "" {
+		return invalid("请指定 api 或 --api-url")
+	}
+	if has(c, "agent") && !has(c, "member") && !has(c, "admin") {
+		return invalid("助手需要 admin 或 member")
+	}
+	if err := validateOrigin(c.APIURL); err != nil {
+		return err
+	}
+	if has(c, "desktop") && (strings.ContainsAny(c.Project.Name, "/\\:*?\"<>|") || strings.Trim(c.Project.Name, ". ") == "") {
+		return invalid("桌面应用名包含无效字符")
+	}
+	return nil
+}
+
+// 仅复制所选端需要的模板。会员按项目共享，后台助手不能自动打开用户端入口。
+func include(c config, p string) bool {
+	dir, rest, _ := strings.Cut(p, "/")
+	if c.Deploy == "none" && (dir == "deploy" || relDocker(rest)) {
+		return false
+	}
+	member := has(c, "member")
+	switch dir {
+	case "AGENTS.md":
+		return true
+	case "api_go":
+		return has(c, "api")
+	case "deploy":
+		switch rest {
+		case "compose.api.yml", "nginx/api.conf", "compose.dev.yml", "compose.local-api.yml":
+			return has(c, "api")
+		case "compose.admin.yml", "nginx/admin.conf":
+			return has(c, "admin")
+		case "compose.web.yml", "nginx/web.conf":
+			return has(c, "web")
+		case "agent.compose.yml", "compose.agent.yml", "compose.agent-db.yml", "compose.local-agent.yml":
+			return has(c, "api") && has(c, "agent")
+		default:
+			return has(c, "api") || has(c, "admin") || has(c, "web")
+		}
+	case "agent":
+		if rest == "skills/member.md" && !member || rest == "skills/roles.md" && !has(c, "admin") {
+			return false
+		}
+		return has(c, "api") && has(c, "agent")
+	case "admin_react":
+		return has(c, "admin")
+	case "web_nextjs":
+		return has(c, "web") && (member || !(strings.HasPrefix(rest, "workspace/") || strings.HasPrefix(rest, "src/gen/") || rest == "lib/backend.ts" || rest == "components/desk.tsx"))
+	case "mobile_uniapp":
+		if !has(c, "mobile") {
+			return false
+		}
+		if strings.HasPrefix(rest, "src/assistant/") {
+			return member && has(c, "agent")
+		}
+		if strings.HasPrefix(rest, "src/account/") || strings.HasPrefix(rest, "src/gen/") || strings.HasPrefix(rest, "src/platform/") {
+			return member
+		}
+		return true
+	case "desktop_tauri":
+		return has(c, "desktop") && (member || rest != "src/Member.tsx" && rest != "src-tauri/src/cloud.rs")
+	case "proto":
+		site := member && has(c, "web")
+		mobile := member && has(c, "mobile")
+		switch rest {
+		case "buf.site.yaml":
+			return site
+		case "buf.web.yaml":
+			return has(c, "admin")
+		case "buf.gen.yaml":
+			return has(c, "api")
+		}
+		if has(c, "api") {
+			return true
+		}
+		if strings.HasPrefix(rest, "member/") {
+			return site || mobile
+		}
+		if strings.HasPrefix(rest, "common/") || strings.HasPrefix(rest, "system/") {
+			return has(c, "admin")
+		}
+		return has(c, "admin") || site || mobile
+	}
+	return false
+}
+
+// renderClient 只渲染明确管理的配置字段，品牌名始终以 JSON 字符串编码。
+func renderClient(path string, b []byte, c config) ([]byte, error) {
+	dir, rel, _ := strings.Cut(path, "/")
+	member := has(c, "member")
+	if rel == "src-tauri/Cargo.toml" && member {
+		return []byte(strings.Replace(string(b), "[features]", "[features]\ndefault = [\"cloud\"]", 1)), nil
+	}
+	if rel != "project.json" && rel != "src/project.json" && rel != "src/pages.json" && rel != "src/manifest.json" && rel != "src-tauri/tauri.conf.json" && rel != "package.json" {
+		return b, nil
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil || m == nil {
+		return nil, invalid("模板格式错误 " + path)
+	}
+	name, id := c.Project.Name, c.Project.ID
+	switch rel {
+	case "package.json":
+		m["name"] = id + "-" + strings.Split(dir, "_")[0]
+	case "project.json", "src/project.json":
+		m["name"] = name
+		m["member"] = member
+		m["agent"] = member && has(c, "agent")
+		if member {
+			m["api"] = c.APIURL
+			if c.APIURL == "" {
+				m["api"] = "http://127.0.0.1:8080"
+			}
+		}
+		if dir == "mobile_uniapp" {
+			m["id"] = id
+			m["platforms"] = c.Platforms
+		}
+	case "src/manifest.json":
+		m["name"] = name
+		if !slices.Contains(c.Platforms, "weixin") {
+			delete(m, "mp-weixin")
+		}
+		if !slices.Contains(c.Platforms, "android") && !slices.Contains(c.Platforms, "ios") {
+			delete(m, "app-plus")
+		} else {
+			app, _ := m["app-plus"].(map[string]any)
+			d, _ := app["distribute"].(map[string]any)
+			if d == nil {
+				return nil, invalid("缺少 App 配置")
+			}
+			for _, p := range []string{"android", "ios"} {
+				if !slices.Contains(c.Platforms, p) {
+					delete(d, p)
+				}
+			}
+		}
+	case "src/pages.json":
+		rows, _ := m["pages"].([]any)
+		sub, _ := m["subPackages"].([]any)
+		if len(rows) == 0 || len(sub) != 2 {
+			return nil, invalid("页面清单无效")
+		}
+		row, _ := rows[0].(map[string]any)
+		style, _ := row["style"].(map[string]any)
+		if style == nil {
+			return nil, invalid("缺少首页标题")
+		}
+		style["navigationBarTitleText"] = name
+		if !member {
+			delete(m, "subPackages")
+		} else if !has(c, "agent") {
+			m["subPackages"] = sub[:1]
+		}
+	case "src-tauri/tauri.conf.json":
+		m["productName"] = name
+		m["identifier"] = "com.ddstarter." + id
+		app, _ := m["app"].(map[string]any)
+		windows, _ := app["windows"].([]any)
+		if len(windows) == 0 {
+			return nil, invalid("缺少窗口配置")
+		}
+		win, _ := windows[0].(map[string]any)
+		if win == nil {
+			return nil, invalid("窗口配置无效")
+		}
+		win["title"] = name
+	}
+	return encode(m), nil
+}
+
+func initGit(root string) error {
+	cmd := exec.Command("git", "init", "-q")
+	cmd.Dir = root
+	cmd.Env = append(os.Environ(), "GIT_DIR=.git", "GIT_WORK_TREE=.")
+	if e := cmd.Run(); e != nil {
+		return fmt.Errorf("Git 初始化失败 %w", e)
+	}
+	return nil
+}
+
+// 分仓模式保留根仓维护契约与项目声明。各端自带生成物、依赖锁和构建入口。
+func repositories(root string, c config) error {
+	if c.Git == "none" {
+		return nil
+	}
+	if e := initGit(root); e != nil {
+		return e
+	}
+	if c.Git == "separate" {
+		for _, t := range c.Targets {
+			if d := directories[t]; d != "" {
+				if e := initGit(filepath.Join(root, d)); e != nil {
+					return e
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// validateOrigin 对下载与业务服务采用一致的传输约束，本机联调支持 HTTP。
+func validateOrigin(raw string) error {
+	if raw != "" {
+		u, e := url.Parse(raw)
+		if e != nil || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery || u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost")) {
+			return invalid("服务地址须为 HTTPS 源或本机 HTTP 源")
+		}
+	}
+	return nil
+}
+
+// environmentExample 仅生成所选端的配置段。真实 .env 始终由部署环境提供，增补也不改写它。
+func environmentExample(source string, c config) ([]byte, error) {
+	var out []string
+	enabled := true
+	for _, line := range strings.Split(source, "\n") {
+		if strings.HasPrefix(line, "# [") {
+			section := strings.TrimSuffix(strings.TrimPrefix(line, "# ["), "]")
+			enabled = has(c, section) && (section != "agent" || has(c, "api"))
+		}
+		if !enabled {
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if ok {
+			switch key {
+			case "COMPOSE_FILE":
+				var parts []string
+				for _, file := range strings.Split(value, ":") {
+					if include(c, "deploy/"+file) {
+						parts = append(parts, file)
+					}
+				}
+				value = strings.Join(parts, ":")
+			case "COMPOSE_PROJECT_NAME", "MYSQL_DATABASE":
+				value = c.Project.ID
+			case "WEB_IMAGE", "API_IMAGE", "ADMIN_IMAGE":
+				value = strings.Replace(value, "ddstarter-", c.Project.ID+"-", 1)
+			case "DDSTARTER_MEMBER_ENABLED", "DDSTARTER_MEMBER_AI":
+				if has(c, "member") {
+					value = "1"
+				}
+			case "ADMIN_API_ORIGIN", "MEMBER_API_URL":
+				if key == "MEMBER_API_URL" && !has(c, "member") {
+					continue
+				}
+				if !has(c, "api") && c.APIURL != "" {
+					// 外部源会进入 Nginx 模板，只接受域名和端口，避免表达式或换行改变部署配置。
+					if strings.ContainsAny(c.APIURL, "$;{}\"'\\# \t\n") {
+						return nil, invalid("容器外部地址包含非法字符")
+					}
+					value = c.APIURL
+				}
+			}
+			line = key + "=" + value
+		}
+		out = append(out, line)
+	}
+	return []byte(strings.TrimSpace(strings.Join(out, "\n")) + "\n"), nil
+}
+
+// relDocker 列出端内只用于容器化的文件，禁用部署时仍保留原生编译入口。
+func relDocker(p string) bool { return p == "Dockerfile" || p == ".dockerignore" || p == "nginx.conf" }

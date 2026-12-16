@@ -1,0 +1,19 @@
+services:
+  gateway:
+    environment:
+      WEB_HOST: ${WEB_HOST:-web.localhost}
+    volumes:
+      - ./nginx/web.conf:/etc/nginx/templates/web.conf.template:ro
+  web:
+    image: ${WEB_IMAGE:?请指定 web 镜像}
+    restart: unless-stopped
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    tmpfs:
+      - /var/cache/nginx:uid=101,gid=101
+      - /var/run:uid=101,gid=101
+      - /tmp
+    environment:
+      SITE_URL: ${SITE_URL:?请填写网站外部源，包含协议和非默认端口}
+      MEMBER_API_URL: ${MEMBER_API_URL:-http://api:8080}

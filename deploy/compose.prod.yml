@@ -1,0 +1,11 @@
+# 生产入口强制固定镜像引用，业务镜像由各端片段分别指定。日志限制宿主机占用。
+services:
+  gateway:
+    image: ${NGINX_IMAGE:?请设置生产网关镜像及摘要}
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"

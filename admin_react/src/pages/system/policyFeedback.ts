@@ -1,5 +1,6 @@
 import { message, notification } from 'antd';
 
+/** 已保存但策略刷新失败时提示恢复操作，避免用户重复写入。 */
 export function showPolicyResult(
   data: { policy_refresh_pending?: boolean } | null | undefined,
   success: string,

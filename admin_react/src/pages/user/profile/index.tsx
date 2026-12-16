@@ -9,18 +9,19 @@ import {
 } from '@ant-design/pro-components';
 import { Col, message, Row, Space, Tabs, Tag } from 'antd';
 import React, { useRef } from 'react';
-import { useIntl, useModel } from 'umi';
+import { useIntl, useModel } from '@umijs/max';
 import {
   updateCurrentPassword,
   updateCurrentUser,
 } from '@/services/system/login';
 import { Util } from '@/utils';
 
+/** 维护本人资料及密码，账号身份由服务端确定。 */
 const Profile: React.FC = () => {
   const intl = useIntl();
   const { initialState, setInitialState } = useModel('@@initialState');
   const securityFormRef =
-    useRef<ProFormInstance<API.UpdateLoginPassword>>(null);
+    useRef<ProFormInstance<API.UpdateLoginPassword> | undefined>(undefined);
 
   const fetchInitData = async () => {
     const initData = await initialState?.fetchInitData?.();

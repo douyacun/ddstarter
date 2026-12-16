@@ -2,14 +2,18 @@ package cli
 
 import (
 	"context"
-	"github.com/cloudwego/hertz/pkg/common/hlog"
-	"github.com/go-admin-prime/go_admin_prime/config"
-	hertzslog "github.com/hertz-contrib/logger/slog"
 	"io"
+
+	"ddstarter/api_go/config"
+
+	"github.com/cloudwego/hertz/pkg/common/hlog"
+	hertzslog "github.com/hertz-contrib/logger/slog"
 )
 
+// Logger 供命令和业务代码共享，必须在数据库连接前初始化。
 var Logger ILogger
 
+// ILogger 定义带请求上下文的日志能力，不向消息传入凭据或完整请求。
 type ILogger interface {
 	Tracef(format string, v ...any)
 	Debugf(format string, v ...any)
@@ -29,6 +33,7 @@ type ILogger interface {
 	SetOutput(writer io.Writer)
 }
 
+// NewLogger 根据已加载配置初始化进程日志器。
 func NewLogger() {
 	Logger = hertzslog.NewLogger()
 	switch config.App.Log.Level {

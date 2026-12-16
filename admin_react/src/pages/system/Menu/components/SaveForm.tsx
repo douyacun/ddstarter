@@ -1,6 +1,6 @@
 import { showPolicyResult } from '../../policyFeedback';
 import React, {useState, useEffect, useRef} from 'react';
-import {useIntl} from 'umi';
+import {useIntl} from '@umijs/max';
 import {message, Modal} from 'antd';
 import type {ProFormInstance} from '@ant-design/pro-components';
 import {addMenu, getMenu, updateMenu} from '@/services/system/menu';
@@ -16,10 +16,11 @@ type MenuModalProps = {
   title: string;
 };
 
+/** 根据目标编号加载菜单并提交完整的资源列表。 */
 const MenuModal: React.FC<MenuModalProps> = (props: MenuModalProps) => {
   const intl = useIntl();
-  const menuFormRef = useRef<ProFormInstance<API.Menu>>(null);
-  const resourceFormRef = useRef<ProFormInstance<API.Menu>>(null);
+  const menuFormRef = useRef<ProFormInstance<API.Menu> | undefined>(undefined);
+  const resourceFormRef = useRef<ProFormInstance<API.Menu> | undefined>(undefined);
   const [formData, setFormData] = useState<API.Menu>({});
 
   useEffect(() => {

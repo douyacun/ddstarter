@@ -1,12 +1,13 @@
 import React from 'react';
-import {useIntl} from 'umi';
+import {useIntl} from '@umijs/max';
 import {ProFormList, ProFormText, ProFormSelect, ProForm} from '@ant-design/pro-components';
 import type {ProFormInstance} from '@ant-design/pro-components';
 
 type ResourceFormProps = {
-  formRef: React.RefObject<ProFormInstance<API.Menu> | null>;
+  formRef: React.RefObject<ProFormInstance<API.Menu> | undefined>;
 };
 
+/** 编辑资源的方法和路径，权限编码由服务端推导。 */
 const ResourceForm: React.FC<ResourceFormProps> = (props: ResourceFormProps) => {
   const intl = useIntl();
 

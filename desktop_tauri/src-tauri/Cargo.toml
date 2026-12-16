@@ -1,0 +1,18 @@
+[package]
+name = "desktop-tool"
+version = "0.1.0"
+edition = "2021"
+[build-dependencies]
+tauri-build = { version = "=2.6.3", features = [] }
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "=2.7.2"
+serde = {version="1",features= ["derive"] }
+serde_json = "1"
+reqwest = {version="0.13",default-features=false,features= ["native-tls", "json"],optional=true}
+[features]
+cloud = ["dep:reqwest"]
+[profile.dev]
+debug = 0
+[profile.release]
+strip = true

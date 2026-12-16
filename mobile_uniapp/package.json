@@ -1,0 +1,28 @@
+{
+  "name": "mobile-uniapp",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.11.0",
+  "scripts": {
+    "dev": "uni -p mp-weixin",
+    "build": "pnpm build:weixin",
+    "build:weixin": "uni build -p mp-weixin && node budget.mjs",
+    "build:android": "uni build -p app-android && node retain.mjs android",
+    "build:ios": "uni build -p app-ios && node retain.mjs ios",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "vue": "3.4.21",
+    "@dcloudio/uni-app": "3.0.0-5030920261208003",
+    "@dcloudio/uni-components": "3.0.0-5030920261208003",
+    "@dcloudio/uni-mp-weixin": "3.0.0-5030920261208003",
+    "@dcloudio/uni-app-plus": "3.0.0-5030920261208003"
+  },
+  "devDependencies": {
+    "@dcloudio/types": "3.x",
+    "@dcloudio/vite-plugin-uni": "3.0.0-5030920261208003",
+    "@vue/compiler-sfc": "3.4.21",
+    "vite": "5.2.8",
+    "typescript": "~5.9.3"
+  }
+}

@@ -1,4 +1,4 @@
-﻿import { defaultConfig } from 'antd/lib/theme/internal';
+import { defaultConfig } from 'antd/lib/theme/internal';
 
 defaultConfig.hashed = false;
 
@@ -26,21 +26,9 @@ class Worker {
     this.onmessage(msg);
   }
 }
-window.Worker = Worker;
-
 if (typeof window !== 'undefined') {
+  window.Worker = Worker;
   // ref: https://github.com/ant-design/ant-design/issues/18774
-  if (!window.matchMedia) {
-    Object.defineProperty(global.window, 'matchMedia', {
-      writable: true,
-      configurable: true,
-      value: jest.fn(() => ({
-        matches: false,
-        addListener: jest.fn(),
-        removeListener: jest.fn(),
-      })),
-    });
-  }
   if (!window.matchMedia) {
     Object.defineProperty(global.window, 'matchMedia', {
       writable: true,
@@ -52,20 +40,20 @@ if (typeof window !== 'undefined') {
       })),
     });
   }
+  const errorLog = console.error;
+  Object.defineProperty(global.window.console, 'error', {
+    writable: true,
+    configurable: true,
+    value: (...rest) => {
+      const logStr = rest.join('');
+      if (
+        logStr.includes(
+          'Warning: An update to %s inside a test was not wrapped in act(...)',
+        )
+      ) {
+        return;
+      }
+      errorLog(...rest);
+    },
+  });
 }
-const errorLog = console.error;
-Object.defineProperty(global.window.console, 'error', {
-  writable: true,
-  configurable: true,
-  value: (...rest) => {
-    const logStr = rest.join('');
-    if (
-      logStr.includes(
-        'Warning: An update to %s inside a test was not wrapped in act(...)',
-      )
-    ) {
-      return;
-    }
-    errorLog(...rest);
-  },
-});

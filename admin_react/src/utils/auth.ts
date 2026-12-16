@@ -3,9 +3,7 @@ const tokenTypeKey = 'token_type';
 const expiresAtKey = 'expires_at';
 const defaultTokenType = 'Bearer';
 
-/**
- * The function sets a token and token type in session storage if they are provided as arguments.
- */
+/** 将登录结果保存在当前标签页，过期时刻使用 Unix 秒。 */
 export function setToken(token?: string, tokenType?: string, expiresAt?: number) {
   if (token) {
     sessionStorage.setItem(tokenKey, token);
@@ -18,32 +16,23 @@ export function setToken(token?: string, tokenType?: string, expiresAt?: number)
   }
 }
 
-/**
- * This function retrieves a token from the session storage or returns an empty string if it doesn't
- * exist.
- */
+/** 读取当前标签页的令牌，未登录时返回空串。 */
 export function getToken() {
   return sessionStorage.getItem(tokenKey) || '';
 }
 
-/**
- * This function retrieves the token type from session storage or returns a default value.
- */
+/** 读取授权方案，缺省使用 Bearer。 */
 export function getTokenType() {
   return sessionStorage.getItem(tokenTypeKey) || defaultTokenType;
 }
 
-/**
- * This function retrieves the expiration time from the session storage.
- */
+/** 返回令牌过期的 Unix 秒数，缺失时为 0。 */
 export function getExpiresAt() {
   const exp = sessionStorage.getItem(expiresAtKey) || '0';
   return parseInt(exp);
 }
 
-/**
- * The function removes a token and its type from the session storage.
- */
+/** 同时清除凭据、授权方案和过期时刻。 */
 export function removeToken() {
   sessionStorage.removeItem(tokenKey);
   sessionStorage.removeItem(tokenTypeKey);

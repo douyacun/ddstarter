@@ -1,0 +1,22 @@
+# 仅本地联调使用，独立实例避免业务用户获得助手数据权限。
+services:
+  agent-db:
+    image: ${MYSQL_IMAGE:-mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac}
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: assistant
+      MYSQL_USER: assistant
+      MYSQL_PASSWORD: ${AGENT_DB_PASSWORD:?请设置助手库密码}
+      MYSQL_ROOT_PASSWORD: ${AGENT_DB_ROOT_PASSWORD:?请设置助手库管理密码}
+    ports:
+      - "127.0.0.1:${AGENT_DB_LOCAL_PORT:-13307}:3306"
+    volumes:
+      - assistant_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -uassistant assistant -e 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 30s
+volumes:
+  assistant_data:

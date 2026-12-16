@@ -1,4 +1,5 @@
 export default {
+  'menu.assistant': '后台助手',
   'menu.welcome': '欢迎',
   'menu.home': '首页',
   'menu.system': '系统设置',

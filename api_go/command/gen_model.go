@@ -1,16 +1,18 @@
+// Package command 负责命令装配、启动检查和显式运维操作。
 package command
 
 import (
-	"github.com/go-admin-prime/go_admin_prime/internal/cli"
+	"ddstarter/api_go/internal/cli"
 
 	"github.com/spf13/cobra"
 	"gorm.io/gen"
 	"gorm.io/gorm"
 )
 
+// GenModel 从显式选定的业务库生成十三张业务表模型，忽略不可写的生成列。
 var GenModel = &cobra.Command{
 	Use:   "gen_model",
-	Short: "",
+	Short: "从当前数据库重新生成基础模型",
 
 	Run: func(cmd *cobra.Command, args []string) {
 		g := gen.NewGenerator(gen.Config{
@@ -44,7 +46,6 @@ var GenModel = &cobra.Command{
 
 		g.UseDB(cli.CfDb)
 
-		//models := make([]interface{}, 0)
 		tableNames := []string{
 			"admin_user",
 			"admin_menu",
@@ -53,12 +54,18 @@ var GenModel = &cobra.Command{
 			"admin_role_menu",
 			"admin_user_role",
 			"admin_user_login_log",
+			"admin_agent_role",
+			"member_account", "member_session", "member_identity", "member_file",
+			"admin_agent_confirmation",
 		}
 		for _, tableName := range tableNames {
+			// active_code 是 MySQL 生成列，不能写入新增或修改语句。
+			if tableName == "admin_role" {
+				g.GenerateModel(tableName, gen.FieldIgnore("active_code"))
+				continue
+			}
 			g.GenerateModel(tableName)
-			//models = append(models, )
 		}
-		//g.ApplyBasic(models...)
 
 		g.Execute()
 	},

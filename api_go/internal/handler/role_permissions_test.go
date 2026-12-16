@@ -2,25 +2,31 @@ package handler
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	"ddstarter/api_go/config"
+	pb "ddstarter/api_go/gen/system/v1"
+	"ddstarter/api_go/internal/cli"
+	"ddstarter/api_go/internal/dao"
+	"ddstarter/api_go/internal/middleware"
+	"ddstarter/api_go/internal/model"
+
 	"github.com/casbin/casbin/v2"
 	casbinmodel "github.com/casbin/casbin/v2/model"
 	"github.com/casbin/casbin/v2/persist"
 	gormadapter "github.com/casbin/gorm-adapter/v3"
+	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/app/server"
 	"github.com/cloudwego/hertz/pkg/common/ut"
-	"github.com/go-admin-prime/go_admin_prime/internal/cli"
-	"github.com/go-admin-prime/go_admin_prime/internal/dao"
-	"github.com/go-admin-prime/go_admin_prime/internal/entity"
-	"github.com/go-admin-prime/go_admin_prime/internal/middleware"
-	"github.com/go-admin-prime/go_admin_prime/internal/model"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
@@ -67,7 +73,7 @@ func TestRolePermissionsMySQL(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	ddl, err := os.ReadFile("../../scripts/go_admin_prime初始化.sql")
+	ddl, err := os.ReadFile("../../scripts/init.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +86,7 @@ func TestRolePermissionsMySQL(t *testing.T) {
 		exec(stmt)
 	}
 	exec("INSERT INTO admin_role(id,status) VALUES(7,1)")
-	exec("INSERT INTO admin_user(id,status) VALUES(41,-1),(42,1),(43,0)")
+	exec("INSERT INTO admin_user(id,username,status) VALUES(41,'deleted',-1),(42,'enabled',1),(43,'disabled',0)")
 	exec("INSERT INTO admin_user_role(user_id,role_id) VALUES(41,7),(42,7),(43,7)")
 	exec("INSERT INTO admin_menu(id,code,name,description,sequence,type,path,properties,status) VALUES (3,'a','A','',1,'page','/a','',1),(8,'b','B','',2,'page','/b','',1)")
 	exec("INSERT INTO admin_menu_resource(menu_id,path,method) VALUES(3,'/shared','GET'),(8,'/shared','GET'),(8,'/edit','PUT')")
@@ -100,20 +106,30 @@ func TestRolePermissionsMySQL(t *testing.T) {
 		}
 	}
 	ctx, tx := cli.Begin(context.Background())
-	must(dao.AdminRole.Update(ctx, &entity.AdminRole{ID: 7, Name: "rollback"}))
+	must(dao.AdminRole.Update(ctx, &pb.UpdateRoleRequest{Id: 7, Name: "rollback"}))
 	must(tx.Rollback().Error)
 	h := server.New()
-	h.GET("/roles/:id", AdminRoleInfo)
-	h.GET("/menus", AdminMenuList)
-	h.PUT("/roles/:id", AdminRoleUpdate)
-	h.PUT("/menus/:id", AdminMenuEdit)
-	h.POST("/roles", AdminRoleAdd)
-	h.DELETE("/menus/:id", AdminMenuDelete)
-	read := func() entity.AdminRole {
+	// 使用真实签名身份走兼容适配器，避免绕过服务级鉴权。
+	oldApp, oldJWT := config.App, middleware.AuthMiddleware
+	t.Cleanup(func() { config.App = oldApp; middleware.AuthMiddleware = oldJWT })
+	config.App = &config.Config{Authorization: "rbac"}
+	config.App.Middleware.Jwt.Key = rand.Text() + rand.Text()
+	middleware.NewJwtMiddleware()
+	exec("INSERT INTO admin_user(id,username,status,is_admin) VALUES (99,'operator',1,1)")
+	t.Run("Members", func(t *testing.T) { checkMembers(t, exec) })
+	t.Run("AgentConfirmation", func(t *testing.T) { checkAgentTools(t, exec) })
+	token, _, err := middleware.AuthMiddleware.TokenGenerator(&middleware.AdminUser{Id: 99})
+	must(err)
+	group := h.Group("", func(ctx context.Context, c *app.RequestContext) {
+		c.Request.Header.Set("Authorization", "Bearer "+token)
+		c.Next(ctx)
+	})
+	RegisterREST(group)
+	read := func() legacyRole {
 		t.Helper()
 		detail := ut.PerformRequest(h.Engine, "GET", "/roles/7", nil)
 		var result struct {
-			Data entity.AdminRole `json:"data"`
+			Data legacyRole `json:"data"`
 		}
 		if err := json.Unmarshal(detail.Body.Bytes(), &result); err != nil || result.Data.Version == "" {
 			t.Fatalf("角色版本缺失 %s", detail.Body.String())
@@ -123,7 +139,7 @@ func TestRolePermissionsMySQL(t *testing.T) {
 		}
 		return result.Data
 	}
-	var tree struct{ Data entity.AdminMenuList }
+	var tree struct{ Data []*pb.Menu }
 	must(json.Unmarshal(ut.PerformRequest(h.Engine, "GET", "/menus?for_role=1", nil).Body.Bytes(), &tree))
 	if len(tree.Data) != 2 || tree.Data[0].HasWrite == nil || !*tree.Data[0].HasWrite || tree.Data[1].HasWrite == nil || *tree.Data[1].HasWrite {
 		t.Fatal("资源分类异常")
@@ -157,7 +173,7 @@ func TestRolePermissionsMySQL(t *testing.T) {
 		}
 	}
 	role := read()
-	role.Menus = entity.AdminRoleMenuList{{MenuID: 3}, {MenuID: 8}}
+	role.Menus = []*legacyMenu{{MenuID: 3}, {MenuID: 8}}
 	send("PUT", "/roles/7", role, 200)
 	check(2, true)
 	role.Menus = role.Menus[:1]
@@ -178,7 +194,7 @@ func TestRolePermissionsMySQL(t *testing.T) {
 	role.Code = "copy"
 	role.Version = ""
 	send("POST", "/roles", role, 200)
-	menu := entity.AdminMenu{ID: 3, Status: 0, Resources: entity.AdminMenuResourceList{{Path: "/shared", Method: "GET"}}}
+	menu := &pb.Menu{Id: 3, Status: 0, Resources: []*pb.MenuResource{{Path: "/shared", Method: "GET"}}}
 	send("PUT", "/menus/3", menu, 200)
 	check(0, false)
 	menu.Status = 1
@@ -256,7 +272,7 @@ func TestRolePermissionsMySQL(t *testing.T) {
 		tx := db.Begin()
 		must(tx.Error)
 		defer tx.Rollback()
-		must(lockRoleMenus(tx, entity.AdminRoleMenuList{{MenuID: 8}}))
+		must(lockRoleMenus(tx, []*pb.RoleMenu{{MenuId: 8}}))
 		must(tx.Exec("INSERT INTO admin_role(id,code,status) VALUES(?,?,1)", id, method).Error)
 		must(tx.Exec("INSERT INTO admin_role_menu(role_id,menu_id) VALUES(?,8)", id).Error)
 		must(tx.Exec("INSERT INTO casbin_rule(ptype,v0,v1,v2,v3,v4,v5) VALUES('p',?,'/old','GET','','','')", id).Error)
@@ -267,7 +283,7 @@ func TestRolePermissionsMySQL(t *testing.T) {
 				reached <- struct{}{}
 			}
 		}))
-		body, err := json.Marshal(entity.AdminMenu{ID: 8, Status: 1, Resources: entity.AdminMenuResourceList{{Method: "GET", Path: "/new"}}})
+		body, err := json.Marshal(&pb.Menu{Id: 8, Status: 1, Resources: []*pb.MenuResource{{Method: "GET", Path: "/new"}}})
 		must(err)
 		done := make(chan string, 1)
 		go func() {
@@ -291,4 +307,120 @@ func TestRolePermissionsMySQL(t *testing.T) {
 			t.Fatalf("%s 后策略异常 %v", method, paths)
 		}
 	}
+}
+
+// 兼容性用例锁定旧客户端的字符串菜单 ID 及版本字段。
+type legacyMenu struct {
+	MenuID int64 `json:"menu_id,string"`
+}
+type legacyRole struct {
+	ID           int64         `json:"id"`
+	Name         string        `json:"name"`
+	Code         string        `json:"code"`
+	Version      string        `json:"version"`
+	Status       int32         `json:"status"`
+	AccountCount *int64        `json:"account_count"`
+	Menus        []*legacyMenu `json:"menus"`
+}
+
+func TestMenuTree(t *testing.T) {
+	items := tree([]*pb.Menu{{Id: 3, ParentId: 2}, {Id: 2, ParentId: 1}, {Id: 1, Sequence: 5}, {Id: 4, ParentId: 9}})
+	if len(items) != 2 || items[0].Children[0].Children[0].Id != 3 || items[1].Id != 4 {
+		t.Fatal("层级、排序或孤立菜单处理错误")
+	}
+}
+
+// TestLegacyWriteConflict 确认包装错误仍保留业务语义，未知异常不能向兼容客户端暴露原文。
+func TestLegacyWriteConflict(t *testing.T) {
+	for _, tc := range []struct {
+		err    error
+		status int
+		body   string
+	}{
+		{fmt.Errorf("创建账号: %w", usernameExists.rpc()), 409, `{"success":false,"errorCode":409,"errorName":"USER_USERNAME_EXISTS","errorMessage":"登录名已被占用，请更换登录名"}`},
+		{roleCodeExists.rpc(), 409, `{"success":false,"errorCode":409,"errorName":"ROLE_CODE_EXISTS","errorMessage":"角色编码已存在，请核对角色列表或更换编码"}`},
+		{roleChanged.rpc(), 409, `{"success":false,"errorCode":409,"errorName":"ROLE_VERSION_CONFLICT","errorMessage":"角色已变更或失效，请重新加载后再编辑"}`},
+		{errors.New("不可公开的内部错误"), 200, `{"success":false,"errorCode":500,"errorMessage":"服务出错了","data":null,"total":0}`},
+	} {
+		c := app.NewContext(0)
+		legacyError(c, tc.err)
+		var got, want map[string]any
+		if json.Unmarshal(c.Response.Body(), &got) != nil || json.Unmarshal([]byte(tc.body), &want) != nil || c.Response.StatusCode() != tc.status || !reflect.DeepEqual(got, want) {
+			t.Fatalf("兼容响应异常 %d %s", c.Response.StatusCode(), c.Response.Body())
+		}
+	}
+}
+
+// checkAgentTools 使用独立目标角色验证撤权、过期、版本竞争和提交后重放。
+func checkAgentTools(t *testing.T, exec func(string, ...any)) {
+	t.Setenv("DDSTARTER_AGENT_PROJECT", "test")
+	t.Setenv("DDSTARTER_AGENT_URL", "http://127.0.0.1:1")
+	t.Setenv("DDSTARTER_AGENT_KEY", rand.Text()+rand.Text())
+	exec("INSERT INTO admin_role(id,status,code) VALUES(88,1,'example')")
+	ordinary := middleware.DelegatedActor(t.Context(), 42)
+	if middleware.AllowAgent(ordinary, cli.CfDb, false) {
+		t.Fatal("未授权入口")
+	}
+	exec("INSERT INTO admin_agent_role(role_id) VALUES(7)")
+	if !middleware.AllowAgent(ordinary, cli.CfDb, false) {
+		t.Fatal("入口角色授权无效")
+	}
+	exec("DELETE FROM admin_agent_role WHERE role_id=7")
+	if middleware.AllowAgent(ordinary, cli.CfDb, false) {
+		t.Fatal("入口撤权未生效")
+	}
+	ctx := middleware.DelegatedActor(t.Context(), 99)
+	if len(roleTools(ctx)) != 2 {
+		t.Fatal("管理员未看到读写工具")
+	}
+	if len(roleTools(middleware.DelegatedActor(t.Context(), 43))) != 0 {
+		t.Fatal("停用账号仍可列举工具")
+	}
+	draft := func() (string, []byte) {
+		t.Helper()
+		r, e := callRoleTool(ctx, "", "read_role", toolRequest{ID: 88})
+		if e != nil {
+			t.Fatal(e)
+		}
+		run := rand.Text()
+		d, e := callRoleTool(ctx, run, "draft_role_menus", toolRequest{ID: 88, Version: r["version"].(string), Menus: []int64{3}})
+		if e != nil {
+			t.Fatal(e)
+		}
+		data, _ := json.Marshal(d["approval"])
+		return run, data
+	}
+	run, b := draft()
+	exec("UPDATE admin_user SET status=0 WHERE id=99")
+	if _, e := callRoleTool(ctx, run, "read_role", toolRequest{ID: 88}); e == nil || commitDecision(ctx, 99, run, b) != "denied" {
+		t.Fatal("撤权未阻止调用")
+	}
+	exec("UPDATE admin_user SET status=1 WHERE id=99")
+	run, b = draft()
+	exec("UPDATE admin_agent_confirmation SET expires=0 WHERE run_id=?", run)
+	if commitDecision(ctx, 99, run, b) != "denied" {
+		t.Fatal("过期仍可执行")
+	}
+	run, b = draft()
+	exec("UPDATE admin_role SET name='人工修改' WHERE id=88")
+	if commitDecision(ctx, 99, run, b) != "denied" {
+		t.Fatal("未识别版本冲突")
+	}
+	run, b = draft()
+	if commitDecision(ctx, 42, run, b) != "denied" {
+		t.Fatal("跨用户确认")
+	}
+	if commitDecision(ctx, 99, run, b) != "committed" {
+		t.Fatal("提交失败")
+	}
+	exec("UPDATE admin_role SET name='再次人工修改' WHERE id=88")
+	if commitDecision(ctx, 99, run, b) != "committed" {
+		t.Fatal("重连未复用回执")
+	}
+	var name string
+	if cli.CfDb.Raw("SELECT name FROM admin_role WHERE id=88").Scan(&name).Error != nil || name != "再次人工修改" {
+		t.Fatal("重复执行覆盖新版本")
+	}
+	exec("DELETE FROM admin_role_menu WHERE role_id=88")
+	exec("DELETE FROM admin_role WHERE id=88")
 }

@@ -1,50 +1,42 @@
-// @ts-ignore
-/* eslint-disable */
-import {request} from 'umi';
+import type { RoleSummary } from '@/gen/system/v1/system_pb';
+import { id, numberOf, pagination, result, roles, saved } from './rpc';
 
-/** Query role list GET /api/v1/roles */
-export async function fetchRole(params: API.PaginationParam, options?: { [key: string]: any }) {
-  return request<API.ResponseResult<API.Role[]>>('/api/v1/roles', {
-    method: 'GET',
-    params: {
-      current: '1',
-      pageSize: '10',
-      ...params,
-    },
-    ...(options || {}),
-  });
+/** 转换角色公共字段，版本及菜单仅由详情接口提供。 */
+function summary(r: Omit<RoleSummary, '$typeName'>): API.Role {
+  return { id: numberOf(r.id), name: r.name, code: r.code, description: r.description,
+    sequence: numberOf(r.sequence), status: r.status, created_at: r.createdAt, updated_at: r.updatedAt };
+}
+function input(r: API.Role) {
+  return { name: r.name, code: r.code, description: r.description, sequence: id(r.sequence),
+    status: r.status, menus: r.menus?.map(m => ({ menuId: id(m.menu_id) })) };
 }
 
-/** Create role record POST /api/v1/roles */
-export async function addRole(body: API.Role, options?: { [key: string]: any }) {
-  return request<API.ResponseResult<API.Role>>('/api/v1/roles', {
-    method: 'POST',
-    data: body,
-    ...(options || {}),
-  });
+/** 按条件查询角色。 */
+export async function fetchRole(p: API.PaginationParam) {
+  const res = await roles.listRoles({ ...pagination(p), name: p.name, code: p.code });
+  return result(res.items.map(summary), res.total);
 }
 
-/** Get role record by ID GET /api/v1/roles/${id} */
-export async function getRole(id: number, options?: { [key: string]: any }) {
-  return request<API.ResponseResult<API.Role>>(`/api/v1/roles/${id}`, {
-    method: 'GET',
-    ...(options || {}),
-  });
+/** 按编号读取角色。 */
+export async function getRole(key: number) {
+  const { item } = await roles.getRole({ id: id(key) });
+  if (!item) throw new Error('未找到角色');
+  return result<API.Role>({ ...summary(item), version: item.version,
+    account_count: item.accountCount === undefined ? undefined : numberOf(item.accountCount),
+    menus: item.menus.map(m => ({ menu_id: String(m.menuId), role_id: numberOf(m.roleId) })) });
 }
 
-/** Update role record by ID PUT /api/v1/roles/${id} */
-export async function updateRole(id: number, body: API.Role, options?: { [key: string]: any }) {
-  return request<API.ResponseResult<any>>(`/api/v1/roles/${id}`, {
-    method: 'PUT',
-    data: body,
-    ...(options || {}),
-  });
+/** 新建角色。 */
+export async function addRole(r: API.Role) {
+  return saved(await roles.createRole(input(r)));
 }
 
-/** Delete role record by ID DELETE /api/v1/roles/${id} */
-export async function delRole(id: number, options?: { [key: string]: any }) {
-  return request<API.ResponseResult<any>>(`/api/v1/roles/${id}`, {
-    method: 'DELETE',
-    ...(options || {}),
-  });
+/** 按编号更新角色，同时提交最近读取的版本和完整菜单集合。 */
+export async function updateRole(key: number, r: API.Role) {
+  return saved(await roles.updateRole({ ...input(r), id: id(key), version: r.version }));
+}
+
+/** 按编号删除角色。 */
+export async function delRole(key: number) {
+  return saved(await roles.deleteRole({ id: id(key) }));
 }

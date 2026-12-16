@@ -1,17 +1,21 @@
 package cli
 
 import (
-	"fmt"
-	"github.com/go-admin-prime/go_admin_prime/config"
+	"net"
+
+	"ddstarter/api_go/config"
+
 	"github.com/redis/go-redis/v9"
 )
 
+// RedisClient 是服务启动时建立的共享连接池。
 var RedisClient *redis.Client
 
+// NewRedisClient 创建客户端，连接可用性由启动命令通过 Ping 验证。
 func NewRedisClient(cfg config.Redis) *redis.Client {
 	return redis.NewClient(&redis.Options{
-		Addr:     fmt.Sprintf("%s:%s", cfg.Addr, cfg.Port), // Redis server address
-		Password: cfg.Password,                             // No password set
-		DB:       cfg.DB,                                   // Use default DB
+		Addr:     net.JoinHostPort(cfg.Addr, cfg.Port),
+		Password: cfg.Password,
+		DB:       cfg.DB,
 	})
 }

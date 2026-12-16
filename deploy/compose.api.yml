@@ -1,0 +1,27 @@
+services:
+  gateway:
+    environment:
+      API_HOST: ${API_HOST:-api.localhost}
+    volumes:
+      - ./nginx/api.conf:/etc/nginx/templates/api.conf.template:ro
+  api:
+    image: ${API_IMAGE:?请指定 API 镜像}
+    restart: unless-stopped
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      DDSTARTER_MYSQL_HOST: ${MYSQL_HOST:-mysql}
+      DDSTARTER_MYSQL_PORT: ${MYSQL_PORT:-3306}
+      DDSTARTER_MYSQL_DB_NAME: ${MYSQL_DATABASE:?请设置业务库名}
+      DDSTARTER_MYSQL_USER: ${MYSQL_USER:?请设置业务账号}
+      DDSTARTER_MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请设置业务库密码}
+      DDSTARTER_REDIS_ADDR: ${REDIS_HOST:-redis}
+      DDSTARTER_REDIS_PORT: ${REDIS_PORT:-6379}
+      DDSTARTER_REDIS_PASSWORD: ${REDIS_PASSWORD:?请设置缓存密码}
+      DDSTARTER_REDIS_PREFIX: ${COMPOSE_PROJECT_NAME:?请指定独立项目名}
+      DDSTARTER_MIDDLEWARE_JWT_KEY: ${DDSTARTER_MIDDLEWARE_JWT_KEY:?请设置独立 JWT 密钥}
+      DDSTARTER_AUTHORIZATION: ${DDSTARTER_AUTHORIZATION:-rbac}
+      DDSTARTER_MEMBER_ENABLED: ${DDSTARTER_MEMBER_ENABLED:-0}
+      DDSTARTER_WECHAT_APP_ID: ${DDSTARTER_WECHAT_APP_ID:-}
+      DDSTARTER_WECHAT_SECRET: ${DDSTARTER_WECHAT_SECRET:-}

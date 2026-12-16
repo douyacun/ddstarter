@@ -3,7 +3,7 @@ import type { ProFormInstance } from '@ant-design/pro-components';
 import { LoginForm, ProFormText } from '@ant-design/pro-components';
 import { Button, Col, message, Row } from 'antd';
 import React, { useEffect, useRef, useState } from 'react';
-import { Helmet, history, SelectLang, useIntl, useModel } from 'umi';
+import { Helmet, history, SelectLang, useIntl, useModel } from '@umijs/max';
 import Footer from '@/components/Footer';
 import { HOST } from '@/services';
 import {
@@ -15,25 +15,43 @@ import { Auth, Util } from '@/utils';
 import Settings from '../../../../config/defaultSettings';
 import styles from './index.less';
 
+/** 提交验证码和加密口令，成功后加载本人资料及导航。 */
 const Login: React.FC = () => {
   const { initialState, setInitialState } = useModel('@@initialState');
   const intl = useIntl();
-  const formRef = useRef<ProFormInstance<API.LoginForm>>(null);
+  const formRef = useRef<ProFormInstance<API.LoginForm> | undefined>(undefined);
   const [captchaID, setCaptchaID] = useState('');
   const [captchaURL, setCaptchaURL] = useState('');
 
-  const fetchCaptchaID = () => {
-    getCaptchaId().then((res?) => {
-      if (res && res.data && res.data.captcha_id) {
-        const cid = res.data.captcha_id;
+  const [captchaLoading, setCaptchaLoading] = useState(true);
+  const [captchaReady, setCaptchaReady] = useState(false);
+  const requestId = useRef(0);
+
+  // 刷新时同步失效旧答案，只有最后一次请求返回的图片加载成功后才允许登录。
+  const fetchCaptchaID = async () => {
+    const id = ++requestId.current;
+    setCaptchaLoading(true);
+    setCaptchaReady(false);
+    setCaptchaURL('');
+    formRef.current?.resetFields(['captcha_code']);
+    try {
+      const res = await getCaptchaId();
+      if (requestId.current !== id) return;
+      const cid = res?.data?.captcha_id;
+      if (cid) {
         setCaptchaID(cid);
         setCaptchaURL(getCaptchaImageURL(cid));
       }
-    });
+    } catch {
+      // 请求层处理网络错误，保留可用的重试按钮。
+    } finally {
+      if (requestId.current === id) setCaptchaLoading(false);
+    }
   };
 
   useEffect(() => {
     fetchCaptchaID();
+    return () => { requestId.current += 1; };
   }, []);
 
   const fetchInitData = async () => {
@@ -75,7 +93,6 @@ const Login: React.FC = () => {
       }
     } catch (error) {}
 
-    formRef.current?.resetFields(['captcha_code']);
     fetchCaptchaID();
   };
 
@@ -103,6 +120,7 @@ const Login: React.FC = () => {
           })}
           actions={null}
           submitter={{
+            submitButtonProps: { disabled: !captchaReady },
             searchConfig: {
               submitText: intl.formatMessage({
                 id: 'pages.login.submit',
@@ -110,12 +128,8 @@ const Login: React.FC = () => {
               }),
             },
           }}
-          initialValues={{
-            username: 'go-admin-prime',
-            password: 'go-admin-prime',
-          }}
           onFinish={async (values: API.LoginForm) => {
-            await handleSubmit(values);
+            if (captchaReady) await handleSubmit(values);
           }}
         >
           <ProFormText
@@ -184,19 +198,26 @@ const Login: React.FC = () => {
             </Col>
             <Col span={7}>
               <Button
-                loading={!captchaURL}
+                aria-label="刷新验证码"
+                htmlType="button"
+                loading={captchaLoading}
                 style={{
                   height: 40,
                   width: '100%',
                   padding: 0,
                   overflow: 'hidden',
                 }}
-                onClick={() => {
-                  setCaptchaURL(getCaptchaImageURL(captchaID));
-                }}
+                onClick={fetchCaptchaID}
               >
+                {!captchaLoading && !captchaURL && '重新加载'}
                 {captchaURL && (
                   <img
+                    key={captchaURL}
+                    onLoad={() => setCaptchaReady(true)}
+                    onError={() => {
+                      setCaptchaReady(false);
+                      setCaptchaURL('');
+                    }}
                     src={`${HOST}${captchaURL}`}
                     alt=""
                     style={{ width: '100%', height: '100%' }}

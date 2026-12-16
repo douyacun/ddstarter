@@ -12,9 +12,9 @@ const TableNameAdminUserRole = "admin_user_role"
 
 // AdminUserRole 后台账号角色
 type AdminUserRole struct {
-	UserID    int64     `gorm:"column:user_id;not null" json:"user_id"`
-	RoleID    int64     `gorm:"column:role_id;not null" json:"role_id"`
-	CreatedAt time.Time `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP(3)" json:"created_at"`
+	UserID    int64     `gorm:"column:user_id;primaryKey;comment:引用 admin_user.id" json:"user_id"`                                 // 引用 admin_user.id
+	RoleID    int64     `gorm:"column:role_id;primaryKey;comment:引用 admin_role.id" json:"role_id"`                                 // 引用 admin_role.id
+	CreatedAt time.Time `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP(3);comment:创建时间，北京时间，精确到毫秒" json:"created_at"` // 创建时间，北京时间，精确到毫秒
 }
 
 // TableName AdminUserRole's table name

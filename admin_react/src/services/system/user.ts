@@ -1,58 +1,42 @@
-// @ts-ignore
-/* eslint-disable */
-import { request } from 'umi';
+import type { User } from '@/gen/system/v1/system_pb';
+import { id, numberOf, pagination, result, saved, users } from './rpc';
 
-/** Query user list GET /api/v1/users */
-export async function fetchUser(params: API.PaginationParam, options?: { [key: string]: any }) {
-  return request<API.ResponseResult<API.User[]>>('/api/v1/users', {
-    method: 'GET',
-    params: {
-      current: '1',
-      pageSize: '10',
-      ...params,
-    },
-    ...(options || {}),
-  });
+/** 将账号和角色投影为表单数据，不回填密码。 */
+export function userView(u: User): API.User {
+  return { id: numberOf(u.id), name: u.name, username: u.username, email: u.email,
+    phone: u.phone, remark: u.remark, created_at: u.createdAt, updated_at: u.updatedAt, status: u.status,
+    roles: u.roles.map(r => ({ role_id: numberOf(r.roleId), user_id: String(r.userId), role_name: r.roleName })) };
+}
+function input(u: API.User) {
+  return { name: u.name, username: u.username, email: u.email, phone: u.phone, remark: u.remark,
+    status: u.status, password: u.password, roles: u.roles?.map(r => ({ roleId: id(r.role_id) })) };
 }
 
-/** Create user record POST /api/v1/users */
-export async function addUser(body: API.User, options?: { [key: string]: any }) {
-  return request<API.ResponseResult<API.User>>('/api/v1/users', {
-    method: 'POST',
-    data: body,
-    ...(options || {}),
-  });
+/** 按条件查询账号。 */
+export async function fetchUser(p: API.PaginationParam) {
+  const res = await users.listUsers({ ...pagination(p), username: p.username, name: p.name,
+    status: p.status == null ? undefined : Number(p.status) });
+  return result(res.items.map(userView), res.total);
 }
 
-/** Get user record by ID GET /api/v1/users/${id} */
-export async function getUser(id: number, options?: { [key: string]: any }) {
-  return request<API.ResponseResult<API.User>>(`/api/v1/users/${id}`, {
-    method: 'GET',
-    ...(options || {}),
-  });
+/** 按编号读取账号。 */
+export async function getUser(key: number) {
+  const { item } = await users.getUser({ id: id(key) });
+  if (!item) throw new Error('未找到账号');
+  return result(userView(item));
 }
 
-/** Update user record by ID PUT /api/v1/users/${id} */
-export async function updateUser(id: number, body: API.User, options?: { [key: string]: any }) {
-  return request<API.ResponseResult<any>>(`/api/v1/users/${id}`, {
-    method: 'PUT',
-    data: body,
-    ...(options || {}),
-  });
+/** 新建账号。 */
+export async function addUser(u: API.User) {
+  return saved(await users.createUser(input(u)));
 }
 
-/** Delete user record by ID DELETE /api/v1/users/${id} */
-export async function delUser(id: number, options?: { [key: string]: any }) {
-  return request<API.ResponseResult<any>>(`/api/v1/users/${id}`, {
-    method: 'DELETE',
-    ...(options || {}),
-  });
+/** 按编号更新账号。 */
+export async function updateUser(key: number, u: API.User) {
+  return saved(await users.updateUser({ ...input(u), id: id(key) }));
 }
 
-/** Reset user password by ID PATCH /api/v1/users/${id}/reset-pwd */
-export async function resetUserPassword(id: number, options?: { [key: string]: any }) {
-  return request<API.ResponseResult<any>>(`/api/v1/users/${id}/reset-pwd`, {
-    method: 'PATCH',
-    ...(options || {}),
-  });
+/** 按编号删除账号。 */
+export async function delUser(key: number) {
+  return saved(await users.deleteUser({ id: id(key) }));
 }

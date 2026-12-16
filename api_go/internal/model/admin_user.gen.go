@@ -12,17 +12,17 @@ const TableNameAdminUser = "admin_user"
 
 // AdminUser 后台管理账号
 type AdminUser struct {
-	ID        int64     `gorm:"column:id;primaryKey;autoIncrement:true" json:"id"`
-	Username  string    `gorm:"column:username;not null;comment:登录用户名" json:"username"`               // 登录用户名
-	Name      string    `gorm:"column:name;not null;comment:姓名" json:"name"`                          // 姓名
-	Password  string    `gorm:"column:password;not null;comment:密码" json:"password"`                  // 密码
-	Email     string    `gorm:"column:email;not null;comment:邮箱" json:"email"`                        // 邮箱
-	Phone     string    `gorm:"column:phone;not null;comment:手机号" json:"phone"`                       // 手机号
-	Status    int32     `gorm:"column:status;not null;default:1;comment:状态 1 有效 其他 无效" json:"status"` // 状态 1 有效 其他 无效
-	IsAdmin   int32     `gorm:"column:is_admin;not null;default:1;comment:是否超级管理员" json:"is_admin"`   // 是否超级管理员
-	Remark    string    `gorm:"column:remark;not null" json:"remark"`
-	CreatedAt time.Time `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP" json:"created_at"`
-	UpdatedAt time.Time `gorm:"column:updated_at;not null;default:CURRENT_TIMESTAMP" json:"updated_at"`
+	ID        int64     `gorm:"column:id;primaryKey;autoIncrement:true;comment:账号主键" json:"id"`                                  // 账号主键
+	Username  string    `gorm:"column:username;not null;comment:登录名，全表唯一，停用及删除后仍占用" json:"username"`                             // 登录名，全表唯一，停用及删除后仍占用
+	Name      string    `gorm:"column:name;not null;comment:账号名称" json:"name"`                                                   // 账号名称
+	Password  string    `gorm:"column:password;not null;comment:bcrypt 密码摘要，禁止保存明文" json:"password"`                             // bcrypt 密码摘要，禁止保存明文
+	Email     string    `gorm:"column:email;not null;comment:联系邮箱，空串表示未填写" json:"email"`                                         // 联系邮箱，空串表示未填写
+	Phone     string    `gorm:"column:phone;not null;comment:联系电话，空串表示未填写" json:"phone"`                                         // 联系电话，空串表示未填写
+	Status    int32     `gorm:"column:status;not null;default:1;comment:状态，1 启用、0 停用、-1 已删除" json:"status"`                      // 状态，1 启用、0 停用、-1 已删除
+	IsAdmin   int32     `gorm:"column:is_admin;not null;comment:超级管理员标记，1 是、0 否" json:"is_admin"`                                // 超级管理员标记，1 是、0 否
+	Remark    string    `gorm:"column:remark;not null;comment:账号备注，可为空串" json:"remark"`                                          // 账号备注，可为空串
+	CreatedAt time.Time `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP;comment:创建时间，北京时间，精确到秒" json:"created_at"`   // 创建时间，北京时间，精确到秒
+	UpdatedAt time.Time `gorm:"column:updated_at;not null;default:CURRENT_TIMESTAMP;comment:最后更新时间，北京时间，精确到秒" json:"updated_at"` // 最后更新时间，北京时间，精确到秒
 }
 
 // TableName AdminUser's table name

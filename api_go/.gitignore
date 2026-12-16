@@ -2,3 +2,7 @@
 */.DS_store
 .DS_store
 /vendor
+/config.yml
+/config/config.yml
+/api_go
+/bin/

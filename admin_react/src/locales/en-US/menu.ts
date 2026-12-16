@@ -1,4 +1,5 @@
 export default {
+  'menu.assistant': 'Assistant',
   'menu.welcome': 'Welcome',
   'menu.home': 'Home',
   'menu.system': 'System',

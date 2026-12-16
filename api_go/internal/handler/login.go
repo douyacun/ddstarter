@@ -3,24 +3,14 @@ package handler
 import (
 	"context"
 
-	"github.com/go-admin-prime/go_admin_prime/internal/cli"
-	"github.com/go-admin-prime/go_admin_prime/internal/utils"
-	"github.com/go-admin-prime/go_admin_prime/internal/utils/sensitive"
+	"ddstarter/api_go/internal/cli"
+	"ddstarter/api_go/internal/utils"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/dchest/captcha"
 )
 
-func LoginCaptchaId(ctx context.Context, c *app.RequestContext) {
-	utils.SuccessResp(c, utils.H{
-		"captcha_id": captcha.NewLen(4),
-	})
-}
-
-func LoginPublicKey(ctx context.Context, c *app.RequestContext) {
-	utils.SuccessResp(c, utils.H{"public_key": sensitive.PublicKey()})
-}
-
+// LoginCaptcha 根据验证码编号返回禁止缓存的 PNG，reload 为 1 时先刷新。
 func LoginCaptcha(ctx context.Context, c *app.RequestContext) {
 	captchaId := c.Query("captcha_id")
 	reload := c.Query("reload")
@@ -33,7 +23,7 @@ func LoginCaptcha(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	if err := captcha.WriteImage(c.Response.BodyWriter(), captchaId, 400, 160); err != nil {
-		cli.Logger.CtxErrorf(ctx, "LoginCaptcha.captcha.WriteImage captchaId %s err: %v", captchaId, err)
+		cli.Logger.CtxErrorf(ctx, "生成验证码图片失败 %T", err)
 		return
 	}
 

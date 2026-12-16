@@ -29,8 +29,12 @@ export default [
     component: './Welcome',
   },
   {
+    path: '/assistant', name: 'assistant', access: 'showAssistant', icon: 'message', component: './Assistant',
+  },
+  {
     path: '/system',
     code: 'system',
+    access: 'showSystem',
     name: 'system',
     icon: 'setting',
     routes: [
@@ -41,18 +45,21 @@ export default [
       {
         path: '/system/menu',
         code: 'menu',
+        access: 'showMenus',
         name: 'menu',
         component: './system/Menu',
       },
       {
         path: '/system/role',
         code: 'role',
+        access: 'showRoles',
         name: 'role',
         component: './system/Role',
       },
       {
         path: '/system/user',
         code: 'user',
+        access: 'showUsers',
         name: 'user',
         component: './system/User',
       },

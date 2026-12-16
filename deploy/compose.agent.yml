@@ -1,0 +1,25 @@
+# 助手属于可选服务。网关不发布其监听端口，API 的启动和就绪不依赖它。
+services:
+  api:
+    environment:
+      DDSTARTER_AGENT_URL: http://agent:9081
+      DDSTARTER_AGENT_PROJECT: ${COMPOSE_PROJECT_NAME:?请设置项目名}
+      DDSTARTER_AGENT_KEY: ${DDSTARTER_AGENT_KEY:?请设置委托密钥}
+      DDSTARTER_MEMBER_AI: ${DDSTARTER_MEMBER_AI:-0}
+  agent:
+    image: ${AGENT_IMAGE:?请指定独立引擎镜像}
+    restart: unless-stopped
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      AGENT_DSN: ${AGENT_DSN:?请设置助手独立数据库}
+      AGENT_API: http://api:8080
+      DDSTARTER_AGENT_KEY: ${DDSTARTER_AGENT_KEY:?请设置委托密钥}
+      DDSTARTER_AGENT_PROJECT: ${COMPOSE_PROJECT_NAME:?请设置项目名}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:?请设置模型密钥}
+    volumes:
+      - ../agent:/config:ro
+      - assistant_files:/files
+volumes:
+  assistant_files:

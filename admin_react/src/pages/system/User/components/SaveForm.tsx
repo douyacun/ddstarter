@@ -1,3 +1,4 @@
+import { showPolicyResult } from '../../policyFeedback';
 import type { ProFormInstance } from '@ant-design/pro-components';
 import {
   ModalForm,
@@ -8,7 +9,7 @@ import {
 } from '@ant-design/pro-components';
 import { Col, message } from 'antd';
 import React, { useEffect, useRef, useState } from 'react';
-import { useIntl } from 'umi';
+import { useIntl } from '@umijs/max';
 import { addUser, getUser, updateUser } from '@/services/system/user';
 import { Util } from '@/utils';
 import RoleSelect from './RoleSelect';
@@ -21,9 +22,10 @@ type UserModalProps = {
   id?: number;
 };
 
+/** 创建或修改账号，编辑时空密码表示保留原密码。 */
 const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
   const intl = useIntl();
-  const formRef = useRef<ProFormInstance<API.User>>(null);
+  const formRef = useRef<ProFormInstance<API.User> | undefined>(undefined);
   const [userData, setUserData] = useState<API.User>();
 
   useEffect(() => {
@@ -74,6 +76,7 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
           ? await Util.encryptPassword(values.password)
           : undefined;
 
+        let saved;
         if (props.id) {
           if (userData?.roles) {
             const roles = values.roles!;
@@ -87,12 +90,12 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
             }
             values.roles = roles;
           }
-          await updateUser(props.id, values);
+          saved = await updateUser(props.id, values);
         } else {
-          await addUser(values);
+          saved = await addUser(values);
         }
 
-        message.success(
+        showPolicyResult(saved.data,
           intl.formatMessage({ id: 'component.message.success.save' }),
         );
         props.onSuccess();

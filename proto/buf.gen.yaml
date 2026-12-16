@@ -1,0 +1,13 @@
+version: v2
+plugins:
+  - local: protoc-gen-go
+    out: api_go/gen
+    opt: &go
+      - paths=source_relative
+      - Magent/v1/agent.proto=ddstarter/api_go/gen/agent/v1;agentv1
+      - Mmember/v1/member.proto=ddstarter/api_go/gen/member/v1;memberv1
+      - Mcommon/v1/access.proto=ddstarter/api_go/gen/common/v1;commonv1
+      - Msystem/v1/system.proto=ddstarter/api_go/gen/system/v1;systemv1
+  - local: protoc-gen-connect-go
+    out: api_go/gen
+    opt: *go

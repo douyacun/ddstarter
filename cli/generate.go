@@ -1,0 +1,357 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	_ "embed"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"go/format"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"maps"
+	"os"
+
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+//go:embed files.txt
+var manifest string
+
+//go:embed project.md.tmpl
+var startGuide string
+
+// files 以项目相对路径保存一次生成使用的文件快照。
+type files map[string][]byte
+
+func sortedNames(f files) []string { return slices.Sorted(maps.Keys(f)) }
+func encode(v any) []byte          { b, _ := json.MarshalIndent(v, "", "  "); return append(b, '\n') }
+
+// digest 对排序后的路径与内容计算摘要，避免映射迭代顺序影响结果。
+func digest(f files) string {
+	h := sha256.New()
+	for _, name := range sortedNames(f) {
+		fmt.Fprintf(h, "%s\x00%x\n", name, sha256.Sum256(f[name]))
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))
+}
+
+// 清单是随 CLI 发布的固定输入。每层路径都拒绝符号链接，避免误带外部文件。
+func read(root, path string) ([]byte, error) {
+	if !fs.ValidPath(path) || strings.Contains(path, "\\") {
+		return nil, invalid("无效路径 " + path)
+	}
+	current := root
+	for _, part := range strings.Split(path, "/") {
+		current = filepath.Join(current, part)
+		info, e := os.Lstat(current)
+		if e != nil {
+			return nil, e
+		}
+		if info.Mode()&os.ModeSymlink != 0 || (!info.IsDir() && !info.Mode().IsRegular()) {
+			return nil, invalid("不支持链接或特殊文件 " + path)
+		}
+	}
+	return os.ReadFile(current)
+}
+
+// selected 从固定清单选择项目所需的端，纯 API 不依赖前端生成插件。
+func selected(c config) []string {
+	var out []string
+	for _, p := range strings.Fields(manifest) {
+		if include(c, p) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// 只编辑 AST 标记的导入字面量，从后向前替换以保持前面节点的偏移不变。
+func imports(path string, b []byte, module string) ([]byte, error) {
+	const old = "ddstarter/api_go"
+	set := token.NewFileSet()
+	file, e := parser.ParseFile(set, path, b, parser.ImportsOnly)
+	if e != nil {
+		return nil, e
+	}
+	for _, imp := range slices.Backward(file.Imports) {
+		v, e := strconv.Unquote(imp.Path.Value)
+		if e != nil {
+			return nil, e
+		}
+		if v == old || strings.HasPrefix(v, old+"/") {
+			start, end := set.PositionFor(imp.Path.Pos(), false).Offset, set.PositionFor(imp.Path.End(), false).Offset
+			b = bytes.Join([][]byte{b[:start], []byte(strconv.Quote(module + v[len(old):])), b[end:]}, nil)
+		}
+	}
+	return b, nil
+}
+
+// render 仅替换受管理字段和模块引用，模板结构不符时终止生成。
+func render(path string, b []byte, c config) ([]byte, error) {
+	id, module := c.Project.ID, c.Project.Module+"/api_go"
+	replace := func(from, to string) error {
+		if bytes.Count(b, []byte(from)) != 1 {
+			return fmt.Errorf("%s 模板字段不匹配 %s", path, from)
+		}
+		b = bytes.Replace(b, []byte(from), []byte(to), 1)
+		return nil
+	}
+	if strings.HasPrefix(path, "web_nextjs/") || strings.HasPrefix(path, "mobile_uniapp/") || strings.HasPrefix(path, "desktop_tauri/") {
+		return renderClient(path, b, c)
+	}
+	switch path {
+	case "deploy/.env.example":
+		return environmentExample(string(b), c)
+	case "agent/config.yaml":
+		// 单入口项目只带其技能，配置段顺序变化时停止，防止业务助手错误加载。
+		head, body, ok := strings.Cut(string(b), "  - name: assistant")
+		admin, member, found := strings.Cut(body, "  # 独立的会员入口")
+		if !ok || !found {
+			return nil, invalid("助手配置结构变化")
+		}
+		if has(c, "admin") {
+			head += "  - name: assistant" + admin
+		}
+		if has(c, "member") {
+			head += "  # 独立的会员入口" + member
+		}
+		b = []byte(head)
+	case "admin_react/config/proxy.ts":
+		if c.APIURL != "" {
+			v, _ := json.Marshal(c.APIURL)
+			b = bytes.ReplaceAll(b, []byte("'http://127.0.0.1:8080'"), v)
+		}
+	case "AGENTS.md":
+		// 与仓库共用规范源。去掉只适用于模板维护者或未选客户端的章节，
+		// 避免新项目引用不存在的 CLI、文档或测试路径。
+		section := "## 模板仓库专用"
+		if !slices.Contains(c.Targets, "admin") {
+			section = "## 管理端验证"
+		}
+		common, _, ok := strings.Cut(string(b), "\n"+section+"\n")
+		if !ok {
+			return nil, invalid("开发指南缺少章节 " + section)
+		}
+		b = []byte(strings.TrimSpace(common) + "\n")
+		if e := replace("# DDStarter 开发约定", "# "+id+" 开发约定"); e != nil {
+			return nil, e
+		}
+	case "proto/buf.gen.yaml":
+		b = bytes.ReplaceAll(b, []byte("=ddstarter/api_go/gen/"), []byte("="+module+"/gen/"))
+	case "api_go/go.mod":
+		if e := replace("module ddstarter/api_go\n", "module "+module+"\n"); e != nil {
+			return nil, e
+		}
+	case "api_go/config/config.example.yml":
+		for _, key := range []string{"db_name", "prefix"} {
+			if e := replace("  "+key+": ddstarter\n", "  "+key+": "+strconv.Quote(id)+"\n"); e != nil {
+				return nil, e
+			}
+		}
+	case "admin_react/config/defaultSettings.ts":
+		name, _ := json.Marshal(c.Project.Name)
+		if e := replace("title: 'DDStarter'", "title: "+string(name)); e != nil {
+			return nil, e
+		}
+	case "admin_react/package.json", "admin_react/src/manifest.json":
+		var obj map[string]any
+		if e := json.Unmarshal(b, &obj); e != nil {
+			return nil, e
+		}
+		if path == "admin_react/package.json" {
+			obj["name"] = id + "-admin"
+			obj["description"] = c.Project.Name
+			delete(obj, "repository")
+			// 子项目不拥有仓库根目录，不能自动修改外层 Git hooks。
+			scripts, ok := obj["scripts"].(map[string]any)
+			if !ok {
+				return nil, invalid("后台 package.json 缺少 scripts")
+			}
+			delete(scripts, "prepare")
+		} else {
+			obj["name"] = c.Project.Name
+			obj["short_name"] = c.Project.Name
+		}
+		b = encode(obj)
+	default:
+		if strings.HasSuffix(path, ".go") {
+			out, err := imports(path, b, module)
+			// 变更模块名会改变导入排序，与 Go 插件的 gofmt 输出保持一致。
+			if err == nil && strings.HasPrefix(path, "api_go/gen/") {
+				return format.Source(out)
+			}
+			return out, err
+		}
+	}
+	return b, nil
+}
+
+// 预览与发布使用同一份内存快照，源文件在用户确认期间变化也不会混入产物。
+func prepare(root string, c *config) (files, error) {
+	f := files{}
+	seen := map[string]bool{}
+	for _, p := range selected(*c) {
+		key := strings.ToLower(p)
+		if seen[key] {
+			return nil, conflict("重复路径 " + p)
+		}
+		seen[key] = true
+		b, e := read(root, p)
+		if e != nil {
+			return nil, e
+		}
+		f[p] = b
+	}
+	f["README.md"] = []byte(startGuide)
+	sum := digest(f)
+	if c.Template.Digest != "" && c.Template.Digest != sum {
+		return nil, invalid("模板摘要不匹配")
+	}
+	c.Template.Digest = sum
+	for p, b := range f {
+		v, e := render(p, b, *c)
+		if e != nil {
+			return nil, e
+		}
+		f[p] = v
+	}
+	f[declaration] = encode(c)
+	f[".gitignore"] = []byte(".DS_Store\n.idea/\n.env*\n!.env.example\n")
+	guide := strings.ReplaceAll(startGuide, "{{ID}}", c.Project.ID)
+	if !has(*c, "agent") || c.Deploy == "none" {
+		guide, _, _ = strings.Cut(guide, "可选助手默认关闭")
+	}
+	admin := ""
+	if has(*c, "admin") {
+		admin = "\n另开终端进入 admin_react，使用 Node 24 和 pnpm 10 执行 pnpm install --frozen-lockfile 及 pnpm dev。默认代理 http://127.0.0.1:8080，多实例分别设置 PORT 和 DDSTARTER_API_URL。生产环境将 /api/ 反向代理至后端，并保留 /api 前缀。\n"
+	}
+	if c.APIURL != "" {
+		admin = strings.ReplaceAll(admin, "http://127.0.0.1:8080", c.APIURL)
+	}
+	guide = strings.ReplaceAll(guide, "{{ADMIN}}", admin)
+	if !has(*c, "api") {
+		guide = "# " + c.Project.ID + "\n" + admin
+	}
+	for _, t := range c.Targets {
+		if dir := directories[t]; dir != "" {
+			if c.Git == "separate" {
+				f[".gitignore"] = append(f[".gitignore"], []byte("/"+dir+"/\n")...)
+			}
+			if t != "api" && t != "admin" {
+				guide += "\n进入 " + dir + " 执行 pnpm install --frozen-lockfile，随后在项目根目录运行 ddstarter build --targets " + t + "。\n"
+			}
+		}
+	}
+	if has(*c, "member") && has(*c, "api") {
+		guide += "\n服务端设置 DDSTARTER_MEMBER_ENABLED=1 开启会员。会员助手另需 DDSTARTER_MEMBER_AI=1、配置独立引擎并授权账号。\n"
+	}
+	if f["deploy/.env.example"] != nil {
+		guide += "\n容器部署请复制 deploy/.env.example 为 deploy/.env，独立设置密码、项目名与域名。进入 deploy 目录执行 docker compose config -q 校验。新库要先显式初始化。项目根目录可执行 ddstarter docker build --version v1 和 ddstarter deploy --env local --version v1 --dry-run。云效模板 deploy/flow.yml 在替换占位符和配置审批前不可启用。\n"
+	}
+	f["README.md"] = []byte(guide)
+	return f, nil
+}
+
+// unused 验证目标路径不存在，避免覆盖已有项目。
+func unused(dir string) error {
+	if _, e := os.Lstat(dir); os.IsNotExist(e) {
+		return nil
+	} else if e != nil {
+		return e
+	}
+	return conflict("目标已存在 " + dir)
+}
+
+// publish 在同级临时目录写入并校验完整项目，成功后才移动到目标目录。
+func publish(c config, f files) error {
+	tmp, e := os.MkdirTemp(".", ".ddstarter-*")
+	if e != nil {
+		return e
+	}
+	defer os.RemoveAll(tmp)
+	for p, b := range f {
+		path := filepath.Join(tmp, p)
+		if e = os.MkdirAll(filepath.Dir(path), 0755); e != nil {
+			return e
+		}
+		if e = os.WriteFile(path, b, 0644); e != nil {
+			return e
+		}
+	}
+	if e = check(tmp, c); e != nil {
+		return e
+	}
+	if e = repositories(tmp, c); e != nil {
+		return e
+	}
+	if e = unused(c.Project.ID); e != nil {
+		return e
+	}
+	return os.Rename(tmp, c.Project.ID)
+}
+
+// 只核对项目结构及受管理字段，允许业务源码在生成后独立演进。
+func check(root string, c config) error {
+	if _, err := hex.DecodeString(c.Template.Digest); err != nil || len(c.Template.Digest) != 64 {
+		return invalid("缺少模板摘要")
+	}
+	for _, p := range selected(c) {
+		if strings.HasPrefix(p, "api_go/swagger-ui/") {
+			continue
+		}
+		b, e := read(root, p)
+		if e != nil {
+			return e
+		}
+		switch p {
+		case "api_go/go.mod":
+			if !bytes.HasPrefix(b, []byte("module "+c.Project.Module+"/api_go\n")) {
+				return invalid("模块路径不匹配")
+			}
+		case "mobile_uniapp/src/project.json", "desktop_tauri/project.json", "web_nextjs/project.json":
+			var client struct {
+				Name          string
+				Member, Agent bool
+				Platforms     []string
+			}
+			if json.Unmarshal(b, &client) != nil || client.Name != c.Project.Name || client.Member != has(c, "member") || client.Agent != (has(c, "member") && has(c, "agent")) || strings.HasPrefix(p, "mobile_uniapp/") && !slices.Equal(client.Platforms, c.Platforms) {
+				return invalid("端配置与声明不匹配 " + p)
+			}
+		case "admin_react/package.json":
+			var pkg struct{ Name string }
+			if json.Unmarshal(b, &pkg) != nil || pkg.Name != c.Project.ID+"-admin" {
+				return invalid("后台包名不匹配")
+			}
+		default:
+			if strings.HasSuffix(p, ".go") {
+				next, e := imports(p, b, c.Project.Module+"/api_go")
+				if e != nil {
+					return e
+				}
+				if !bytes.Equal(b, next) {
+					return invalid("残留模板导入 " + p)
+				}
+			}
+		}
+	}
+	forbidden := []string{"agent_go", "cli", "admin_react/public/CNAME"}
+	for t, d := range directories {
+		if !has(c, t) {
+			forbidden = append(forbidden, d)
+		} else if c.Git != "separate" {
+			forbidden = append(forbidden, d+"/.git")
+		}
+	}
+	for _, p := range forbidden {
+		if _, e := os.Lstat(filepath.Join(root, p)); !os.IsNotExist(e) {
+			return invalid("意外路径 " + p)
+		}
+	}
+	return nil
+}

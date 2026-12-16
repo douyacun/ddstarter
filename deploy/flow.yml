@@ -1,0 +1,87 @@
+# 复制后替换所有 REPLACE_ 字段，审核并保护 master 及流水线定义后启用。
+name: 容器交付
+sources:
+  repo:
+    type: codeup
+    name: 业务仓库
+    endpoint: 'REPLACE_CODEUP_URL'
+    branch: master
+    triggerEvents: push
+    certificate:
+      type: serviceConnection
+      serviceConnection: 'REPLACE_CONNECTION'
+stages:
+  publish:
+    name: 检查并推送双架构镜像
+    jobs:
+      run_publish:
+        name: 检查并推送双架构镜像
+        runsOn: private/REPLACE_PUBLISH_POOL
+        steps:
+          command:
+            step: Command
+            name: 检查并推送双架构镜像
+            with:
+              run: |
+                sh deploy/scripts/flow.sh publish
+  test:
+    name: 测试环境验收
+    jobs:
+      run_test:
+        name: 测试环境验收
+        runsOn: private/REPLACE_TEST_POOL
+        steps:
+          command:
+            step: Command
+            name: 测试环境验收
+            with:
+              run: |
+                sh deploy/scripts/flow.sh test
+  approve_canary:
+    name: 灰度审批
+    jobs:
+      review_canary:
+        name: 核对版本和上一环境验收
+        component: ManualValidate
+        with:
+          validatorType: users
+          validateMethod: and
+          validatorUsers:
+            - 'REPLACE_CANARY_REVIEWER'
+  canary:
+    name: 灰度环境验收
+    jobs:
+      run_canary:
+        name: 灰度环境验收
+        runsOn: private/REPLACE_CANARY_POOL
+        steps:
+          command:
+            step: Command
+            name: 灰度环境验收
+            with:
+              run: |
+                sh deploy/scripts/flow.sh canary
+  approve_prod:
+    name: 正式审批
+    jobs:
+      review_prod:
+        name: 核对版本和上一环境验收
+        component: ManualValidate
+        with:
+          validatorType: users
+          validateMethod: and
+          validatorUsers:
+            - 'REPLACE_PROD_REVIEWER'
+  prod:
+    name: 正式环境发布
+    jobs:
+      run_prod:
+        name: 正式环境发布
+        runsOn: private/REPLACE_PROD_POOL
+        steps:
+          command:
+            step: Command
+            name: 正式环境发布
+            with:
+              run: |
+                sh deploy/scripts/flow.sh prod

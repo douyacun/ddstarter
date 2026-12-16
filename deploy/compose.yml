@@ -1,0 +1,22 @@
+# 由 .env 的 COMPOSE_FILE 叠加已选端。仅网关发布本机端口，上游负责 HTTPS。
+services:
+  gateway:
+    image: ${NGINX_IMAGE:-nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce}
+    user: nginx
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-18080}:8080"
+    environment:
+      NGINX_ENVSUBST_FILTER: '^(API_HOST|ADMIN_HOST|WEB_HOST|ADMIN_API_ORIGIN)$'
+    volumes:
+      - ./nginx/base.conf:/etc/nginx/templates/00-base.conf.template:ro
+    tmpfs:
+      - /etc/nginx/conf.d:uid=101,gid=101
+      - /var/cache/nginx:uid=101,gid=101
+      - /var/run:uid=101,gid=101
+    read_only: true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/livez"]
+      interval: 5s
+      timeout: 3s
+      retries: 6

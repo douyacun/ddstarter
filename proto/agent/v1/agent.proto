@@ -1,0 +1,327 @@
+syntax = "proto3";
+package agent.v1;
+
+// 可选助手。
+message Assistant {
+  // 项目内唯一名称。
+  string name = 1;
+  // 公开说明。
+  string description = 2;
+}
+
+// 会话索引。
+message Conversation {
+  // 本人会话编号。
+  string session_id = 1;
+  // 创建时选定的助手。
+  string agent = 2;
+  // 由首条消息生成的标题。
+  string title = 3;
+  // 创建时间，Unix 毫秒。
+  int64 created_at = 4;
+}
+
+// 仅供所属会话使用的不可变文件。
+message FileRef {
+  // 随机文件引用。
+  string id = 1;
+  // 原始显示名，不作为存储路径。
+  string name = 2;
+  // 字节数。
+  int64 size = 3;
+  // 内容摘要兼作版本标识。
+  string sha256 = 4;
+}
+
+// 业务服务冻结的操作。
+message Approval {
+  // 确认引用。
+  string id = 1;
+  // 目标、版本和变更摘要。
+  string summary = 2;
+  // 有效期截止时间，Unix 毫秒。
+  int64 expires_at = 3;
+  // 不可变参数摘要。
+  string digest = 4;
+}
+
+// 脱敏后的调用记录。
+message ToolStatus {
+  // 本次调用编号。
+  string id = 1;
+  // 工具名。
+  string name = 2;
+  // started、completed 或 failed。
+  string state = 3;
+  // 调用耗时，毫秒。
+  int64 elapsed_ms = 4;
+}
+
+// 单次模型调用用量。
+message Usage {
+  // 调用编号，重放时按编号去重。
+  string id = 1;
+  // 供应商及模型标识。
+  string model = 2;
+  // 输入令牌数，缺失表示未知。
+  optional int32 input_tokens = 3;
+  // 输出令牌数，缺失表示未知。
+  optional int32 output_tokens = 4;
+  // 模型调用毫秒数。
+  int64 elapsed_ms = 5;
+}
+
+// 单轮快照，状态和序号来自同一次事务。
+message Run {
+  // 运行编号，须核对账号及项目。
+  string run_id = 1;
+  // 本人会话编号。
+  string session_id = 2;
+  // 本次提交的幂等键，结果未知时原样重试。
+  string request_id = 3;
+  // 本轮用户输入。
+  string prompt = 4;
+  // queued、running、waiting、deciding、interrupted、completed、failed 或 cancelled。
+  string state = 5;
+  // 已持久化的公开正文。
+  string text = 6;
+  // 最后连续事件序号，从零开始。
+  int64 sequence = 7;
+  // 待确认操作，未发起时省略。
+  Approval approval = 8;
+  // 安全的用户提示。
+  string reason = 9;
+  // 按调用编号合并的进度。
+  repeated ToolStatus tools = 10;
+  // 按模型调用编号去重的用量。
+  repeated Usage usage = 11;
+  // 已核验的文件引用。
+  repeated FileRef files = 12;
+  // 提交时刻，Unix 毫秒。
+  int64 created_at = 13;
+}
+
+// 重放和实时订阅共用事件格式。
+message RunEvent {
+  // 运行编号，须核对账号及项目。
+  string run_id = 1;
+  // 单次运行内从一开始，严格递增。
+  int64 sequence = 2;
+  // 事件时间，Unix 毫秒。
+  int64 at = 3;
+  oneof payload {
+    // 阶段变化时的完整状态。
+    Run snapshot = 4;
+    // 追加的公开文本。
+    string delta = 5;
+    // 工具状态。
+    ToolStatus tool = 6;
+    // 用量统计。
+    Usage usage = 7;
+    // 文件引用。
+    FileRef artifact = 8;
+  }
+}
+
+// ListAgents 入参。
+message ListAgentsRequest {}
+
+// ListAgents 结果。
+message ListAgentsResponse {
+  // 当前可用的助手。
+  repeated Assistant items = 1;
+}
+
+// CreateSession 入参。
+message CreateSessionRequest {
+  // 可用助手名称。
+  string agent = 1;
+  // 本次提交的幂等键，结果未知时原样重试。
+  string request_id = 2;
+}
+
+// CreateSession 结果。
+message CreateSessionResponse {
+  // 新建或已存在的会话。
+  Conversation item = 1;
+}
+
+// ListSessions 入参。
+message ListSessionsRequest {
+  // 上一页返回的游标，首屏为零。
+  int64 before = 1;
+}
+
+// ListSessions 结果。
+message ListSessionsResponse {
+  // 按创建顺序倒序返回。
+  repeated Conversation items = 1;
+  // 下一页游标，零表示结束。
+  int64 next = 2;
+}
+
+// GetSession 入参。
+message GetSessionRequest {
+  // 本人会话编号。
+  string session_id = 1;
+  // 上一页游标，零读取最新一页。
+  int64 before = 2;
+}
+
+// GetSession 结果。
+message GetSessionResponse {
+  // 会话信息。
+  Conversation item = 1;
+  // 本页运行，按提交时间正序排列。
+  repeated Run runs = 2;
+  // 更早一页的游标，零表示结束。
+  int64 next = 3;
+}
+
+// CreateRun 入参。
+message CreateRunRequest {
+  // 本人会话编号。
+  string session_id = 1;
+  // 本次提交的幂等键，结果未知时原样重试。
+  string request_id = 2;
+  // 非空文本。
+  string prompt = 3;
+  // 已上传到本会话的不可变文件编号。
+  repeated string file_ids = 4;
+}
+
+// CreateRun 结果。
+message CreateRunResponse {
+  // 已入库的运行。
+  Run run = 1;
+}
+
+// GetRun 入参。
+message GetRunRequest {
+  // 运行编号，须核对账号及项目。
+  string run_id = 1;
+}
+
+// GetRun 结果。
+message GetRunResponse {
+  // 当前一致快照。
+  Run run = 1;
+}
+
+// StreamEvents 入参。
+message StreamEventsRequest {
+  // 运行编号，须核对账号及项目。
+  string run_id = 1;
+  // 已处理的连续序号，零从头开始。
+  int64 after_sequence = 2;
+}
+
+// StreamEvents 结果。
+message StreamEventsResponse {
+  // 下一条持久化事件。
+  RunEvent event = 1;
+}
+
+// CancelRun 入参。
+message CancelRunRequest {
+  // 运行编号，须核对账号及项目。
+  string run_id = 1;
+}
+
+// CancelRun 结果。
+message CancelRunResponse {
+  // 实际状态，等待服务端终态。
+  Run run = 1;
+}
+
+// ConfirmRun 入参。
+message ConfirmRunRequest {
+  // 运行编号，须核对账号及项目。
+  string run_id = 1;
+  // 当前待确认操作编号。
+  string approval_id = 2;
+  // 展示时收到的操作摘要。
+  string digest = 3;
+  // 必须明确同意或拒绝，不接受缺省。
+  optional bool approve = 4;
+}
+
+// ConfirmRun 结果。
+message ConfirmRunResponse {
+  // 已受理的决议或既有结果。
+  Run run = 1;
+}
+
+// UploadFile 入参。
+message UploadFileRequest {
+  // 本人会话编号。
+  string session_id = 1;
+  // 文件显示名，允许 txt 或 md。
+  string name = 2;
+  // UTF-8 内容，最多 128 KiB。
+  bytes content = 3;
+}
+
+// UploadFile 结果。
+message UploadFileResponse {
+  // 已保存的版本。
+  FileRef file = 1;
+}
+
+// DownloadFile 入参。
+message DownloadFileRequest {
+  // 本人会话编号。
+  string session_id = 1;
+  // 文件编号。
+  string file_id = 2;
+}
+
+// DownloadFile 结果。
+message DownloadFileResponse {
+  // 版本信息。
+  FileRef file = 1;
+  // 已验证摘要的原始内容。
+  bytes content = 2;
+}
+
+// 仅开放给通过 API 身份和助手权限校验的账号，内部调用另需项目签名。
+service AgentService {
+  // ListEvents 本人分页补发游标后的事件。游标无效时重新读取 GetRun。
+  rpc ListEvents(ListEventsRequest) returns (ListEventsResponse);
+  // ListAgents 列出已授权助手。
+  rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
+  // CreateSession 按请求键创建本人会话。
+  rpc CreateSession(CreateSessionRequest) returns (CreateSessionResponse);
+  // ListSessions 分页读取本人会话。
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+  // GetSession 读取本人会话的运行历史。
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
+  // CreateRun 提交一轮对话，重复请求复用原任务，参数变化返回冲突。
+  rpc CreateRun(CreateRunRequest) returns (CreateRunResponse);
+  // GetRun 按归属读取运行快照。
+  rpc GetRun(GetRunRequest) returns (GetRunResponse);
+  // StreamEvents 从连续游标后追赶并订阅事件，断开不取消执行。
+  rpc StreamEvents(StreamEventsRequest) returns (stream StreamEventsResponse);
+  // CancelRun 请求停止执行，已提交的业务动作不会回滚。
+  rpc CancelRun(CancelRunRequest) returns (CancelRunResponse);
+  // ConfirmRun 对原确认引用提交决议，服务端核对版本与权限后生效。
+  rpc ConfirmRun(ConfirmRunRequest) returns (ConfirmRunResponse);
+  // UploadFile 在本人会话下保存文本附件。
+  rpc UploadFile(UploadFileRequest) returns (UploadFileResponse);
+  // DownloadFile 读取本会话已授权的文件。
+  rpc DownloadFile(DownloadFileRequest) returns (DownloadFileResponse);
+}
+
+// ListEventsRequest 无流式传输的客户端按本地连续游标读取一页事件。
+message ListEventsRequest {
+  // 本人任务编号，必填。
+  string run_id = 1;
+  // 已应用的连续序号，缺省从头读取。
+  int64 after_sequence = 2;
+}
+
+// ListEventsResponse 仅包含完整持久化的事件。
+message ListEventsResponse {
+  // 递增事件，暂时无新事件时为空。
+  repeated RunEvent events = 1;
+}

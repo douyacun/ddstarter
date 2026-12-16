@@ -16,7 +16,7 @@ const {REACT_APP_ENV = 'dev'} = process.env;
  */
 const PUBLIC_PATH: string = '/';
 
-export default defineConfig({
+const config: ReturnType<typeof defineConfig> = defineConfig({
   define: {ENV: REACT_APP_ENV}, // 默认为本地开发环境 }
   /**
    * @name 开启 hash 模式
@@ -84,7 +84,7 @@ export default defineConfig({
    * @name layout 插件
    * @doc https://umijs.org/docs/max/layout-menu
    */
-  title: 'Ant Design Pro',
+  title: defaultSettings.title,
   layout: {
     locale: true,
     ...defaultSettings,
@@ -148,29 +148,6 @@ export default defineConfig({
   //================ pro 插件配置 =================
   presets: ['umi-presets-pro'],
   /**
-   * @name openAPI 插件的配置
-   * @description 基于 openapi 的规范生成serve 和mock，能减少很多样板代码
-   * @doc https://pro.ant.design/zh-cn/docs/openapi/
-   */
-  // openAPI: [
-  //   {
-  //     requestLibPath: "import { request } from '@umijs/max'",
-  //     // 或者使用在线的版本
-  //     // schemaPath: "https://gw.alipayobjects.com/os/antfincdn/M%24jrzTTYJN/oneapi.json"
-  //     schemaPath: join(__dirname, 'oneapi.json'),
-  //     mock: false,
-  //   },
-  //   {
-  //     requestLibPath: "import { request } from '@umijs/max'",
-  //     schemaPath:
-  //       'https://gw.alipayobjects.com/os/antfincdn/CA1dOm%2631B/openapi.json',
-  //     projectName: 'swagger',
-  //   },
-  // ],
-  // mock: {
-  //   include: ['mock/**/*', 'src/pages/**/_mock.ts'],
-  // },
-  /**
    * @name 是否开启 mako
    * @description 使用 mako 极速研发
    * @doc https://umijs.org/docs/api/config#mako
@@ -180,3 +157,5 @@ export default defineConfig({
   requestRecord: {},
   exportStatic: {},
 });
+
+export default config;

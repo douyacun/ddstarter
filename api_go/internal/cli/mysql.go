@@ -1,26 +1,35 @@
+// Package cli 为服务及命令提供数据库、缓存和日志连接。
 package cli
 
 import (
 	"context"
-	"fmt"
-	"github.com/go-admin-prime/go_admin_prime/config"
-	"gorm.io/driver/mysql"
+	"net"
+	"time"
+	_ "time/tzdata" // 精简镜像没有系统时区文件时仍能解析北京时间。
 
+	"ddstarter/api_go/config"
+
+	driver "github.com/go-sql-driver/mysql"
+	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
 
 const (
+	// SessionKey 标识上下文中的事务句柄。
 	SessionKey = "__session__"
 )
 
+// CfDb 是进程级连接池，业务查询应通过 Session 获取事务连接。
 var CfDb *gorm.DB
 
+// Begin 开启事务并返回绑定它的新上下文，调用方检查 tx.Error 并负责提交或回滚。
 func Begin(ctx context.Context) (context.Context, *gorm.DB) {
-	tx := CfDb.Begin()
+	tx := CfDb.WithContext(ctx).Begin()
 	ctx = context.WithValue(ctx, SessionKey, tx)
 	return ctx, tx
 }
 
+// Session 优先复用上下文绑定的事务，事务外返回带取消信号的数据库会话。
 func Session(ctx context.Context) *gorm.DB {
 	if tx, ok := ctx.Value(SessionKey).(*gorm.DB); ok {
 		return tx.WithContext(ctx)
@@ -29,62 +38,20 @@ func Session(ctx context.Context) *gorm.DB {
 	}
 }
 
+// NewDbClient 使用驱动生成连接串，避免数据库名中的特殊字符改变连接参数。
 func NewDbClient(cfg config.Mysql) (*gorm.DB, error) {
-	if config.App.Env == "prod" {
-		client, err := gorm.Open(mysql.Open(fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
-			cfg.User, cfg.Password, cfg.Host, cfg.Port, cfg.DbName,
-		)),
-			&gorm.Config{Logger: NewCustomLogger()})
-		if err != nil {
-			Logger.Errorf("数据库连接失败: %+v", err)
-			return nil, err
-		}
-		return client, nil
-	} else {
-		client, err := gorm.Open(mysql.Open(fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
-			cfg.User, cfg.Password, cfg.Host, cfg.Port, cfg.DbName,
-		)),
-			&gorm.Config{Logger: NewCustomLogger()})
-		if err != nil {
-			Logger.Errorf("数据库连接失败: %+v", err)
-			return nil, err
-		}
-		return client, nil
-
-		// #########################
-		// 大部分公司都不会直接开放ip访问的，都会通过ssh代理端口来访问数据库
-		//home, err := os.UserHomeDir()
-		//if err != nil {
-		//	return nil, err
-		//}
-		//key, err := os.ReadFile(filepath.Join(home, ".ssh", "id_rsa"))
-		//if err != nil {
-		//	return nil, err
-		//}
-		//signer, err := ssh.ParsePrivateKey(key)
-		//if err != nil {
-		//	return nil, err
-		//}
-		//sshConfig := &ssh.ClientConfig{
-		//	User: "root",
-		//	Auth: []ssh.AuthMethod{
-		//		ssh.PublicKeys(signer),
-		//	},
-		//	HostKeyCallback: ssh.InsecureIgnoreHostKey(),
-		//	Timeout:         5 * time.Second,
-		//}
-		//sshClient, _ := ssh.Dial("tcp", cfg.Host+":22", sshConfig)
-		//goMysql.RegisterDialContext("mysql+ssh", func(ctx context.Context, addr string) (net.Conn, error) {
-		//	return sshClient.Dial("tcp", addr)
-		//})
-		//
-		//client, err := gorm.Open(mysql.Open(fmt.Sprintf("%s:%s@mysql+ssh(127.0.0.1:3306)/%s?charset=utf8mb4&parseTime=True&loc=Local",
-		//	cfg.User, cfg.Password, cfg.DbName,
-		//)),
-		//	&gorm.Config{Logger: utils.NewCustomLogger()})
-		//if err != nil {
-		//	return nil, err
-		//}
-		//return client, nil
+	dsn := driver.NewConfig()
+	dsn.Net = "tcp"
+	dsn.Addr = net.JoinHostPort(cfg.Host, cfg.Port)
+	dsn.User, dsn.Passwd, dsn.DBName = cfg.User, cfg.Password, cfg.DbName
+	dsn.ParseTime = true
+	// DATETIME 本身没有时区，驱动解析与 CURRENT_TIMESTAMP 必须使用同一北京时间。
+	loc, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		return nil, err
 	}
+	dsn.Loc = loc
+	dsn.Timeout = 5 * time.Second
+	dsn.Params = map[string]string{"charset": "utf8mb4", "time_zone": "'+08:00'"}
+	return gorm.Open(mysql.Open(dsn.FormatDSN()), &gorm.Config{Logger: NewCustomLogger()})
 }

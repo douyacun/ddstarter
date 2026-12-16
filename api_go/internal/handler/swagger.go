@@ -3,9 +3,11 @@ package handler
 import (
 	"context"
 	"fmt"
-	"github.com/cloudwego/hertz/pkg/app"
-	"github.com/go-admin-prime/go_admin_prime/docs"
 	"net/http"
+
+	"ddstarter/api_go/docs"
+
+	"github.com/cloudwego/hertz/pkg/app"
 )
 
 // ScalarDoc 渲染API文档界面
@@ -38,6 +40,7 @@ func ScalarDoc(ctx context.Context, c *app.RequestContext) {
 	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(htmlContent))
 }
 
+// Knife4jServices 输出兼容文档分组，供开发环境加载 Swagger。
 func Knife4jServices(ctx context.Context, c *app.RequestContext) {
 	data := []map[string]string{
 		{
@@ -50,6 +53,7 @@ func Knife4jServices(ctx context.Context, c *app.RequestContext) {
 	c.JSON(http.StatusOK, data)
 }
 
+// SwaggerDoc 返回已有 REST 文档，系统 RPC 以 Proto 描述符为准。
 func SwaggerDoc(ctx context.Context, c *app.RequestContext) {
 	c.Write([]byte(docs.SwaggerInfo.ReadDoc()))
 }

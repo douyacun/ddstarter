@@ -1,24 +1,36 @@
+// Package config 加载项目配置并按命令检查所需依赖。
 package config
 
 import (
+	"fmt"
+	"net"
+	"os"
+	"strconv"
+	"strings"
+
 	"github.com/spf13/viper"
 )
 
-var App = &_config{}
+// App 保存加载成功的配置，启动完成后只读。
+var App = &Config{}
 
-type _config struct {
-	Env        string     `mapstructure:"env"`
-	ServerAddr string     `mapstructure:"server_addr"`
-	Log        Log        `mapstructure:"log"`
-	CfMysql    Mysql      `mapstructure:"mysql"`
-	Middleware Middleware `mapstructure:"middleware"`
-	Redis      Redis      `mapstructure:"redis"`
+// Config 是一次加载得到的应用配置，启动后按只读方式使用。
+type Config struct {
+	Authorization string     `mapstructure:"authorization"` // 默认模式及模块覆盖，例如 shadow,role=rbac。
+	Env           string     `mapstructure:"env"`           // debug、test 或 prod，生产环境关闭兼容文档。
+	ServerAddr    string     `mapstructure:"server_addr"`   // HTTP 和 gRPC 共用的监听地址。
+	Log           Log        `mapstructure:"log"`
+	CfMysql       Mysql      `mapstructure:"mysql"`
+	Middleware    Middleware `mapstructure:"middleware"`
+	Redis         Redis      `mapstructure:"redis"`
 }
 
+// Log 控制服务日志级别。
 type Log struct {
 	Level string `yaml:"level"`
 }
 
+// Mysql 指定单个业务库连接，口令仅从私有配置或环境读取。
 type Mysql struct {
 	Host     string `mapstructure:"host"`
 	Port     string `mapstructure:"port"`
@@ -27,46 +39,101 @@ type Mysql struct {
 	DbName   string `mapstructure:"db_name"`
 }
 
+// Redis 配置独立库号和项目键前缀，避免项目之间共享登录计数。
 type Redis struct {
+	Prefix   string `mapstructure:"prefix"` // 不同项目必须使用独立键前缀。
 	Addr     string `mapstructure:"addr"`
 	Password string `mapstructure:"password"`
 	Port     string `mapstructure:"port"`
-	DB       int    `mapstructure:"db"`
+	DB       int    `mapstructure:"db"` // Redis 逻辑库编号，0 表示默认库。
 }
 
+// Middleware 汇总请求中间件的启动配置。
 type Middleware struct {
-	Casbin MiddlewareCasbin `mapstructure:"casbin"`
-	Jwt    MiddlewareJwt    `mapstructure:"jwt"`
+	Jwt MiddlewareJwt `mapstructure:"jwt"`
 }
 
-type MiddlewareCasbin struct {
-	SkipPaths []string `mapstructure:"skip_paths"`
-}
-
+// MiddlewareJwt 提供令牌签名密钥，服务启动时至少需要 32 字节。
 type MiddlewareJwt struct {
-	Key       string   `mapstructure:"key"`
-	SkipPaths []string `mapstructure:"skip_paths"`
+	Key string `mapstructure:"key"` // 至少 32 字节，各实例共享，禁止写入模板。
 }
 
-func LoadConfig(configPath string) {
-	if configPath != "" {
-		// 如果 path 指向的是一个具体文件
-		viper.SetConfigType("yaml")
-		viper.SetConfigFile(configPath)
-	} else {
-		// 如果没传，去默认目录找
-		viper.SetConfigName("config.yml")
-		viper.SetConfigType("yaml")
-		viper.AddConfigPath("./config")
-		viper.AddConfigPath(".")
-	}
+// Key 统一拼接项目命名空间，前缀末尾可带冒号。
+func (r Redis) Key(suffix string) string { return strings.TrimRight(r.Prefix, ":") + ":" + suffix }
 
-	if err := viper.ReadInConfig(); err != nil {
-		panic(err)
+// LoadConfig 每次从独立配置实例读取，防止重复加载时沿用上一次的密钥。
+// 仅在未指定文件且本地文件不存在时读取示例，格式错误和权限错误直接返回。
+func LoadConfig(path string) error {
+	v := viper.New()
+	v.SetConfigType("yaml")
+	if path == "" {
+		path = "config/config.yml"
+		if _, err := os.Stat(path); os.IsNotExist(err) {
+			path = "config.yml"
+			if _, err := os.Stat(path); os.IsNotExist(err) {
+				path = "config/config.example.yml"
+			}
+		}
 	}
+	v.SetConfigFile(path)
+	v.SetEnvPrefix("DDSTARTER")
+	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	v.AllowEmptyEnv(true)
+	v.SetDefault("authorization", "casbin")
+	v.SetDefault("redis.prefix", "ddstarter")
+	// 显式绑定以支持未在旧版 YAML 中声明的配置项。
+	for _, key := range []string{
+		"authorization", "env", "server_addr", "log.level",
+		"mysql.host", "mysql.port", "mysql.user", "mysql.password", "mysql.db_name",
+		"redis.addr", "redis.port", "redis.db", "redis.password", "redis.prefix",
+		"middleware.jwt.key", "middleware.jwt.skip_paths", "middleware.casbin.skip_paths",
+	} {
+		if err := v.BindEnv(key); err != nil {
+			return err
+		}
+	}
+	if err := v.ReadInConfig(); err != nil {
+		return fmt.Errorf("读取配置失败: %w", err)
+	}
+	var next Config
+	if err := v.Unmarshal(&next); err != nil {
+		return fmt.Errorf("解析配置失败: %w", err)
+	}
+	App = &next
+	return nil
+}
 
-	// 注意：App 必须是一个指针类型的全局变量或传入指针
-	if err := viper.Unmarshal(App); err != nil {
-		panic(err)
+func validPort(value string) bool {
+	p, err := strconv.ParseUint(value, 10, 16)
+	return err == nil && p > 0
+}
+
+// Validate 仅服务进程需要 JWT 和 Redis，建表和模型生成只依赖 MySQL。
+func (c *Config) Validate(server bool) error {
+	m := c.CfMysql
+	if m.Host == "" || !validPort(m.Port) || m.User == "" || strings.TrimSpace(m.DbName) == "" {
+		return fmt.Errorf("请配置 MySQL 地址、端口、用户和数据库名")
 	}
+	switch c.Env {
+	case "debug", "test", "prod":
+	default:
+		return fmt.Errorf("env 必须是 debug、test 或 prod")
+	}
+	if c.Env == "prod" && m.Password == "" {
+		return fmt.Errorf("生产环境必须配置 MySQL 密码")
+	}
+	if !server {
+		return nil
+	}
+	if _, port, err := net.SplitHostPort(c.ServerAddr); err != nil || !validPort(port) {
+		return fmt.Errorf("server_addr 必须包含有效端口")
+	}
+	if len(strings.TrimSpace(c.Middleware.Jwt.Key)) < 32 {
+		return fmt.Errorf("请设置 DDSTARTER_MIDDLEWARE_JWT_KEY，使用至少 32 字节的独立随机密钥")
+	}
+	r := c.Redis
+	if r.Addr == "" || !validPort(r.Port) || r.DB < 0 || strings.TrimSpace(strings.TrimRight(r.Prefix, ":")) == "" {
+		return fmt.Errorf("请检查 Redis 地址、端口、库号及项目键前缀")
+	}
+	return nil
 }

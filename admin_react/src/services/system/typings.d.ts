@@ -1,186 +1,198 @@
 declare namespace API {
   type Captcha = {
-    /** Captcha ID */
+    /** 验证码编号 */
     captcha_id?: string;
   };
 
   type LoginForm = {
-    /** Captcha verify code */
+    /** 验证码文本，保留前导零 */
     captcha_code: string;
-    /** Captcha verify id */
+    /** 验证码编号 */
     captcha_id: string;
-    /** RSA-OAEP encrypted password */
+    /** 提交前使用 RSA-OAEP 加密的口令，响应不回填 */
     password: string;
-    /** Login name */
+    /** 登录名 */
     username: string;
   };
 
   type LoginToken = {
-    /** Access token (JWT) */
+    /** 当前标签页的登录凭据 */
     access_token?: string;
-    /** Expired time (Unit: second) */
+    /** 过期时刻，Unix 秒 */
     expires_at?: number;
-    /** Token type (Usage: Authorization=${token_type} ${access_token}) */
+    /** 授权方案，默认 Bearer */
     token_type?: string;
   };
 
   type UpdateLoginPassword = {
-    /** RSA-OAEP encrypted new password */
+    /** 新密码密文 */
     new_password: string;
+    /** 仅供页面二次确认 */
     confirm_password?: string;
-    /** RSA-OAEP encrypted old password */
+    /** 旧密码密文 */
     old_password: string;
   };
 
   type Menu = {
+    /** 缺省表示未分类，不能推断只读 */
     has_write?: boolean;
-    /** Child menus */
+    /** 子菜单 */
     children?: Menu[];
-    /** Code of menu (unique for each level) */
+    /** 业务编码 */
     code?: string;
-    /** Create time */
+    /** 创建时间，北京时间 */
     created_at?: string;
-    /** Details about menu */
+    /** 业务说明 */
     description?: string;
-    /** Unique ID */
+    /** 记录编号 */
     id?: number;
-    /** Display name of menu */
+    /** 显示名称 */
     name?: string;
-    /** Parent ID (From Menu.ID) */
+    /** 父菜单编号，根节点为 0 */
     parent_id?: number;
-    /** Parent path (split by .) */
+    /** 上级路径 */
     parent_path?: string;
-    /** Access path of menu */
+    /** 页面或兼容接口路径 */
     path?: string;
-    /** Properties of menu (JSON) */
+    /** 菜单扩展属性 */
     properties?: string;
-    /** Resources of menu */
+    /** 菜单关联资源 */
     resources?: MenuResource[];
-    /** Sequence for sorting */
+    /** 排序权重 */
     sequence?: number;
-    /** Status of menu (0, 1) */
+    /** 1 启用，0 停用 */
     status?: number;
-    /** Type of menu (page, button) */
+    /** page 页面或 button 按钮 */
     type?: string;
-    /** Update time */
+    /** 更新时间，北京时间 */
     updated_at?: string;
+    /** 开关控件使用的状态 */
     statusChecked?: boolean;
+    /** 上级菜单名称 */
     parent_name?: string;
   };
 
   type MenuResource = {
-    /** Create time */
+    /** 创建时间，北京时间 */
     created_at?: string;
-    /** Unique ID */
+    /** 记录编号 */
     id?: number;
-    /** From Menu.ID */
+    /** 关联菜单编号 */
     menu_id?: number;
-    /** HTTP method */
+    /** HTTP 方法 */
     method?: string;
-    /** API request path (e.g. /api/v1/users/:id) */
+    /** 页面或兼容接口路径 */
     path?: string;
-    /** Update time */
+    /** 更新时间，北京时间 */
     updated_at?: string;
   };
 
   type Role = {
+    /** 角色编辑版本，更新时原样提交 */
     version?: string;
+    /** 关联账号数，未提供不等于零 */
     account_count?: number;
-    /** Code of role (unique) */
+    /** 业务编码 */
     code?: string;
-    /** Create time */
+    /** 创建时间，北京时间 */
     created_at?: string;
-    /** Details about role */
+    /** 业务说明 */
     description?: string;
-    /** Unique ID */
+    /** 记录编号 */
     id?: number;
-    /** Role menu list */
+    /** 角色菜单绑定，空数组清空绑定 */
     menus?: RoleMenu[];
-    /** Display name of role */
+    /** 显示名称 */
     name?: string;
-    /** Sequence for sorting */
+    /** 排序权重 */
     sequence?: number;
-    /** Status of role (disabled, enabled) */
+    /** 1 启用，0 停用 */
     status?: number;
-    /** Update time */
+    /** 更新时间，北京时间 */
     updated_at?: string;
+    /** 开关控件使用的状态 */
     statusChecked?: boolean;
   };
 
   type RoleMenu = {
-    /** Create time */
+    /** 创建时间，北京时间 */
     created_at?: string;
-    /** Unique ID */
+    /** 记录编号 */
     id?: number;
-    /** From Menu.ID */
+    /** 关联菜单编号 */
     menu_id?: string;
-    /** From Role.ID */
+    /** 关联角色编号 */
     role_id?: number;
-    /** Update time */
+    /** 更新时间，北京时间 */
     updated_at?: string;
   };
 
   type User = {
-    /** Create time */
+    /** 本人可用的操作编码 */
+    permissions?: string[];
+    /** 创建时间，北京时间 */
     created_at?: string;
-    /** Unique ID */
+    /** 记录编号 */
     id?: number;
-    /** Username for login */
+    /** 登录名 */
     username?: string;
-    /** Name of user */
+    /** 显示名称 */
     name?: string;
-    /** Email of user */
+    /** 联系邮箱 */
     email?: string;
-    /** Phone number of user */
+    /** 联系电话 */
     phone?: string;
-    /** Remark of user */
+    /** 账号备注 */
     remark?: string;
-    /** Roles of user */
+    /** 账号的角色绑定 */
     roles?: UserRole[];
-    /** Status of user (activated, freezed) */
+    /** 1 启用，0 停用 */
     status?: number;
+    /** 提交前使用 RSA-OAEP 加密的口令，响应不回填 */
     password?: string;
-    /** Update time */
+    /** 更新时间，北京时间 */
     updated_at?: string;
+    /** 开关控件使用的状态 */
     statusChecked?: boolean;
   };
 
   type UserRole = {
-    /** Create time */
+    /** 创建时间，北京时间 */
     created_at?: string;
-    /** Unique ID */
+    /** 记录编号 */
     id?: number;
-    /** From Role.ID */
+    /** 关联角色编号 */
     role_id?: number;
-    /** From Role.Name */
-    role_name?: number;
-    /** Update time */
+    /** 角色名称 */
+    role_name?: string;
+    /** 更新时间，北京时间 */
     updated_at?: string;
-    /** From User.ID */
+    /** 账号编号 */
     user_id?: string;
   };
 
   type Logger = {
-    /** Create time */
+    /** 创建时间，北京时间 */
     created_at?: string;
-    /** Log data */
+    /** 日志数据 */
     data?: string;
-    /** Unique ID */
+    /** 记录编号 */
     id?: number;
-    /** Log level */
+    /** 日志级别 */
     level?: string;
-    /** Log message */
+    /** 日志内容 */
     message?: string;
-    /** Error stack */
+    /** 错误堆栈 */
     stack?: string;
-    /** Log tag */
+    /** 日志标签 */
     tag?: string;
-    /** Trace ID */
+    /** 请求追踪编号 */
     trace_id?: string;
-    /** User ID */
+    /** 账号编号 */
     user_id?: string;
-    /** From User.Name */
+    /** 账号名称 */
     user_name?: string;
+    /** 登录名 */
     login_name?: string;
   };
 }

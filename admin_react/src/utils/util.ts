@@ -1,22 +1,16 @@
-import { request } from 'umi';
+import { account } from '@/services/system/rpc';
 
-/**
- * The function sets the username in the local storage.
- * @param {string} username - A string representing the username that needs to be set.
- */
+/** 记住登录页的账号输入，不保存密码。 */
 export function setUsername(username: string) {
   localStorage.setItem('username', username);
 }
 
-/**
- * The function `getUsername` returns the value of the 'username' key from the localStorage, or null if
- * it doesn't exist.
- * @returns a string value or null.
- */
+/** 读取上次登录名，未保存时返回 null。 */
 export function getUsername(): string | null {
   return localStorage.getItem('username');
 }
 
+/** 递归转换树控件数据，自定义转换器同时应用于子节点。 */
 export function convertTreeData<T>(
   data: T[],
   convertT?: (item: T) => {
@@ -61,12 +55,10 @@ export function convertTreeData<T>(
 
 let publicKeyPromise: Promise<CryptoKey> | undefined;
 
+/** 复用正在加载的公钥，失败后允许重新请求。 */
 function loadPublicKey(): Promise<CryptoKey> {
   if (!publicKeyPromise) {
-    publicKeyPromise = request<{ data?: { public_key?: string } }>(
-      '/api/v1/login/public-key',
-    ).then(async (result: { data?: { public_key?: string } }) => {
-      const pem = result.data?.public_key;
+    publicKeyPromise = account.getPublicKey({}).then(async ({ publicKey: pem }) => {
       if (!pem) throw new Error('登录公钥不存在');
       const der = Uint8Array.from(
         atob(pem.replace(/-----[^-]+-----|\s/g, '')),
@@ -81,9 +73,10 @@ function loadPublicKey(): Promise<CryptoKey> {
       );
     });
   }
-  return publicKeyPromise as Promise<CryptoKey>;
+  return publicKeyPromise.catch((error) => { publicKeyPromise = undefined; throw error; });
 }
 
+/** 使用服务端公钥加密输入并输出 Base64 密文。 */
 export async function encryptPassword(password: string): Promise<string> {
   const encrypted = await crypto.subtle.encrypt(
     { name: 'RSA-OAEP' },

@@ -83,6 +83,7 @@ const InfoCard: React.FC<{
   );
 };
 
+/** 登录后的默认概览页。 */
 const Welcome: React.FC = () => {
   return (
     <PageContainer>

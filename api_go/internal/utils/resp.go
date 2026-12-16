@@ -1,3 +1,4 @@
+// Package utils 提供兼容 HTTP 响应封装。
 package utils
 
 import (
@@ -6,6 +7,7 @@ import (
 	"github.com/cloudwego/hertz/pkg/app"
 )
 
+// BaseResp 是旧客户端使用的响应结构，业务状态与 HTTP 状态独立。
 type BaseResp struct {
 	ErrorCode    int    `json:"errorCode"`
 	ErrorMessage string `json:"errorMessage"`
@@ -14,6 +16,7 @@ type BaseResp struct {
 	Total        int64  `json:"total"`
 }
 
+// Resp 保留历史签名，始终返回成功，错误响应应调用 BadResp。
 func Resp(ctx *app.RequestContext, code int, msg string, data any) {
 	ctx.JSON(http.StatusOK, BaseResp{
 		ErrorCode:    http.StatusOK,
@@ -24,6 +27,7 @@ func Resp(ctx *app.RequestContext, code int, msg string, data any) {
 	return
 }
 
+// SuccessResp 使用兼容格式写入单条成功数据。
 func SuccessResp(ctx *app.RequestContext, data any) {
 	ctx.JSON(http.StatusOK, BaseResp{
 		ErrorCode:    http.StatusOK,
@@ -34,6 +38,7 @@ func SuccessResp(ctx *app.RequestContext, data any) {
 	return
 }
 
+// ListResp 写入列表和符合条件的记录总数。
 func ListResp(ctx *app.RequestContext, data any, total int64) {
 	ctx.JSON(http.StatusOK, BaseResp{
 		ErrorCode:    http.StatusOK,
@@ -44,6 +49,7 @@ func ListResp(ctx *app.RequestContext, data any, total int64) {
 	})
 }
 
+// BadResp 将安全的业务码和提示写入 HTTP 200 响应。
 func BadResp(ctx *app.RequestContext, code int, msg string) {
 	ctx.JSON(http.StatusOK, BaseResp{
 		ErrorCode:    code,
@@ -53,6 +59,7 @@ func BadResp(ctx *app.RequestContext, code int, msg string) {
 	return
 }
 
+// ErrorResp 隐藏内部错误细节并返回通用失败信息。
 func ErrorResp(ctx *app.RequestContext) {
 	ctx.JSON(http.StatusOK, BaseResp{
 		ErrorCode:    http.StatusInternalServerError,
@@ -62,6 +69,7 @@ func ErrorResp(ctx *app.RequestContext) {
 	return
 }
 
+// BadReq 返回兼容协议中的参数错误。
 func BadReq(ctx *app.RequestContext) {
 	ctx.JSON(http.StatusOK, BaseResp{
 		ErrorCode:    http.StatusBadRequest,
@@ -71,6 +79,7 @@ func BadReq(ctx *app.RequestContext) {
 	return
 }
 
+// BadReqWith 按指定业务码返回可公开的参数提示。
 func BadReqWith(ctx *app.RequestContext, code int, msg string) {
 	ctx.JSON(http.StatusOK, BaseResp{
 		ErrorCode:    code,
@@ -80,6 +89,7 @@ func BadReqWith(ctx *app.RequestContext, code int, msg string) {
 	return
 }
 
+// UnAuthResp 写入身份或权限失败的业务码，调用方负责终止后续处理。
 func UnAuthResp(ctx *app.RequestContext, code int, msg string) {
 	ctx.JSON(http.StatusOK, BaseResp{
 		ErrorCode:    code,
@@ -88,4 +98,5 @@ func UnAuthResp(ctx *app.RequestContext, code int, msg string) {
 	})
 }
 
+// H 用于构造兼容接口的非固定响应字段。
 type H map[string]interface{}

@@ -12,9 +12,9 @@ const TableNameAdminRoleMenu = "admin_role_menu"
 
 // AdminRoleMenu 后台角色菜单
 type AdminRoleMenu struct {
-	RoleID    int64     `gorm:"column:role_id;primaryKey" json:"role_id"`
-	MenuID    int64     `gorm:"column:menu_id;primaryKey" json:"menu_id"`
-	CreatedAt time.Time `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP(3)" json:"created_at"`
+	RoleID    int64     `gorm:"column:role_id;primaryKey;comment:引用 admin_role.id" json:"role_id"`                                 // 引用 admin_role.id
+	MenuID    int64     `gorm:"column:menu_id;primaryKey;comment:引用 admin_menu.id" json:"menu_id"`                                 // 引用 admin_menu.id
+	CreatedAt time.Time `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP(3);comment:创建时间，北京时间，精确到毫秒" json:"created_at"` // 创建时间，北京时间，精确到毫秒
 }
 
 // TableName AdminRoleMenu's table name

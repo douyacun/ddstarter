@@ -37,6 +37,7 @@ type RoleModalProps = {
   copy?: boolean;
 };
 
+/** 分别处理新增、复制和编辑，更新时提交原始版本以检测并发冲突。 */
 export default function RoleModal({
   id,
   copy,

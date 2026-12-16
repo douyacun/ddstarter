@@ -1,0 +1,34 @@
+{
+  "name": "web-nextjs",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@10.11.0",
+  "scripts": {
+    "dev": "node prepare.mjs && next dev --webpack",
+    "build": "node prepare.mjs && next build --webpack",
+    "start": "next start",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "next": "16.5.2",
+    "class-variance-authority": "0.7.x",
+    "clsx": "2.x",
+    "tailwind-merge": "3.x",
+    "@bufbuild/protobuf": "2.5.1",
+    "@connectrpc/connect": "2.0.2",
+    "@connectrpc/connect-web": "2.0.2"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "@types/react": "19.x",
+    "@types/react-dom": "19.x",
+    "@types/node": "24.x",
+    "tailwindcss": "4.x",
+    "@tailwindcss/postcss": "4.x",
+    "postcss": "8.x",
+    "@bufbuild/protoc-gen-es": "2.5.1"
+  }
+}

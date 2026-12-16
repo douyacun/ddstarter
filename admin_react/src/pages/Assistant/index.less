@@ -1,0 +1,74 @@
+.workspace {
+  display: flex;
+  height: calc(100dvh - 120px);
+  min-height: 400px;
+  background: var(--ant-color-bg-container, #fff);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 12px;
+  flex: 0 0 236px;
+  background: rgba(120, 135, 160, 0.06);
+  overflow: auto;
+}
+.main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px clamp(12px, 4vw, 64px);
+  header,
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  small {
+    color: var(--ant-color-text-secondary, #586578);
+  }
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.welcome {
+  margin: auto;
+  display: grid;
+  gap: 24px;
+  max-width: 560px;
+}
+.controls > button:last-child {
+  margin-inline-start: auto;
+}
+@media (max-width: 767px) {
+  .workspace {
+    height: calc(100dvh - 95px);
+  }
+  .main {
+    gap: 8px;
+    padding: 12px;
+  }
+  .controls small {
+    font-size: 11px;
+    flex: 1;
+  }
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

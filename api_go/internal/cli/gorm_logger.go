@@ -13,6 +13,7 @@ type CustomLogger struct {
 	logger.Config
 }
 
+// NewCustomLogger 构造参数脱敏的 GORM 日志器，超过一秒的查询标记为慢查询。
 func NewCustomLogger() *CustomLogger {
 	return &CustomLogger{
 		Config: logger.Config{
@@ -55,11 +56,13 @@ func (c *CustomLogger) Trace(ctx context.Context, begin time.Time, fc func() (st
 	elapsed := time.Since(begin)
 	switch {
 	case err != nil && c.LogLevel >= logger.Error:
+		// MySQL 的唯一键错误可能包含登录名，保留错误类型及参数化语句。
 		sql, rows := fc()
+		kind := fmt.Sprintf("%T", err)
 		if rows == -1 {
-			Logger.CtxErrorf(ctx, "%s [%.3fms] [rows:%v] %s\n", err, float64(elapsed.Nanoseconds())/1e6, "-", sql)
+			Logger.CtxErrorf(ctx, "%s [%.3fms] [rows:%v] %s\n", kind, float64(elapsed.Nanoseconds())/1e6, "-", sql)
 		} else {
-			Logger.CtxErrorf(ctx, "%s [%.3fms] [rows:%v] %s\n", err, float64(elapsed.Nanoseconds())/1e6, rows, sql)
+			Logger.CtxErrorf(ctx, "%s [%.3fms] [rows:%v] %s\n", kind, float64(elapsed.Nanoseconds())/1e6, rows, sql)
 		}
 	case elapsed > c.SlowThreshold && c.SlowThreshold != 0 && c.LogLevel >= logger.Warn:
 		sql, rows := fc()
@@ -77,4 +80,9 @@ func (c *CustomLogger) Trace(ctx context.Context, begin time.Time, fc func() (st
 			Logger.CtxInfof(ctx, "[%.3fms] [rows:%v] %s\n", float64(elapsed.Nanoseconds())/1e6, rows, sql)
 		}
 	}
+}
+
+// ParamsFilter 保留参数化 SQL，防止日志展开密码摘要和账号资料。
+func (*CustomLogger) ParamsFilter(_ context.Context, sql string, _ ...interface{}) (string, []interface{}) {
+	return sql, nil
 }

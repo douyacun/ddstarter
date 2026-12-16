@@ -9,10 +9,7 @@ const docTemplate = `{
     "info": {
         "description": "{{escape .Description}}",
         "title": "{{.Title}}",
-        "contact": {
-            "name": "daning",
-            "url": "https://github.com/go-admin-prime/go_admin_prime"
-        },
+        "contact": {},
         "license": {
             "name": "Apache 2.0",
             "url": "http://www.apache.org/licenses/LICENSE-2.0.html"
@@ -79,7 +76,7 @@ const docTemplate = `{
                 "name": {
                     "description": "Name 昵称",
                     "type": "string",
-                    "example": "go-admin-prime"
+                    "example": "ddstarter"
                 },
                 "password": {
                     "description": "Password 脱敏处理",
@@ -116,7 +113,7 @@ const docTemplate = `{
                 "username": {
                     "description": "Username 登录用户名",
                     "type": "string",
-                    "example": "go-admin-prime"
+                    "example": "ddstarter"
                 }
             }
         },
@@ -164,7 +161,7 @@ var SwaggerInfo = &swag.Spec{
 	Host:             "localhost:8080",
 	BasePath:         "/",
 	Schemes:          []string{"http"},
-	Title:            "go_admin_prime api",
+	Title:            "DDStarter API",
 	Description:      "接口文档",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,

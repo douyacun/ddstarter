@@ -1,3 +1,4 @@
+import { canOperate } from '@/services/system/permissions';
 import React from 'react';
 import {
   PlusOutlined,
@@ -10,20 +11,21 @@ import {
 } from '@ant-design/icons';
 import {Button, Tooltip, Popconfirm} from 'antd';
 import type {ButtonProps, PopconfirmProps} from 'antd';
-import {useMatch, useModel, useIntl} from 'umi';
+import {useMatch, useModel, useIntl} from '@umijs/max';
 import {ProFormInstance} from "@ant-design/pro-components";
 import {Auth} from "@/utils";
 import {curry} from "lodash";
 
 export type AddButtonProps = ButtonProps & { code: string };
 
+/** 当前页面具备新增权限时展示主按钮，操作码由调用方传入。 */
 const AddButton: React.FC<AddButtonProps> = (props) => {
   const {initialState} = useModel('@@initialState');
   const intl = useIntl();
 
   const match = useMatch(window.location.pathname);
-  const code = initialState?.routePathCodeMap![match?.pathname!];
-  const show = initialState!.flatMenus!.hasOwnProperty(`${code}.${props.code}`);
+  const code = initialState?.routePathCodeMap?.[match?.pathname ?? ""];
+  const show = canOperate(initialState?.currentUser?.permissions, code, props.code);
 
   return (
     <>
@@ -37,12 +39,13 @@ const AddButton: React.FC<AddButtonProps> = (props) => {
 };
 export type AddIconButtonProps = ButtonProps & { code: string };
 
+/** 在可新增的父节点旁展示图标入口。 */
 const AddIconButton: React.FC<AddIconButtonProps> = (props) => {
   const {initialState} = useModel('@@initialState');
   const intl = useIntl();
   const match = useMatch(window.location.pathname);
-  const code = initialState?.routePathCodeMap![match?.pathname!];
-  const show = initialState!.flatMenus!.hasOwnProperty(`${code}.${props.code}`);
+  const code = initialState?.routePathCodeMap?.[match?.pathname ?? ""];
+  const show = canOperate(initialState?.currentUser?.permissions, code, props.code);
 
   return (
     <>
@@ -73,13 +76,14 @@ export type DelIconButtonProps = {
   buttonProps?: ButtonProps;
 } & PopconfirmProps & { code: string };
 
+/** 按删除权限展示确认控件，用户确认后才触发回调。 */
 const DelIconButton: React.FC<DelIconButtonProps> = (props) => {
   const {initialState} = useModel('@@initialState');
   const intl = useIntl();
 
   const match = useMatch(window.location.pathname);
-  const code = initialState?.routePathCodeMap![match?.pathname!];
-  const show = initialState!.flatMenus!.hasOwnProperty(`${code}.${props.code}`);
+  const code = initialState?.routePathCodeMap?.[match?.pathname ?? ""];
+  const show = canOperate(initialState?.currentUser?.permissions, code, props.code);
 
   return (
     <>
@@ -120,13 +124,14 @@ export type EditIconButtonProps = {
   icon?: React.ReactNode;
 } & ButtonProps & { code: string };
 
+/** 同时拥有详情和修改权限时开放编辑入口。 */
 const EditIconButton: React.FC<EditIconButtonProps> = (props) => {
   const {initialState} = useModel('@@initialState');
   const intl = useIntl();
 
   const match = useMatch(window.location.pathname);
-  const code = initialState?.routePathCodeMap![match?.pathname!];
-  const show = initialState!.flatMenus!.hasOwnProperty(`${code}.${props.code}`);
+  const code = initialState?.routePathCodeMap?.[match?.pathname ?? ""];
+  const show = canOperate(initialState?.currentUser?.permissions, code, props.code);
 
   return (
     <>
@@ -158,19 +163,20 @@ export type ExportButtonProps = ButtonProps & {
   formRef: React.RefObject<ProFormInstance | undefined>
 };
 
+/** 按当前筛选条件打开旧版导出地址，仅用于兼容接口。 */
 const ExportButton: React.FC<ExportButtonProps> = (props) => {
   const {initialState} = useModel('@@initialState');
   const intl = useIntl();
   const match = useMatch(window.location.pathname);
-  const code = initialState?.routePathCodeMap![match?.pathname!];
-  const show = initialState!.flatMenus!.hasOwnProperty(`${code}.${props.code}`);
+  const code = initialState?.routePathCodeMap?.[match?.pathname ?? ""];
+  const show = Object.hasOwn(initialState?.flatMenus ?? {}, `${code}.${props.code}`);
 
   const onClick = () => {
     // 1. 获取原始参数
     let params: Record<string, any> = {
       "token": Auth.getToken()
     };
-    const query = props.formRef?.current?.getFieldsValue()
+    const query = props.formRef?.current?.getFieldsValue() ?? {}
     Object.keys(query).forEach((key) => {
       if (query[key] !== undefined) {
         params[key] = query[key];
@@ -194,13 +200,14 @@ const ExportButton: React.FC<ExportButtonProps> = (props) => {
 };
 export type ImportButtonProps = ButtonProps & { code: string };
 
+/** 按菜单操作码控制导入入口，文件校验由调用方负责。 */
 const ImportButton: React.FC<ImportButtonProps> = (props) => {
   const {initialState} = useModel('@@initialState');
   const intl = useIntl();
 
   const match = useMatch(window.location.pathname);
-  const code = initialState?.routePathCodeMap![match?.pathname!];
-  const show = initialState!.flatMenus!.hasOwnProperty(`${code}.${props.code}`);
+  const code = initialState?.routePathCodeMap?.[match?.pathname ?? ""];
+  const show = Object.hasOwn(initialState?.flatMenus ?? {}, `${code}.${props.code}`);
 
   return (
     <>

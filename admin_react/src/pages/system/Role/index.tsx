@@ -1,9 +1,10 @@
+import { canOperate } from '@/services/system/permissions';
 import { CopyOutlined } from '@ant-design/icons';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { PageContainer, ProTable } from '@ant-design/pro-components';
 import { Button, Space, Tag, Tooltip } from 'antd';
 import React, { useReducer, useRef } from 'react';
-import { useIntl, useMatch, useModel } from 'umi';
+import { useIntl, useMatch, useModel } from '@umijs/max';
 import { AddButton, DelIconButton, EditIconButton } from '@/components/Button';
 import { delRole, fetchRole } from '@/services/system/role';
 import { showPolicyResult } from '../policyFeedback';
@@ -29,14 +30,13 @@ interface State {
   copy?: boolean;
 }
 
+/** 按条件分页查询角色，复制操作需同时具备读取和新增权限。 */
 const Role: React.FC = () => {
   const intl = useIntl();
   const { initialState } = useModel('@@initialState');
   const match = useMatch(window.location.pathname);
   const routeCode = initialState?.routePathCodeMap?.[match?.pathname ?? ''];
-  const canAdd =
-    !!routeCode &&
-    Object.hasOwn(initialState?.flatMenus ?? {}, routeCode + '.add');
+  const canAdd = canOperate(initialState?.currentUser?.permissions, routeCode, 'copy');
   const actionRef = useRef<ActionType>(null);
   const addTitle = intl.formatMessage({ id: 'pages.system.role.add' });
   const editTitle = intl.formatMessage({ id: 'pages.system.role.edit' });

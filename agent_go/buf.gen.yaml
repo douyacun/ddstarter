@@ -1,0 +1,11 @@
+# 模板维护仓库专用。ddstarter gen proto 仅为独立引擎生成 agent.v1。
+version: v2
+plugins:
+  - local: protoc-gen-go
+    out: agent_go/gen
+    opt: &go
+      - paths=source_relative
+      - Magent/v1/agent.proto=ddstarter/agent_go/gen/agent/v1;agentv1
+  - local: protoc-gen-connect-go
+    out: agent_go/gen
+    opt: *go

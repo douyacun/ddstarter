@@ -8,6 +8,7 @@ type RoleSelectProps = {
   onChange?: (value: API.RoleMenu[]) => void;
 } & SelectProps;
 
+/** 批量加载角色选项，在表单绑定与选择器值之间转换。 */
 const RoleSelect: React.FC<RoleSelectProps> = (props) => {
   const [options, setOptions] = useState<SelectProps['options']>([]);
   const [values, setValues] = useState<string[]>([]);

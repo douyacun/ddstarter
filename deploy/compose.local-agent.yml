@@ -1,0 +1,5 @@
+services:
+  agent:
+    # 本地数据服务启用时等待就绪，托管数据库组合没有这些容器。
+    depends_on:
+      agent-db: {condition: service_healthy}

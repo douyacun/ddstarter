@@ -2,93 +2,114 @@ package handler
 
 import (
 	"context"
-	"github.com/go-admin-prime/go_admin_prime/internal/cli"
-	"github.com/go-admin-prime/go_admin_prime/internal/dao"
-	"github.com/go-admin-prime/go_admin_prime/internal/entity"
-	"github.com/go-admin-prime/go_admin_prime/internal/middleware"
-	"github.com/go-admin-prime/go_admin_prime/internal/utils"
-	"github.com/go-admin-prime/go_admin_prime/internal/utils/sensitive"
+	"errors"
 
-	"github.com/cloudwego/hertz/pkg/app"
-	"net/http"
+	pb "ddstarter/api_go/gen/system/v1"
+	"ddstarter/api_go/internal/dao"
+	"ddstarter/api_go/internal/middleware"
+	"ddstarter/api_go/internal/model"
+	"ddstarter/api_go/internal/utils/sensitive"
+
+	"connectrpc.com/connect"
+	"github.com/dchest/captcha"
 )
 
-// CurrentUser
-// @Summary 当前登录用户信息
-// @Tags current
-// @Accept application/json
-// @Produce application/json
-// @Success	200	{object}	utils.BaseResp{data=entity.AdminUser}	"ok"
-// @Router /api/v1/current/user [get]
-func CurrentUser(ctx context.Context, c *app.RequestContext) {
-	userId := middleware.CtxUserId(ctx)
-	user, err := dao.AdminUser.GetByUserId(ctx, userId)
-	if err != nil {
-		cli.Logger.CtxErrorf(ctx, "CurrentUser.GetByUserId err: %v", err)
-		utils.ErrorResp(c)
-		return
+type peerKey struct{}
+
+// doLogin 验证一次性验证码与加密口令，成功后签发令牌并记录登录，失败返回 Unauthenticated。
+func doLogin(ctx context.Context, q *pb.LoginRequest) (*pb.LoginResponse, error) {
+	ip, _ := ctx.Value(peerKey{}).(string)
+	actor, e := middleware.Authenticate(ctx, q, ip)
+	if e != nil {
+		return nil, connect.NewError(connect.CodeUnauthenticated, e)
+	}
+	token, expiry, e := middleware.AuthMiddleware.TokenGenerator(actor)
+	if e != nil {
+		return nil, internalError()
+	}
+	return &pb.LoginResponse{AccessToken: token, TokenType: "Bearer", ExpiresAt: expiry.Unix()}, nil
+}
+
+// doGetPublicKey 取得当前 API 实例的登录公钥。
+func doGetPublicKey(context.Context, *pb.GetPublicKeyRequest) (*pb.GetPublicKeyResponse, error) {
+	return &pb.GetPublicKeyResponse{PublicKey: sensitive.PublicKey()}, nil
+}
+
+// doGetCaptcha 分配验证码编号，图片通过兼容 HTTP 路由读取。
+func doGetCaptcha(context.Context, *pb.GetCaptchaRequest) (*pb.GetCaptchaResponse, error) {
+	return &pb.GetCaptchaResponse{CaptchaId: captcha.NewLen(4)}, nil
+}
+
+// 无状态 JWT 沿用客户端退出语义，不持久化会话。
+func doLogout(context.Context, *pb.LogoutRequest) (*pb.LogoutResponse, error) {
+	return &pb.LogoutResponse{}, nil
+}
+
+// doGetCurrentUser 读取本人资料及当前可用的操作编码。
+func doGetCurrentUser(ctx context.Context, _ *pb.GetCurrentUserRequest) (*pb.GetCurrentUserResponse, error) {
+	user, e := dao.AdminUser.GetByUserId(ctx, middleware.CtxUserId(ctx))
+	if e != nil {
+		return nil, internalError()
 	}
 	if user == nil || user.Status != 1 {
-		utils.UnAuthResp(c, http.StatusUnauthorized, "请重新登录")
-		return
+		return nil, forbidden()
 	}
-
-	utils.SuccessResp(c, dao.AdminUser.ToEty(user))
+	permissions, err := middleware.EffectivePermissions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GetCurrentUserResponse{Item: dao.AdminUser.Message(user), Permissions: permissions}, nil
 }
 
-func CurrentMenu(ctx context.Context, c *app.RequestContext) {
-	menuList, err := dao.AdminMenu.EnabledForUser(ctx, middleware.CtxUserId(ctx))
-	if err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminMenu.EnabledForUser err: %v", err)
-		utils.ErrorResp(c)
-		return
+// doListCurrentMenus 按本人启用的角色和菜单生成导航树。
+func doListCurrentMenus(ctx context.Context, _ *pb.ListCurrentMenusRequest) (*pb.ListCurrentMenusResponse, error) {
+	list, e := dao.AdminMenu.EnabledForUser(ctx, middleware.CtxUserId(ctx))
+	if e != nil {
+		return nil, internalError()
 	}
-	etyList := menuList.ToEtyList()
-
-	utils.SuccessResp(c, etyList.ToTree())
+	return &pb.ListCurrentMenusResponse{Items: tree(list.Messages())}, nil
 }
 
-func CurrentUserUpdate(ctx context.Context, c *app.RequestContext) {
-	ety := &entity.AdminUser{}
-	if err := c.BindAndValidate(ety); err != nil {
-		utils.BadReq(c)
-		return
+// doUpdateCurrentUser 修改本人资料，不改变登录名、状态或权限。
+func doUpdateCurrentUser(ctx context.Context, q *pb.UpdateCurrentUserRequest) (*pb.UpdateCurrentUserResponse, error) {
+	ctx, tx, e := middleware.BeginWrite(ctx)
+	if e != nil {
+		return nil, e
 	}
-	ety.ID = middleware.CtxUserId(ctx)
-
-	if err := dao.AdminUser.Update(ctx, ety, []interface{}{"name", "email", "phone", "remark"}); err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminUserUpdate.err %v", err)
-		utils.ErrorResp(c)
-		return
+	defer tx.Rollback()
+	e = dao.AdminUser.Update(ctx, &pb.UpdateUserRequest{Id: middleware.CtxUserId(ctx), Name: q.Name, Email: q.Email, Phone: q.Phone, Remark: q.Remark}, []interface{}{"name", "email", "phone", "remark"})
+	if e != nil || tx.Commit().Error != nil {
+		return nil, internalError()
 	}
-	utils.SuccessResp(c, nil)
+	return &pb.UpdateCurrentUserResponse{}, nil
 }
 
-func CurrentPasswordUpdate(ctx context.Context, c *app.RequestContext) {
-	form := new(entity.UpdateLoginPassword)
-	if err := c.BindAndValidate(form); err != nil {
-		utils.BadReq(c)
-		return
+// doChangePassword 校验原密码后只更新本人的密码摘要，原密码错误返回 InvalidArgument。
+func doChangePassword(ctx context.Context, q *pb.ChangePasswordRequest) (*pb.ChangePasswordResponse, error) {
+	old, e := sensitive.DecryptPassword(q.OldPassword)
+	if e != nil {
+		return nil, bad()
 	}
-	oldPassword, err := sensitive.DecryptPassword(form.OldPassword)
-	if err != nil {
-		utils.BadReq(c)
-		return
+	next, e := sensitive.DecryptPassword(q.NewPassword)
+	if e != nil || next == "" {
+		return nil, bad()
 	}
-	newPassword, err := sensitive.DecryptPassword(form.NewPassword)
-	if err != nil {
-		utils.BadReq(c)
-		return
+	ctx, tx, e := middleware.BeginWrite(ctx)
+	if e != nil {
+		return nil, e
 	}
-	user, err := dao.AdminUser.GetByUserId(ctx, middleware.CtxUserId(ctx))
-	if err != nil || user == nil || !sensitive.IPasswordImpl.Compare(user.Password, oldPassword) {
-		utils.UnAuthResp(c, http.StatusUnauthorized, "旧密码错误")
-		return
+	defer tx.Rollback()
+	var user model.AdminUser
+	if err := tx.Raw("SELECT id,password FROM admin_user WHERE id=? AND status=1 FOR UPDATE", middleware.CtxUserId(ctx)).Scan(&user).Error; err != nil {
+		return nil, internalError()
 	}
-	if err = dao.AdminUser.Update(ctx, &entity.AdminUser{ID: user.ID, Password: newPassword}, nil); err != nil {
-		cli.Logger.CtxErrorf(ctx, "CurrentPasswordUpdate.err %v", err)
-		utils.ErrorResp(c)
-		return
+	if !sensitive.IPasswordImpl.Compare(user.Password, old) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("旧密码错误"))
 	}
-	utils.SuccessResp(c, nil)
+	// 只写密码列，避免空值覆盖资料及账号状态。
+	hash, e := sensitive.IPasswordImpl.Encrypt(next)
+	if e != nil || tx.Model(&user).Update("password", hash).Error != nil || tx.Commit().Error != nil {
+		return nil, internalError()
+	}
+	return &pb.ChangePasswordResponse{}, nil
 }

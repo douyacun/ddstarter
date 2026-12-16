@@ -1,0 +1,81 @@
+# DDStarter 本地 CLI 使用说明
+
+容器构建与初始化见[Docker 打包与部署方案](Docker打包与部署方案.md)。创建时可选 `--deploy docker|none`。镜像、环境、状态、流水线和回退命令见 [M5 发布与回滚](M5发布与回滚.md)。
+
+[1.2.1 发布清单](releases/1.2.1/README.md)提供固定标签、源码构建方式及 SHA-256。旧版项目增补请使用创建时的 CLI 和相同版本模板。
+
+CLI 1.2.1 支持 api、admin、web、mobile、desktop 以及可选的 member、agent。Git 布局支持 mono、none 和 separate。多端组合、add、dev、build、pack 及远程校验见 [M4 多端模板使用说明](M4多端模板使用说明.md)。
+
+选择 api 和 agent 时生成对应身份的项目配置与部署清单，不复制引擎源码。统一维护仓库生成 API 协议时同步更新 agent_go/gen。生成项目会按目标裁剪开发指南。
+
+## 1. 生成项目
+
+从 `ddstarter/` 的父目录执行。构建只用 Go 标准库，集成验证使用 Go 1.24.13。新项目默认创建在当前目录，不会自动提交或推送。
+
+~~~sh
+export GOTOOLCHAIN=go1.24.13
+(cd ddstarter/cli && go build -o bin/ddstarter .)
+starter="$PWD/ddstarter/cli/bin/ddstarter"
+source_dir="$PWD/ddstarter"
+"$starter" version
+"$starter" doctor --source "$source_dir"
+"$starter" create mall --source "$source_dir" --module example.com/mall --name 商城 --dry-run
+"$starter" create mall --source "$source_dir" --module example.com/mall --name 商城 --yes
+cd mall
+"$starter" check
+~~~
+
+交互创建可运行 `"$starter" create --source "$source_dir"`。只生成后端时追加 `--targets api`，跳过 Git 初始化时追加 `--git none`。已有同名目录会停止，即使带有 `--yes`。命令后支持 `--verbose`、`--json` 和 `--non-interactive`。退出码 0 表示命令完成，1 表示执行错误，2 表示参数或配置错误，3 表示冲突。预览返回 0 时仍未写入项目。
+
+## 2. 配置文件
+
+项目声明使用 JSON 形式的 YAML，文件名为 `ddstarter.yaml`。仅接受下列 JSON 对象写法，不解析缩进式 YAML、锚点或注释。配置限制 64 KiB，未知字段会报错。下面内容可保存为 `crm.yaml`，在目标父目录执行 `"$starter" create --config crm.yaml --source "$source_dir" --yes`。
+
+~~~json
+{
+  "schemaVersion": 1,
+  "template": { "version": "local" },
+  "project": { "id": "crm", "name": "客户管理", "module": "example.com/crm" },
+  "targets": ["api", "admin"],
+  "git": "mono"
+}
+~~~
+
+命令行显式选项覆盖配置。生成的声明包含选中模板文件和启动说明模板的 SHA-256 摘要。复用声明时会核对来源摘要，切换模板或目标前应确认来源并准备对应声明。运行密钥和连接信息只放在环境变量或被忽略的本地配置中。
+
+## 3. 启动与验证
+
+- 在 MySQL 中准备项目专属空库，按生成目录的 README 和[后端模板使用说明](后端模板使用说明.md)填写本地配置。示例库名和 Redis 前缀取项目 ID。每个项目使用独立 JWT 密钥和初始密码，首次初始化后移除密码环境变量。
+- 管理端使用 Node 24、pnpm 10，进入 `admin_react/` 执行 `pnpm install --frozen-lockfile`、`pnpm dev`。开发代理读取 `DDSTARTER_API_URL`，生产环境在同源网关转发 `/api/`。
+- 两套开发服务器同时运行时为 Umi 预留额外端口。示例中 mall 用 API 8080、管理端 8000，crm 用 API 8180、管理端 8100。在 crm 后端执行 `DDSTARTER_SERVER_ADDR=127.0.0.1:8180 go run . server`，管理端执行 `PORT=8100 DDSTARTER_API_URL=http://127.0.0.1:8180 pnpm dev`。
+- 项目根目录的 `check` 检查清单中的主要文件、Go 导入、模块路径、前端包名和禁入目录。它不会连接数据库，也不会替代编译、测试和登录验证。
+
+## 4. 更新模型
+
+在可信的生成项目根目录执行。模型来源和字段规则沿用该项目的 `api_go/command/gen_model.go`。
+
+1. `"$starter" gen model --dry-run` 只列出影响范围，不访问数据库。
+2. `"$starter" gen model` 在临时副本运行生成器，读取本地配置与环境变量指定的数据库，比较十三个业务模型。存在差异时输出变更和确认摘要。未安装系统 diff 时仅列文件名，应自行核对后再确认。
+3. 按输出运行 `"$starter" gen model --apply <摘要>`。重新生成并核对前后文件摘要，过期确认失败。仅更新确认范围内的生成文件，遇到冲突回滚本次已写入的文件。完成后再执行一次比较和后端测试。
+
+## 5. 维护模板
+
+[文件清单](../cli/files.txt)随二进制嵌入。新增模板文件时更新清单并重新构建 CLI。不要加入本地配置、私有凭据、构建目录、依赖缓存、仓库历史或其他可选端。清单内的配置示例须保持无密钥。测试在 `cli/` 执行 `go test -count=1 ./...`、`go vet ./...`。涉及模板内容改动时，分别在仓库外生成两套项目并按[批次规划](执行批次规划.md)复验。
+
+## 协议生成
+
+CLI 1.2.1 从项目根目录调用 Buf，仓库已包含生成源码，普通编译无需重新安装插件。重生成前将以下工具安装在 CLI 同目录或放入 PATH。使用管理端时先在 `admin_react/` 执行 `pnpm install --frozen-lockfile`，CLI 会使用本地 protoc-gen-es 2.5.1。
+
+~~~sh
+export GOBIN="$(dirname "$starter")"
+go install github.com/bufbuild/buf/cmd/buf@v1.54.0
+go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.6
+go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.18.1
+
+"$starter" gen proto --dry-run
+"$starter" gen proto
+"$starter" gen proto --check
+"$starter" gen proto --targets api --check
+~~~
+
+默认按项目选中的端生成 `api_go/gen/` 、`admin_react/src/gen/`、会员网站 `web_nextjs/src/gen/` 与会员移动端 `mobile_uniapp/src/gen/`。预览只列目录，正常生成先执行 Buf lint。CI 可执行 `"$starter" gen proto --check --against "$previous_proto"`，将 previous_proto 指向上一发布版独立保存的 proto 目录。该命令检查兼容性及生成差异，失败时不更新项目。旧生成物需要人工确认再移除，手写文件冲突会中止。详见 [M2 使用与迁移说明](M2使用与迁移说明.md)。

@@ -1,0 +1,47 @@
+# 可单独启动供本机开发，也可叠加应用编排做隔离联调。生产托管数据库时不加载此文件。
+services:
+  mysql:
+    image: ${MYSQL_IMAGE:-mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac}
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?请设置业务库名}
+      MYSQL_USER: ${MYSQL_USER:?请设置业务账号}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请设置业务库密码}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请设置开发库管理密码}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    ports:
+      - "127.0.0.1:${MYSQL_LOCAL_PORT:-13306}:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -u\"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 30s
+  redis:
+    image: ${REDIS_IMAGE:-redis:7.2-alpine@sha256:2f66de68111e64c3927859f158f8e666066dae2b97d9f82770a6f37a5aa1c335}
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?请设置缓存密码}
+    # 密码只写入内存文件，禁止把密码展开到启动参数。
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        case "$$REDIS_PASSWORD" in *[!a-zA-Z0-9_-]*) echo "开发 Redis 密码仅支持字母、数字、下划线和连字符"; exit 1;; esac
+        umask 077
+        printf 'requirepass %s\nappendonly yes\n' "$$REDIS_PASSWORD" >/tmp/redis.conf
+        exec redis-server /tmp/redis.conf
+    user: redis
+    tmpfs: [/tmp]
+    volumes:
+      - redis_data:/data
+    ports:
+      - "127.0.0.1:${REDIS_LOCAL_PORT:-16379}:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+volumes:
+  mysql_data:
+  redis_data:

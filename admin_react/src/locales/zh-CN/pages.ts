@@ -1,6 +1,6 @@
 export default {
   'pages.layouts.userLayout.title':
-    '基于 Hertz + GORM  + Casbin + 的轻量级、优雅且微服务化的 RBAC 脚手架',
+    '请使用管理账号登录',
   'pages.login.accountLogin.tab': '账户密码登录',
   'pages.login.failure': '登录失败，请重试！',
   'pages.login.success': '登录成功！',

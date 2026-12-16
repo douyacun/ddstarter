@@ -2,10 +2,13 @@ package command
 
 import (
 	"context"
+	"os"
+	"strings"
 
-	"github.com/go-admin-prime/go_admin_prime/internal/cli"
-	"github.com/go-admin-prime/go_admin_prime/internal/model"
-	"github.com/go-admin-prime/go_admin_prime/internal/utils/sensitive"
+	"ddstarter/api_go/internal/cli"
+	"ddstarter/api_go/internal/model"
+	"ddstarter/api_go/internal/utils/sensitive"
+
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 	"gorm.io/gorm"
@@ -13,22 +16,27 @@ import (
 
 var (
 	resetUsername = "admin"
-	resetPassword = "123456"
+	resetPassword string
 )
 
+// ResetPassword 按登录名重置密码，查无账号时会创建超级管理员。
 var ResetPassword = &cobra.Command{
 	Use:   "reset_password",
-	Short: "reset an admin user password, or initialize the default admin",
+	Short: "重置密码，账号不存在时创建超级管理员",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		if resetUsername == "" || resetPassword == "" {
-			return errors.New("username and password are required")
+		password := resetPassword
+		if !cmd.Flags().Changed("password") {
+			password = os.Getenv("DDSTARTER_ADMIN_PASSWORD")
+		}
+		if strings.TrimSpace(resetUsername) == "" || strings.TrimSpace(password) == "" {
+			return errors.New("请提供用户名和密码，可通过 DDSTARTER_ADMIN_PASSWORD 设置密码")
 		}
 
 		ctx := context.Background()
 		var user model.AdminUser
 		err := cli.CfDb.WithContext(ctx).Where("username = ?", resetUsername).First(&user).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			hash, err := sensitive.IPasswordImpl.Encrypt(resetPassword)
+			hash, err := sensitive.IPasswordImpl.Encrypt(password)
 			if err != nil {
 				return err
 			}
@@ -43,14 +51,14 @@ var ResetPassword = &cobra.Command{
 			if err = cli.CfDb.WithContext(ctx).Create(&user).Error; err != nil {
 				return err
 			}
-			cli.Logger.Infof("initialized admin user %s", resetUsername)
+			cli.Logger.Infof("已创建管理员，编号 %d", user.ID)
 			return nil
 		}
 		if err != nil {
 			return err
 		}
 
-		hash, err := sensitive.IPasswordImpl.Encrypt(resetPassword)
+		hash, err := sensitive.IPasswordImpl.Encrypt(password)
 		if err != nil {
 			return err
 		}
@@ -58,12 +66,12 @@ var ResetPassword = &cobra.Command{
 			Where("id = ?", user.ID).Update("password", hash).Error; err != nil {
 			return err
 		}
-		cli.Logger.Infof("reset password for admin user %s", resetUsername)
+		cli.Logger.Infof("已重置账号密码，编号 %d", user.ID)
 		return nil
 	},
 }
 
 func init() {
-	ResetPassword.Flags().StringVar(&resetUsername, "username", resetUsername, "admin username")
-	ResetPassword.Flags().StringVar(&resetPassword, "password", resetPassword, "new password")
+	ResetPassword.Flags().StringVar(&resetUsername, "username", resetUsername, "管理员登录名")
+	ResetPassword.Flags().StringVar(&resetPassword, "password", resetPassword, "新密码，建议通过 DDSTARTER_ADMIN_PASSWORD 设置")
 }

@@ -12,14 +12,14 @@ const TableNameAdminRole = "admin_role"
 
 // AdminRole 后台角色
 type AdminRole struct {
-	ID          int64     `gorm:"column:id;primaryKey;autoIncrement:true" json:"id"`
-	Code        string    `gorm:"column:code;not null" json:"code"`
-	Name        string    `gorm:"column:name;not null" json:"name"`
-	Description string    `gorm:"column:description;not null" json:"description"`
-	Sequence    int64     `gorm:"column:sequence;not null" json:"sequence"`
-	Status      int32     `gorm:"column:status;not null" json:"status"`
-	CreatedAt   time.Time `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP(3)" json:"created_at"`
-	UpdatedAt   time.Time `gorm:"column:updated_at;not null;default:CURRENT_TIMESTAMP(3)" json:"updated_at"`
+	ID          int64     `gorm:"column:id;primaryKey;autoIncrement:true;comment:角色主键" json:"id"`                                      // 角色主键
+	Code        string    `gorm:"column:code;not null;comment:角色编码" json:"code"`                                                       // 角色编码
+	Name        string    `gorm:"column:name;not null;comment:角色名称" json:"name"`                                                       // 角色名称
+	Description string    `gorm:"column:description;not null;comment:角色说明，可为空串" json:"description"`                                    // 角色说明，可为空串
+	Sequence    int64     `gorm:"column:sequence;not null;comment:排序权重" json:"sequence"`                                               // 排序权重
+	Status      int32     `gorm:"column:status;not null;comment:状态，1 启用、0 停用、-1 已删除" json:"status"`                                    // 状态，1 启用、0 停用、-1 已删除
+	CreatedAt   time.Time `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP(3);comment:创建时间，北京时间，精确到毫秒" json:"created_at"`   // 创建时间，北京时间，精确到毫秒
+	UpdatedAt   time.Time `gorm:"column:updated_at;not null;default:CURRENT_TIMESTAMP(3);comment:最后更新时间，北京时间，精确到毫秒" json:"updated_at"` // 最后更新时间，北京时间，精确到毫秒
 }
 
 // TableName AdminRole's table name

@@ -12,18 +12,19 @@ const TableNameAdminMenu = "admin_menu"
 
 // AdminMenu 后台菜单
 type AdminMenu struct {
-	ID          int64     `gorm:"column:id;primaryKey;autoIncrement:true" json:"id"`
-	Code        string    `gorm:"column:code;not null" json:"code"`
-	Name        string    `gorm:"column:name;not null" json:"name"`
-	Description string    `gorm:"column:description;not null" json:"description"`
-	Sequence    int64     `gorm:"column:sequence;not null;comment:排序" json:"sequence"`    // 排序
-	Type        string    `gorm:"column:type;not null;comment:button | menu" json:"type"` // button | menu
-	ParentID    int64     `gorm:"column:parent_id;not null" json:"parent_id"`
-	Path        string    `gorm:"column:path;not null" json:"path"`
-	Status      int32     `gorm:"column:status;not null;default:1;comment:1 启用 0 禁用" json:"status"` // 1 启用 0 禁用
-	ParentPath  string    `gorm:"column:parent_path;not null" json:"parent_path"`
-	CreatedAt   time.Time `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP" json:"created_at"`
-	UpdatedAt   time.Time `gorm:"column:updated_at;not null;default:CURRENT_TIMESTAMP" json:"updated_at"`
+	ID          int64     `gorm:"column:id;primaryKey;autoIncrement:true;comment:菜单主键" json:"id"`                                  // 菜单主键
+	Code        string    `gorm:"column:code;not null;comment:菜单编码" json:"code"`                                                   // 菜单编码
+	Name        string    `gorm:"column:name;not null;comment:菜单名称" json:"name"`                                                   // 菜单名称
+	Description string    `gorm:"column:description;not null;comment:菜单说明，可为空串" json:"description"`                                // 菜单说明，可为空串
+	Sequence    int64     `gorm:"column:sequence;not null;comment:排序权重" json:"sequence"`                                           // 排序权重
+	Type        string    `gorm:"column:type;not null;comment:节点类型，page 页面、button 操作，兼容 menu 目录" json:"type"`                      // 节点类型，page 页面、button 操作，兼容 menu 目录
+	ParentID    int64     `gorm:"column:parent_id;not null;comment:父节点，引用 admin_menu.id，0 表示根节点" json:"parent_id"`                 // 父节点，引用 admin_menu.id，0 表示根节点
+	Path        string    `gorm:"column:path;not null;comment:页面路由，按钮可留空" json:"path"`                                             // 页面路由，按钮可留空
+	Properties  string    `gorm:"column:properties;not null;comment:扩展属性，空串表示未设置" json:"properties"`                               // 扩展属性，空串表示未设置
+	Status      int32     `gorm:"column:status;not null;default:1;comment:状态，1 启用、0 停用、-1 已删除" json:"status"`                      // 状态，1 启用、0 停用、-1 已删除
+	ParentPath  string    `gorm:"column:parent_path;not null;comment:父级路由，根节点为空" json:"parent_path"`                               // 父级路由，根节点为空
+	CreatedAt   time.Time `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP;comment:创建时间，北京时间，精确到秒" json:"created_at"`   // 创建时间，北京时间，精确到秒
+	UpdatedAt   time.Time `gorm:"column:updated_at;not null;default:CURRENT_TIMESTAMP;comment:最后更新时间，北京时间，精确到秒" json:"updated_at"` // 最后更新时间，北京时间，精确到秒
 }
 
 // TableName AdminMenu's table name

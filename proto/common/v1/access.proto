@@ -1,0 +1,26 @@
+syntax = "proto3";
+package common.v1;
+
+import "google/protobuf/descriptor.proto";
+import "google/protobuf/empty.proto";
+
+// 方法、旧路由和授权规则同源。未声明的操作不得注册。
+message Access {
+  // 三种模式必须且只能选择一种。
+  oneof mode {
+    // 显式公开，仍需校验操作自身参数。
+    google.protobuf.Empty public = 1;
+    // 必须有有效身份且账号启用。
+    google.protobuf.Empty authenticated = 2;
+    // 按小写分段编码精确授权，禁止为空。
+    string permission = 3;
+  }
+  // 兼容 HTTP 方法，使用大写。
+  string method = 4;
+  // 兼容完整路径模板，与方法组成唯一映射。
+  string path = 5;
+}
+extend google.protobuf.MethodOptions {
+  // 服务端方法选项，未声明的操作拒绝注册。
+  Access access = 51001;
+}

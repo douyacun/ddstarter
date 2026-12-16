@@ -1,0 +1,80 @@
+//! 仅云端组合编译。固定目标和方法，禁止界面提供任意外部地址或本地路径。
+use serde_json::Value;
+use std::sync::Mutex;
+use tauri::State;
+#[derive(Default)]
+pub struct Session(Mutex<(u64, String)>);
+
+// 令牌只保留在 Rust 内存，注销或换号后丢弃旧响应。模型和文件处理无直接连接。
+#[tauri::command]
+pub async fn request(
+    state: State<'_, Session>,
+    method: String,
+    body: Value,
+) -> Result<Value, String> {
+    let config: Value =
+        serde_json::from_str(include_str!("../../project.json")).map_err(|_| "项目配置无效")?;
+    let endpoint = config["api"].as_str().unwrap_or("");
+    if config["member"] != true || endpoint.is_empty() {
+        return Err("未配置会员服务".into());
+    }
+    let login = matches!(method.as_str(), "Login" | "Register");
+    let path = match method.as_str() {
+        "Login" | "Register" | "Logout" | "GetProfile" | "UpdateProfile" | "ListFiles"
+        | "DownloadFile" | "UploadFile" => "member.v1.MemberService",
+        "ListSessions" | "GetSession" | "CreateSession" | "CreateRun" | "ListEvents"
+        | "CancelRun" | "GetRun"
+            if config["agent"] == true =>
+        {
+            "member/agent.v1.AgentService"
+        }
+        _ => return Err("当前项目未开放此操作".into()),
+    };
+    let (generation, token) = state.0.lock().map_err(|_| "会话不可用")?.clone();
+    if !login && token.is_empty() {
+        return Err("请先登录".into());
+    }
+    let url = reqwest::Url::parse(endpoint).map_err(|_| "服务地址无效")?;
+    if url.scheme() != "https"
+        && !(url.scheme() == "http" && matches!(url.host_str(), Some("localhost" | "127.0.0.1")))
+    {
+        return Err("请使用安全的会员服务地址".into());
+    }
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .map_err(|_| "网络不可用")?;
+    let mut req = client
+        .post(format!(
+            "{}/api/{path}/{method}",
+            endpoint.trim_end_matches('/')
+        ))
+        .header("Connect-Protocol-Version", "1")
+        .json(&body);
+    if !login {
+        req = req.bearer_auth(token)
+    }
+    let res = req.send().await.map_err(|_| "无法连接会员服务")?;
+    let status = res.status();
+    let mut data: Value = res.json().await.map_err(|_| "无法解析会员响应")?;
+    let mut session = state.0.lock().map_err(|_| "会话不可用")?;
+    if generation != session.0 {
+        return Err("账号已切换".into());
+    }
+    if status.as_u16() == 401 || method == "Logout" {
+        session.0 += 1;
+        session.1.clear()
+    }
+    if status.as_u16() == 401 && !login {
+        return Err("登录已失效，请重新登录".into());
+    }
+    if !status.is_success() {
+        return Err(data["message"].as_str().unwrap_or("请求失败").to_string());
+    }
+    if login {
+        session.0 += 1;
+        session.1 = data["token"].take().as_str().ok_or("登录响应无效")?.into()
+    }
+    Ok(data)
+}

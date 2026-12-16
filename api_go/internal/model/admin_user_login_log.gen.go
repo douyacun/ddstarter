@@ -12,11 +12,11 @@ const TableNameAdminUserLoginLog = "admin_user_login_log"
 
 // AdminUserLoginLog 后台账号登录日志
 type AdminUserLoginLog struct {
-	ID        int64     `gorm:"column:id;primaryKey;autoIncrement:true" json:"id"`
-	UserID    int64     `gorm:"column:user_id;not null" json:"user_id"`
-	IP        string    `gorm:"column:ip;not null" json:"ip"`
-	CreatedAt time.Time `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP" json:"created_at"`
-	UpdatedAt time.Time `gorm:"column:updated_at;not null;default:CURRENT_TIMESTAMP" json:"updated_at"`
+	ID        int64     `gorm:"column:id;primaryKey;autoIncrement:true;comment:登录日志主键" json:"id"`                                // 登录日志主键
+	UserID    int64     `gorm:"column:user_id;not null;comment:引用 admin_user.id" json:"user_id"`                                 // 引用 admin_user.id
+	IP        string    `gorm:"column:ip;not null;comment:登录来源 IPv4 或 IPv6 地址" json:"ip"`                                        // 登录来源 IPv4 或 IPv6 地址
+	CreatedAt time.Time `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP;comment:创建时间，北京时间，精确到秒" json:"created_at"`   // 创建时间，北京时间，精确到秒
+	UpdatedAt time.Time `gorm:"column:updated_at;not null;default:CURRENT_TIMESTAMP;comment:最后更新时间，北京时间，精确到秒" json:"updated_at"` // 最后更新时间，北京时间，精确到秒
 }
 
 // TableName AdminUserLoginLog's table name

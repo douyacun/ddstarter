@@ -1,0 +1,187 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"os/signal"
+	"runtime"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+)
+
+type task struct {
+	label, dir string
+	args       []string
+}
+type tagged string
+
+func (t tagged) Write(p []byte) (int, error) {
+	_, e := fmt.Fprintf(os.Stderr, "[%s] %s", t, p)
+	return len(p), e
+}
+
+// tasks 开发时避免多个 App 编译器同时写同一路径。正式构建按平台串行保存产物。
+func tasks(cmd string, c config, o options) ([]task, error) {
+	chosen := c.Targets
+	ps := c.Platforms
+	if o.targets != "" {
+		chosen = strings.Split(o.targets, ",")
+	}
+	if o.platforms != "" {
+		if !slices.Contains(chosen, "mobile") {
+			return nil, invalid("未选择移动端")
+		}
+		ps = strings.Split(o.platforms, ",")
+	}
+	var jobs []task
+	for i, t := range chosen {
+		if !has(c, t) || slices.Contains(chosen[:i], t) {
+			return nil, invalid("无效目标 " + t)
+		}
+		dir := directories[t]
+		put := func(label, s string) { jobs = append(jobs, task{label, dir, strings.Fields(s)}) }
+		switch t {
+		case "api":
+			if cmd == "dev" {
+				put(t, "go run . server")
+			} else {
+				put(t, "go build -o bin/server .")
+			}
+		case "admin", "web":
+			put(t, "pnpm "+cmd)
+		case "desktop":
+			s := "pnpm exec tauri " + cmd
+			if cmd == "build" && runtime.GOOS == "darwin" {
+				s += " --bundles app"
+			}
+			put(t, s)
+		case "mobile":
+			if cmd == "dev" && len(ps) > 1 {
+				return nil, invalid("开发时请用 --platforms 指定一个平台")
+			}
+			for j, p := range ps {
+				if !slices.Contains(c.Platforms, p) || slices.Contains(ps[:j], p) {
+					return nil, invalid("未选择或重复的平台 " + p)
+				}
+				if cmd == "dev" {
+					platform := "app-" + p
+					if p == "weixin" {
+						platform = "mp-weixin"
+					}
+					put(t+"/"+p, "pnpm exec uni -p "+platform)
+				} else {
+					put(t+"/"+p, "pnpm build:"+p)
+				}
+			}
+		}
+	}
+	if len(jobs) == 0 {
+		return nil, invalid("没有可执行的端")
+	}
+	return jobs, nil
+}
+func processes(cmd string, o options, r *result) error {
+	c, e := load(declaration)
+	if e != nil {
+		return e
+	}
+	if e = c.validate(); e != nil {
+		return e
+	}
+	if e = check(".", c); e != nil {
+		return e
+	}
+	jobs, e := tasks(cmd, c, o)
+	if e != nil {
+		return e
+	}
+	for _, j := range jobs {
+		r.Changes = append(r.Changes, j.label+" · "+strings.Join(j.args, " "))
+	}
+	if o.dry {
+		r.Status = "preview"
+		return nil
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if cmd == "dev" {
+		err := supervise(ctx, jobs)
+		if ctx.Err() != nil {
+			r.Message = "已停止本次开发进程"
+			return nil
+		}
+		return err
+	}
+	for i, j := range jobs {
+		if e = supervise(ctx, []task{j}); e != nil {
+			r.Changes[i] += " · 失败"
+			return e
+		}
+		r.Changes[i] += " · 编译通过"
+		if j.label == "desktop" {
+			r.Changes[i] += "，本机打包通过"
+		}
+		if !o.machine {
+			fmt.Println(r.Changes[i])
+		}
+	}
+	r.Message = "构建完成，未执行发行签名或发布"
+	return nil
+}
+
+// supervise 任一端退出或收到中断时只回收本次命令组。等待子进程收尾并限制管道等待时间。
+func supervise(ctx context.Context, jobs []task) error {
+	done := make(chan error, len(jobs))
+	var started []*exec.Cmd
+	defer func() {
+		for _, p := range started {
+			terminate(p, false)
+		}
+		timer := time.NewTimer(2 * time.Second)
+		defer timer.Stop()
+		for range started {
+			select {
+			case <-done:
+			case <-timer.C:
+				for _, p := range started {
+					terminate(p, true)
+				}
+				<-done
+			}
+		}
+	}()
+	for _, j := range jobs {
+		p := exec.Command(j.args[0], j.args[1:]...)
+		p.Dir = j.dir
+		// API 依赖的 Sonic 需要本仓验证过的工具链。显式环境设置优先。
+		if j.label == "api" && os.Getenv("GOTOOLCHAIN") == "" {
+			p.Env = append(os.Environ(), "GOTOOLCHAIN=go1.24.13")
+		}
+		p.Stderr = tagged(j.label)
+		p.Stdout = p.Stderr
+		p.WaitDelay = time.Second
+		configureGroup(p)
+		if e := p.Start(); e != nil {
+			return fmt.Errorf("%s 启动失败 %w", j.label, e)
+		}
+		started = append(started, p)
+		go func() {
+			err := p.Wait()
+			if err != nil {
+				err = fmt.Errorf("%s 执行失败 %w", j.label, err)
+			}
+			done <- err
+		}()
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case e := <-done:
+		done <- nil
+		return e
+	}
+}

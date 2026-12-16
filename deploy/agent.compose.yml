@@ -1,0 +1,20 @@
+# 在生成项目根目录执行 docker compose -f deploy/agent.compose.yml up -d。
+services:
+  agent:
+    image: ddstarter-agent:0.2.1
+    restart: unless-stopped
+    read_only: true
+    environment:
+      AGENT_LISTEN: ":9081"
+      AGENT_CONFIG: /config/config.yaml
+      AGENT_FILES: /files
+      AGENT_DSN: ${AGENT_DSN:?请指定独立的助手库}
+      AGENT_API: ${AGENT_API:?请指定内网业务服务地址}
+      DDSTARTER_AGENT_KEY: ${DDSTARTER_AGENT_KEY:?请指定项目独立签名密钥}
+      DDSTARTER_AGENT_PROJECT: ${DDSTARTER_AGENT_PROJECT:?请指定项目编号}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:?请指定模型密钥}
+    volumes:
+      - ../agent:/config:ro
+      - ${AGENT_FILES:?请指定可供 UID 65532 写入的独立目录}:/files
+    ports:
+      - "127.0.0.1:${AGENT_PORT:-9081}:9081"
