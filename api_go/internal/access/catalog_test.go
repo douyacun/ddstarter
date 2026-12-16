@@ -39,3 +39,24 @@ func TestDeclarations(t *testing.T) {
 		t.Fatal("用户响应出现密码")
 	}
 }
+
+// TestRPCOnly 登录型 RPC 仅进入方法目录，拒绝重复注册、缺少授权、半条兼容映射和无路由的旧策略操作。
+func TestRPCOnly(t *testing.T) {
+	c := Catalog{map[string]Operation{}, map[string]Operation{}}
+	login := &common.Access_Authenticated{}
+	if err := c.register("/test.Query/List", &common.Access{Mode: login}); err != nil {
+		t.Fatal(err)
+	}
+	op, ok := c.Methods["/test.Query/List"]
+	if !ok || op.Public || op.Permission != "" || len(c.Routes) != 0 {
+		t.Fatal("登录型方法意外公开或注册兼容路由")
+	}
+	if c.register("/test.Query/List", &common.Access{Mode: login}) == nil {
+		t.Fatal("重复方法未拒绝")
+	}
+	for _, a := range []*common.Access{{}, {Mode: login, Method: "POST"}, {Mode: login, Path: "/api/v1/query"}, {Mode: &common.Access_Public{}}, {Mode: &common.Access_Permission{Permission: "system.test.read"}}} {
+		if c.register("/test.Query/Invalid", a) == nil {
+			t.Fatal("错误声明未拒绝")
+		}
+	}
+}

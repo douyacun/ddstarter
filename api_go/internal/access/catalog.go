@@ -31,8 +31,17 @@ var code = regexp.MustCompile("^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$")
 
 // register 注册单个方法，缺失访问模式或重复路由时拒绝建立目录。
 func (c Catalog) register(name string, a *common.Access) error {
-	if a == nil || !strings.HasPrefix(a.Path, "/api/v1/") || a.Method == "" {
-		return fmt.Errorf("%s 缺少路由或授权声明", name)
+	// 仅登录型 RPC 可以不提供 REST 别名。按权限编码授权的操作还需兼容旧策略和路由资源映射。
+	if a == nil {
+		return fmt.Errorf("%s 缺少授权声明", name)
+	}
+	rpcOnly := a.Method == "" && a.Path == ""
+	if rpcOnly {
+		if _, ok := a.Mode.(*common.Access_Authenticated); !ok {
+			return fmt.Errorf("%s 纯 RPC 需要显式登录授权", name)
+		}
+	} else if a.Method == "" || !strings.HasPrefix(a.Path, "/api/v1/") {
+		return fmt.Errorf("%s 兼容方法与路径需成对声明", name)
 	}
 	op := Operation{Procedure: name, Method: a.Method, Path: a.Path}
 	switch m := a.Mode.(type) {
@@ -49,6 +58,10 @@ func (c Catalog) register(name string, a *common.Access) error {
 	}
 	if _, exists := c.Methods[name]; exists {
 		return fmt.Errorf("%s 重复声明", name)
+	}
+	if rpcOnly {
+		c.Methods[name] = op
+		return nil
 	}
 	key := a.Method + " " + a.Path
 	if _, ok := c.Routes[key]; ok {
