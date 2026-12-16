@@ -25,34 +25,44 @@ func pack(o options, r *result) error {
 	if o.output == "" {
 		return invalid("请使用 --output 指定 zip 文件")
 	}
+	b, err := templateZIP(func(name string) ([]byte, error) { return read(o.source, name) })
+	if err != nil {
+		return err
+	}
+	if e := exclusive(o.output, b); e != nil {
+		return e
+	}
+	r.Message = templateVersion + " sha256 " + checksum(b)
+	return nil
+}
+
+// templateZIP 统一磁盘打包与 Codeup 快照的文件顺序、版本标记和压缩方式。
+func templateZIP(load func(string) ([]byte, error)) ([]byte, error) {
 	var b bytes.Buffer
 	w := zip.NewWriter(&b)
 	for _, p := range append(strings.Fields(manifest), "template.version") {
 		data := []byte(templateVersion)
 		if p != "template.version" {
-			v, e := read(o.source, p)
+			v, e := load(p)
 			if e != nil {
-				return e
+				return nil, e
 			}
 			data = v
 		}
 		f, e := w.Create(p)
 		if e != nil {
-			return e
+			return nil, e
 		}
 		if _, e = f.Write(data); e != nil {
-			return e
+			return nil, e
 		}
 	}
 	if e := w.Close(); e != nil {
-		return e
+		return nil, e
 	}
-	if e := exclusive(o.output, b.Bytes()); e != nil {
-		return e
-	}
-	r.Message = templateVersion + " sha256 " + checksum(b.Bytes())
-	return nil
+	return b.Bytes(), nil
 }
+
 func exclusive(path string, b []byte) error {
 	f, e := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
 	if e != nil {
@@ -71,8 +81,10 @@ func exclusive(path string, b []byte) error {
 
 // 远程与缓存都重新核验外部固定摘要。禁止跳转，缓存失败不回退到其他版本。
 func archive(o options) ([]byte, error) {
-	if err := validateOrigin(origin(o.source)); err != nil {
-		return nil, err
+	if o.source != codeupSource {
+		if err := validateOrigin(origin(o.source)); err != nil {
+			return nil, err
+		}
 	}
 	home, e := os.UserHomeDir()
 	if e != nil {
@@ -85,17 +97,19 @@ func archive(o options) ([]byte, error) {
 			return b, nil
 		}
 	}
-	client := http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, e := client.Get(o.source)
+	if o.offline {
+		return nil, invalid("离线模板缓存缺失或摘要不匹配")
+	}
+	var b []byte
+	if o.source == codeupSource {
+		b, e = codeupArchive()
+	} else {
+		b, e = httpArchive(o.source)
+	}
 	if e != nil {
 		return nil, e
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return nil, invalid("模板下载失败 " + resp.Status)
-	}
-	b, e := io.ReadAll(io.LimitReader(resp.Body, archiveLimit+1))
-	if e != nil || len(b) > archiveLimit || checksum(b) != o.sha {
+	if len(b) > archiveLimit || checksum(b) != o.sha {
 		return nil, invalid("模板长度或 SHA256 不匹配")
 	}
 	if !o.dry {
@@ -121,6 +135,22 @@ func archive(o options) ([]byte, error) {
 	}
 	return b, nil
 }
+
+// httpArchive 为自建模板站保留显式 URL 下载，禁止重定向到其他来源。
+func httpArchive(source string) ([]byte, error) {
+	client := http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, e := client.Get(source)
+	if e != nil {
+		return nil, e
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, invalid("模板下载失败 " + resp.Status)
+	}
+	b, e := io.ReadAll(io.LimitReader(resp.Body, archiveLimit+1))
+	return b, e
+}
+
 func origin(raw string) string {
 	u, e := url.Parse(raw)
 	if e != nil || u.User != nil || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
@@ -132,6 +162,7 @@ func origin(raw string) string {
 // resolve 只解压逐项核对过的固定清单，限制累计展开量，版本不匹配立即销毁临时目录。
 func resolve(o *options, c *config) (func(), error) {
 	noop := func() {}
+	o.source = defaultSource(*o, *c)
 	remote := strings.Contains(o.source, "://")
 	if !remote {
 		if o.sha != "" || o.release != "" || c.Archive != "" || c.Template.Version != "local" {
@@ -145,6 +176,13 @@ func resolve(o *options, c *config) (func(), error) {
 		}
 		o.sha = c.Archive
 		o.release = c.Template.Version
+	}
+	if o.source == codeupSource {
+		if o.sha != "" && o.sha != officialSHA || o.release != "" && o.release != templateVersion {
+			return noop, invalid("版本或摘要与内置发布清单不符，请使用匹配的 CLI 或显式模板来源")
+		}
+		o.sha = officialSHA
+		o.release = templateVersion
 	}
 	if o.release != templateVersion || !regexp.MustCompile("^[a-f0-9]{64}$").MatchString(o.sha) {
 		return noop, invalid("远程模板需要匹配 --template-version 和 --sha256")

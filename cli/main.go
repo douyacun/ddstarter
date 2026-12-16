@@ -18,7 +18,7 @@ import (
 	"unicode"
 )
 
-const version = "1.2.1"
+const version = "1.2.2"
 const declaration = "ddstarter.yaml"
 const usage = `ddstarter version | check | doctor [--source DIR] [--targets api,admin]
 ddstarter create [ID] --module example.com/ID [--name 名称] [--targets api,admin]
@@ -31,7 +31,8 @@ ddstarter docker push --registry HOST/NAMESPACE --version TAG [--targets api,adm
 ddstarter deploy|rollback --env ENV --version TAG --yes
 ddstarter status [--env ENV]
 ddstarter pack --source DIR --output FILE
-创建或增补时可用 --api-url URL，远程模板需 --source URL --sha256 SHA --template-version 1.2.1
+创建或增补可用 --api-url URL。默认 Codeup 模板 1.2.1，--offline 仅使用缓存，--source DIR 使用本地模板。
+自建模板站需 --source URL --sha256 SHA --template-version 1.2.1
 ddstarter gen proto [--targets api,admin] [--check] [--against 旧协议目录] [--dry-run]
 ddstarter gen model [--dry-run | --apply 摘要]
 通用选项 --json --non-interactive --verbose
@@ -63,6 +64,7 @@ type options struct {
 	check                                   bool
 	against                                 string
 	source                                  string
+	offline                                 bool
 	file                                    string
 	name                                    string
 	module                                  string
@@ -212,7 +214,8 @@ func run(args []string, r *result) error {
 		fs.StringVar(&o.apiURL, "api-url", "", "")
 		fs.StringVar(&o.module, "module", "", "")
 		fs.BoolVar(&o.yes, "yes", false, "")
-		fs.StringVar(&o.source, "source", ".", "")
+		fs.StringVar(&o.source, "source", "", "")
+		fs.BoolVar(&o.offline, "offline", false, "")
 	}
 	if cmd == "create" || cmd == "doctor" {
 		fs.StringVar(&o.git, "git", "", "")
@@ -242,7 +245,7 @@ func run(args []string, r *result) error {
 	if fs.NArg() != 0 {
 		return invalid(usage)
 	}
-	if o.verbose && !strings.Contains(o.source, "://") {
+	if o.verbose && o.source != "" && !strings.Contains(o.source, "://") {
 		fmt.Fprintln(os.Stderr, "执行", cmd, "模板来源", o.source)
 	}
 	switch cmd {
@@ -319,7 +322,7 @@ func run(args []string, r *result) error {
 		c.Project.ID = "probe"
 		c.Project.Module = "example.com/probe"
 	} else if o.interactive() && o.file == "" && id == "" {
-		o.source = ask(in, "模板目录", o.source)
+		o.source = ask(in, "模板来源", defaultSource(o, c))
 		c.Project.ID = ask(in, "项目 ID", "")
 		c.Project.Name = ask(in, "显示名称", c.Project.ID)
 		c.Project.Module = ask(in, "模块前缀", "example.com/"+c.Project.ID)
@@ -336,14 +339,14 @@ func run(args []string, r *result) error {
 		c.APIURL = o.apiURL
 	}
 	normalize(&c)
+	if e := c.validate(); e != nil {
+		return e
+	}
 	cleanup, err := resolve(&o, &c)
 	if err != nil {
 		return err
 	}
 	defer cleanup()
-	if e := c.validate(); e != nil {
-		return e
-	}
 	if c.Git != "none" {
 		if _, e := exec.LookPath("git"); e != nil {
 			return e
@@ -361,7 +364,7 @@ func run(args []string, r *result) error {
 		if dir.Mode().Perm()&0222 == 0 {
 			return invalid("当前输出目录只读")
 		}
-		r.Message = fmt.Sprintf("本地模板检查通过，%d 个文件，Git 模式 %s", len(plan), c.Git)
+		r.Message = fmt.Sprintf("模板检查通过 %s，%d 个文件，Git 模式 %s", c.Template.Version, len(plan), c.Git)
 		var tools []string
 		if has(c, "api") {
 			tools = append(tools, "go")

@@ -1,10 +1,12 @@
-# DDStarter 本地 CLI 使用说明
+# DDStarter CLI 使用说明
+
+日常使用先按 [B17 安装指南](releases/1.2.2/README.md) 安装 CLI。无需克隆仓库，在项目父目录直接运行 `ddstarter create mall --module example.com/mall --yes`。下文保留从本地源码开发和测试模板的操作。
 
 容器构建与初始化见[Docker 打包与部署方案](Docker打包与部署方案.md)。创建时可选 `--deploy docker|none`。镜像、环境、状态、流水线和回退命令见 [M5 发布与回滚](M5发布与回滚.md)。
 
 [1.2.1 发布清单](releases/1.2.1/README.md)提供固定标签、源码构建方式及 SHA-256。旧版项目增补请使用创建时的 CLI 和相同版本模板。
 
-CLI 1.2.1 支持 api、admin、web、mobile、desktop 以及可选的 member、agent。Git 布局支持 mono、none 和 separate。多端组合、add、dev、build、pack 及远程校验见 [M4 多端模板使用说明](M4多端模板使用说明.md)。
+CLI 1.2.2 支持 api、admin、web、mobile、desktop 以及可选的 member、agent。Git 布局支持 mono、none 和 separate。多端组合、add、dev、build、pack 及远程校验见 [M4 多端模板使用说明](M4多端模板使用说明.md)。
 
 选择 api 和 agent 时生成对应身份的项目配置与部署清单，不复制引擎源码。统一维护仓库生成 API 协议时同步更新 agent_go/gen。生成项目会按目标裁剪开发指南。
 
@@ -64,7 +66,7 @@ cd mall
 
 ## 协议生成
 
-CLI 1.2.1 从项目根目录调用 Buf，仓库已包含生成源码，普通编译无需重新安装插件。重生成前将以下工具安装在 CLI 同目录或放入 PATH。使用管理端时先在 `admin_react/` 执行 `pnpm install --frozen-lockfile`，CLI 会使用本地 protoc-gen-es 2.5.1。
+CLI 1.2.2 从项目根目录调用 Buf，仓库已包含生成源码，普通编译无需重新安装插件。重生成前将以下工具安装在 CLI 同目录或放入 PATH。使用管理端时先在 `admin_react/` 执行 `pnpm install --frozen-lockfile`，CLI 会使用本地 protoc-gen-es 2.5.1。
 
 ~~~sh
 export GOBIN="$(dirname "$starter")"

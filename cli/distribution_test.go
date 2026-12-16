@@ -1,0 +1,84 @@
+package main
+
+import (
+	"archive/tar"
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// TestCodeupSnapshot 逆序构建模拟 Git 归档，证明输出只取清单内容且与本地打包顺序一致。
+func TestCodeupSnapshot(t *testing.T) {
+	src := testRoot(t)
+	var raw bytes.Buffer
+	w := tar.NewWriter(&raw)
+	paths := strings.Fields(manifest)
+	for i := len(paths) - 1; i >= 0; i-- {
+		b, err := read(src, paths[i])
+		must(t, err)
+		must(t, w.WriteHeader(&tar.Header{Name: paths[i], Size: int64(len(b)), Mode: 0644}))
+		_, err = w.Write(b)
+		must(t, err)
+	}
+	must(t, w.WriteHeader(&tar.Header{Name: "cli/main.go", Mode: 0644}))
+	must(t, w.Close())
+	zip, err := templateFromTar(raw.Bytes())
+	must(t, err)
+	must(t, pack(options{source: src, output: "local.zip"}, &result{}))
+	local, err := os.ReadFile("local.zip")
+	must(t, err)
+	if !bytes.Equal(zip, local) {
+		t.Fatal("归档与本地 ZIP 不同")
+	}
+	if _, err = templateFromTar(raw.Bytes()[:512]); err == nil {
+		t.Fatal("接受了截断归档")
+	}
+	for _, kind := range []byte{tar.TypeSymlink, tar.TypeReg} {
+		raw.Reset()
+		w = tar.NewWriter(&raw)
+		for _, k := range []byte{kind, tar.TypeReg} {
+			must(t, w.WriteHeader(&tar.Header{Name: paths[0], Typeflag: k, Mode: 0644}))
+		}
+		must(t, w.Close())
+		if _, err = templateFromTar(raw.Bytes()); err == nil || !strings.Contains(err.Error(), "条目无效") {
+			t.Fatalf("未拒绝重复路径或链接 %v", err)
+		}
+	}
+}
+
+// TestDistributionPins 验证版本或摘要冲突在联网前被拒绝。离线缓存损坏不得尝试重新下载。
+func TestDistributionPins(t *testing.T) {
+	testRoot(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PATH", t.TempDir())
+	c := config{}
+	c.Template.Version = "local"
+	if defaultSource(options{}, c) != codeupSource {
+		t.Fatal("工作区外应默认使用固定发布源")
+	}
+	must(t, os.Mkdir("cli", 0700))
+	must(t, os.WriteFile("cli/files.txt", nil, 0600))
+	if defaultSource(options{}, c) != "." || defaultSource(options{release: templateVersion}, c) != codeupSource {
+		t.Fatal("本地来源选择错误")
+	}
+	for _, o := range []options{{release: "0.0.1"}, {sha: strings.Repeat("0", 64)}} {
+		_, err := resolve(&o, &c)
+		expectCode(t, err, 2)
+	}
+	cache := filepath.Join(home, ".ddstarter/cache/templates", officialSHA+".zip")
+	must(t, os.MkdirAll(filepath.Dir(cache), 0700))
+	for _, corrupt := range []bool{false, true} {
+		if corrupt {
+			must(t, os.WriteFile(cache, []byte("bad"), 0600))
+		}
+		o := options{release: templateVersion, offline: true}
+		_, err := resolve(&o, &c)
+		expectCode(t, err, 2)
+		if !strings.Contains(err.Error(), "离线") {
+			t.Fatal(err)
+		}
+	}
+}

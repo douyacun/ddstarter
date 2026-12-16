@@ -1,0 +1,56 @@
+#!/bin/sh
+# 发布后用真实 Codeup 只读标签验证。所有版本入口、模板缓存和项目都放在临时目录。
+set -eu
+repo=git@codeup.aliyun.com:601282d657a5c7b95a42b958/douyacun/ddstarter.git
+base=$(cd "$(dirname "$0")/.." && pwd)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/ddstarter-verify.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+cd "$tmp"
+git archive --remote="$repo" refs/tags/cli/v1.2.2 scripts/install.sh >installer.tar
+tar -xf installer.tar scripts/install.sh
+cmp scripts/install.sh "$base/scripts/install.sh"
+prefix="$tmp/test prefix"
+install_cli() { sh scripts/install.sh --prefix "$prefix" "$@"; }
+reject() {
+  if "$@"; then echo '本应拒绝的操作成功了' >&2; exit 1; fi
+}
+# 先做无缓存安装，再切换两个真实版本，确认重复安装不会覆盖回退记录。
+install_cli
+cli="$prefix/bin/ddstarter"
+"$cli" version | grep -F 'ddstarter 1.2.2 '
+reject install_cli --version 9.9.9
+install_cli --version 1.2.1
+install_cli --offline --version 1.2.1
+install_cli --rollback
+"$cli" version | grep -F 'ddstarter 1.2.2 '
+printf 'bad' >>"$prefix/lib/ddstarter/1.2.1/ddstarter"
+reject install_cli --rollback
+"$cli" version | grep -F 'ddstarter 1.2.2 '
+
+# 首次预览不写缓存。实际生成后切断 Git 网络，校验缓存创建、补端和摘要拒绝。
+export HOME="$tmp/home"
+mkdir "$HOME"
+sha=$(awk '$2=="template-1.2.1.zip"{print $1}' "$base/docs/releases/1.2.1/SHA256SUMS")
+cache=$HOME/.ddstarter/cache/templates/$sha.zip
+reject "$cli" doctor --offline
+reject "$cli" create nope --targets web --template-version 1.2.2 --yes
+reject "$cli" create nope --targets web --sha256 "$(printf '%064d' 0)" --yes
+test ! -e nope
+"$cli" create sample --module example.org/sample --git none --dry-run --json >preview.json
+test ! -e sample
+test ! -e "$cache"
+"$cli" create sample --module example.org/sample --git none --template-version 1.2.1 --yes
+test -f "$cache"
+grep -Fq "$sha" sample/ddstarter.yaml
+(
+  export GIT_SSH_COMMAND=false
+  (cd sample && "$cli" add web --offline --yes && "$cli" check)
+  "$cli" create cached --targets web --git none --yes
+  echo invalid >"$cache"
+  reject "$cli" create broken --targets web --offline --git none --yes
+  test ! -e broken
+)
+"$cli" doctor --targets api
+"$cli" doctor --targets api --offline
+echo '通过 Codeup 安装、回退和模板缓存验证'

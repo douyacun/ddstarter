@@ -1,0 +1,103 @@
+#!/bin/sh
+# 使用 Codeup 的固定标签和已验收二进制摘要。先在临时目录构建，校验通过才切换用户入口。
+set -eu
+umask 077
+repo=git@codeup.aliyun.com:601282d657a5c7b95a42b958/douyacun/ddstarter.git
+prefix=$HOME/.local
+version=1.2.2
+offline=no
+rollback=no
+selected=no
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+usage() { echo '用法 sh scripts/install.sh [--prefix 绝对路径] [--version 1.2.2|1.2.1 | --rollback] [--offline]'; }
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --prefix) [ "$#" -ge 2 ] || fail '缺少安装目录'; prefix=$2; shift;;
+    --version) [ "$#" -ge 2 ] || fail '缺少版本'; version=$2; selected=yes; shift;;
+    --rollback) rollback=yes; offline=yes;;
+    --offline) offline=yes;;
+    --help|-h) usage; exit 0;;
+    *) usage >&2; exit 2;;
+  esac
+  shift
+done
+case "$prefix" in /*) ;; *) fail '安装目录必须是绝对路径';; esac
+if [ "$rollback" = yes ] && [ "$selected" = yes ]; then fail '回退与指定版本不能同时使用'; fi
+case "$(uname -s)-$(uname -m)" in
+  Darwin-arm64) platform=darwin-arm64;;
+  Linux-x86_64) platform=linux-amd64;;
+  Linux-aarch64|Linux-arm64) platform=linux-arm64;;
+  *) fail '该平台没有已验证的 CLI 摘要';;
+esac
+
+root=$prefix/lib/ddstarter
+entry=$prefix/bin/ddstarter
+mkdir -p "$root" "$prefix/bin"
+mkdir "$root/lock" 2>/dev/null || fail "请检查安装目录权限或是否有其他安装任务 $root/lock"
+work=
+cleanup() {
+  if [ -n "$work" ]; then rm -rf "$work"; fi
+  rm -f "$prefix/bin/.ddstarter-$$"
+  rmdir "$root/lock"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+work=$(mktemp -d "$root/.install.XXXXXXXX")
+if [ "$rollback" = yes ]; then
+  [ -f "$root/previous" ] || fail '尚无上一个成功安装的版本'
+  version=$(cat "$root/previous")
+fi
+
+# 摘要随安装入口固定，不能拿同一次下载的未核验内容替代。
+case "$version/$platform" in
+  1.2.1/darwin-arm64) expected=a61fda8f872a61d00222be370d848aca0f1430bcf7dc5b1d872f730004ac5bf6;;
+  1.2.1/linux-amd64) expected=fac251a4c14f9b8dfb992db77e7fb0169040177c1c68e96d1b7580c6616cb6d9;;
+  1.2.1/linux-arm64) expected=1719cc7887ee68d95ce3566280b900d6d965c3d8dec044a8cdbe6220cfd829ad;;
+  1.2.2/darwin-arm64) expected=f8c576d197f7b0779efe82e8b7bdf7064bae4b136892db7ddced1cf23260d8cd;;
+  1.2.2/linux-amd64) expected=f782cde3d67925b3745ee23710a0fc615f8c2a4ec222403752f602b08d9f3d8f;;
+  1.2.2/linux-arm64) expected=5441836f8baa817b73849c6d53ba5620d5ec551494ada21d7731514fd9882104;;
+  *) fail '所选版本不在发行清单中';;
+esac
+digest() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'
+  else shasum -a 256 "$1" | awk '{print $1}'; fi
+}
+current=
+if [ -L "$entry" ]; then
+  target=$(readlink "$entry")
+  case "$target" in
+    "$root"/1.2.1/ddstarter|"$root"/1.2.2/ddstarter) current=$(basename "$(dirname "$target")");;
+    *) fail "保留非本安装器管理的链接 $entry";;
+  esac
+elif [ -e "$entry" ]; then
+  fail "已有同名程序，请选择其他 --prefix $entry"
+fi
+
+bin=$root/$version/ddstarter
+if [ -e "$bin" ] || [ -L "$bin" ]; then
+  [ -f "$bin" ] && [ ! -L "$bin" ] && [ -x "$bin" ] && [ "$(digest "$bin")" = "$expected" ] || fail "已安装版本校验失败，请核对 $bin"
+else
+  [ "$offline" = no ] || fail '离线模式下未找到指定版本'
+  # 只取标准库 CLI 源码。关闭工作区、依赖下载和 VCS 注入，确保跨目录构建仍能复现发行摘要。
+  export GOWORK=off GOENV=off GOFLAGS='' GOTOOLCHAIN=local CGO_ENABLED=0 GOPROXY=off
+  [ "$(go env GOVERSION)" = go1.27.5 ] || fail '按正式发行参数构建需要本机 Go 1.27.5'
+  git archive --remote="$repo" --format=tar "refs/tags/cli/v$version" cli >"$work/cli.tar" || fail '无法下载 CLI，请核对 Codeup SSH 读权限和版本标签'
+  tar -xf "$work/cli.tar" -C "$work" cli
+  (cd "$work/cli" && go build -mod=readonly -buildvcs=false -trimpath -ldflags '-s -w' -o "$work/ddstarter" .)
+  [ "$(digest "$work/ddstarter")" = "$expected" ] || fail 'CLI 的 SHA-256 与发布清单不符，未切换版本'
+  mkdir -p "$root/$version"
+  mv "$work/ddstarter" "$bin"
+fi
+
+# 从独立空目录运行版本检查，避免当前项目的声明干扰安装。重复安装不覆盖上一次回退记录。
+(cd "$work" && "$bin" version)
+if [ "$current" != "$version" ]; then
+  ln -s "$bin" "$prefix/bin/.ddstarter-$$"
+  if [ -n "$current" ]; then
+    printf '%s\n' "$current" >"$work/previous"
+    mv -f "$work/previous" "$root/previous"
+  fi
+  mv -f "$prefix/bin/.ddstarter-$$" "$entry"
+fi
+echo "已启用 $entry"
+case ":${PATH:-}:" in *:"$prefix/bin":*) ;; *) echo "请将 $prefix/bin 加入 PATH";; esac

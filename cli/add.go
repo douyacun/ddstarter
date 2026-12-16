@@ -58,6 +58,10 @@ func add(id string, o options, r *result) error {
 	if id == "" {
 		return invalid("请指定增补目标")
 	}
+	// 本地项目没有发行包摘要，不能偷偷切换为官方远程版本。
+	if old.Archive == "" && o.source == "" {
+		return invalid("本地项目增补请使用 --source 指定原模板目录")
+	}
 	cleanup, e := resolve(&o, &old)
 	if e != nil {
 		return e
