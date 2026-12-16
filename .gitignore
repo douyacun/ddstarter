@@ -1,4 +1,2 @@
-.idea
-*/.DS_store
-.DS_store
-/vendor
+.DS_Store
+.idea/
