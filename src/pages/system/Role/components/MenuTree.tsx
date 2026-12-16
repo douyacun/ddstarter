@@ -1,92 +1,388 @@
-import React, { useState, useEffect } from 'react';
-import { Tree } from 'antd';
-import { fetchMenu } from '@/services/system/menu';
-import { convertTreeData } from '@/utils/util';
+import { DownOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons';
+import {
+  Button,
+  Checkbox,
+  Empty,
+  Flex,
+  Grid,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Typography,
+  theme,
+} from 'antd';
+import { useState } from 'react';
+import {
+  bulkPages,
+  flatten,
+  type Grant,
+  permissionRows,
+  toggleGrant,
+} from '../permissions';
 
-type MenuTreeProps = {
-  value?: API.RoleMenu[];
-  onChange?: (value: API.RoleMenu[]) => void;
+type Props = {
+  roots: Grant[];
+  selected: Set<string>;
+  onChange: (next: Set<string>) => void;
 };
 
-const MenuTree: React.FC<MenuTreeProps> = (props: MenuTreeProps) => {
-  const [data, setData] = useState<API.TreeItem[]>([]);
-  const [checkedKeys, setCheckedKeys] = useState<React.Key[]>([]);
-  const [expandedKeys, setExpandedKeys] = useState<React.Key[]>([]);
-
-  useEffect(() => {
-    fetchMenu({status: 1}).then((res) => {
-      if (res.data) {
-        setData(convertTreeData(res.data));
-        setExpandedKeys(res.data.map((v) => v.id!));
-      }
-    });
-  }, []);
-
-  useEffect(() => {
-    if (props.value) {
-      setCheckedKeys(props.value.map((item) => item.menu_id!));
-    } else {
-      setCheckedKeys([]);
-    }
-  }, [props.value]);
-
-  const convertTreeDataToTreeNode = (items: API.TreeItem[]) => {
-    return items.map((item) => {
-      return (
-        <Tree.TreeNode
-          selectable={false}
-          isLeaf={item.children && item.children.length > 0 ? false : true}
-          key={item.key}
-          title={item.title}
-        >
-          {item.children && convertTreeDataToTreeNode(item.children)}
-        </Tree.TreeNode>
-      );
-    });
-  };
-
-  const handleCheck = (
-    keys: React.Key[] | { checked: React.Key[]; halfChecked: React.Key[] },
-  ): void => {
-    let iCheckedKeys: React.Key[] = [];
-    if (Array.isArray(keys)) {
-      iCheckedKeys = keys;
-    } else {
-      iCheckedKeys = keys.checked;
-    }
-
-    setCheckedKeys(iCheckedKeys.map((item) => item.toString()));
-    if (props.onChange) {
-      props.onChange(
-        iCheckedKeys.map((item) => {
-          return {menu_id: item.toString()};
-        }),
-      );
-    }
-  };
-
-  return (
-    <div
-      style={{
-        width: '100%',
-        maxHeight: 280,
-        overflowY: 'scroll',
-        border: '1px solid #f0f0f0',
-        padding: '15px 30px',
-      }}
-    >
-      <Tree
-        checkable
-        selectable={false}
-        checkedKeys={checkedKeys}
-        expandedKeys={expandedKeys}
-        onExpand={(keys: React.Key[]) => setExpandedKeys(keys)}
-        onCheck={handleCheck}
-      >
-        {convertTreeDataToTreeNode(data)}
-      </Tree>
-    </div>
+export default function MenuTree({ roots, selected, onChange }: Props) {
+  const { token } = theme.useToken();
+  const [modal, holder] = Modal.useModal();
+  const [query, setQuery] = useState('');
+  const [only, setOnly] = useState(false);
+  const [scope, setScope] = useState('');
+  const [closed, setClosed] = useState<string[]>([]);
+  const wide = Grid.useBreakpoint().md;
+  const has = (node: Grant) => selected.has(node.id);
+  const all = flatten(roots);
+  const pages = all.filter((n) => n.kind === 'page' && has(n));
+  const actions = all.filter((n) => n.kind === 'action' && has(n));
+  const missing = all.filter(
+    (n) => has(n) && n.parents.some((id) => !selected.has(id)),
   );
-};
-
-export default MenuTree;
+  const keyword = query.trim().toLowerCase();
+  const visible = (n: Grant) =>
+    (!only || has(n)) && n.label.toLowerCase().includes(keyword);
+  const groups = roots
+    .filter((root) => !scope || root.id === scope)
+    .map((root) => ({
+      root,
+      rows: permissionRows(root, visible),
+    }))
+    .filter((g) => g.rows.length);
+  const options = [
+    { value: '', label: '全部模块' },
+    ...roots.map((n) => ({ value: n.id, label: n.name })),
+  ];
+  const change = (n: Grant, checked: boolean, clearModule = false) => {
+    // 撤销批选仅移除对应页面和依赖操作；清空模块才包括单独授权。
+    const next =
+      n.kind === 'module' && !checked && !clearModule
+        ? bulkPages(flatten([n])).reduce(
+            (ids, page) => toggleGrant(all, ids, page, false),
+            selected,
+          )
+        : toggleGrant(all, selected, n, checked);
+    const bundled = all.filter(
+      (item) =>
+        item.kind !== 'action' &&
+        item.hasWrite &&
+        (item.kind === 'page' || n.parents[n.parents.length - 1] === item.id) &&
+        next.has(item.id) &&
+        !has(item),
+    );
+    if (checked && bundled.length) {
+      modal.confirm({
+        title: '此授权包含写入操作',
+        content: bundled.map((page) => (
+          <p key={page.id}>{page.label} 的访问和写入权限会一并授予。</p>
+        )),
+        okText: '确认授权',
+        cancelText: '取消',
+        onOk: () => onChange(next),
+      });
+      return;
+    }
+    const removed = all.filter(
+      (item) => has(item) && !next.has(item.id) && item.kind !== 'module',
+    );
+    if (
+      !checked &&
+      (n.kind === 'module' || removed.some((item) => item.id !== n.id))
+    ) {
+      modal.confirm({
+        title: `确认取消「${n.name}」的授权？`,
+        content: (
+          <div style={{ maxHeight: '40vh', overflow: 'auto' }}>
+            {removed.map((item) => (
+              <div key={item.id}>{item.label}</div>
+            ))}
+          </div>
+        ),
+        okText: '取消授权',
+        cancelText: '保留',
+        okButtonProps: { danger: true },
+        onOk: () => onChange(next),
+      });
+    } else onChange(next);
+  };
+  const line = `1px solid ${token.colorBorderSecondary}`;
+  const expanded = groups.some(({ root }) => !closed.includes(root.id));
+  return (
+    <>
+      {holder}
+      <Flex wrap gap={12} align="center" justify="space-between">
+        <Typography.Text strong>权限配置</Typography.Text>
+        <Typography.Text type="secondary" aria-live="polite">
+          已选 {pages.length} 个页面 · {actions.length} 项操作
+        </Typography.Text>
+      </Flex>
+      <Flex
+        wrap
+        gap={12}
+        align="center"
+        justify="space-between"
+        style={{ marginBlock: 12 }}
+      >
+        <Input
+          value={query}
+          allowClear
+          aria-label="搜索权限"
+          prefix={<SearchOutlined />}
+          placeholder="搜索模块、页面或操作"
+          style={{ flex: wide ? '1 1 220px' : '1 1 100%' }}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setScope('');
+            setClosed([]);
+          }}
+        />
+        <Checkbox
+          checked={only}
+          onChange={(e) => {
+            setOnly(e.target.checked);
+            setClosed([]);
+          }}
+        >
+          仅看已选
+        </Checkbox>
+        <Button
+          type="link"
+          onClick={() =>
+            setClosed(expanded ? groups.map((g) => g.root.id) : [])
+          }
+        >
+          {expanded ? '全部收起' : '全部展开'}
+        </Button>
+      </Flex>
+      {missing.length > 0 && (
+        <Typography.Paragraph type="warning">
+          历史授权缺少上级入口，请核对后重新勾选：
+          {missing.map((n) => n.label).join('、')}
+        </Typography.Paragraph>
+      )}
+      {!wide && (
+        <Select
+          aria-label="选择模块"
+          style={{ width: '100%', marginBottom: 8 }}
+          value={scope}
+          options={options}
+          onChange={(v) => {
+            setScope(v);
+            setQuery('');
+            setClosed([]);
+          }}
+        />
+      )}
+      <div
+        style={{
+          display: 'flex',
+          border: line,
+          borderRadius: token.borderRadiusLG,
+          overflow: 'hidden',
+        }}
+      >
+        {wide && (
+          <nav
+            aria-label="权限模块"
+            style={{
+              width: 174,
+              flexShrink: 0,
+              borderRight: line,
+              padding: 8,
+              overflowY: 'auto',
+              maxHeight: '54vh',
+            }}
+          >
+            {options.map((o) => (
+              <Button
+                block
+                key={o.value}
+                type="text"
+                aria-pressed={scope === o.value}
+                style={{
+                  justifyContent: 'start',
+                  height: 'auto',
+                  minHeight: 36,
+                  whiteSpace: 'normal',
+                  textAlign: 'left',
+                  ...(scope === o.value
+                    ? {
+                        background: token.colorPrimaryBg,
+                        color: token.colorPrimaryText,
+                      }
+                    : {}),
+                }}
+                onClick={() => {
+                  setScope(o.value);
+                  setClosed([]);
+                  setQuery('');
+                }}
+              >
+                {o.label}
+              </Button>
+            ))}
+          </nav>
+        )}
+        <div
+          key={`${scope}:${query}:${only}`}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            maxHeight: wide ? '54vh' : undefined,
+            overflowY: 'auto',
+            overflowWrap: 'anywhere',
+          }}
+        >
+          {!groups.length && (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={only ? '没有符合条件的已选权限' : '没有匹配的权限'}
+            />
+          )}
+          {groups.map(({ root, rows }) => {
+            const collapsed = closed.includes(root.id);
+            const group = root.kind === 'module';
+            const members = flatten([root]);
+            const eligible = bulkPages(members);
+            const checked =
+              eligible.length > 0 &&
+              eligible.every(
+                (n) => has(n) && n.parents.every((id) => selected.has(id)),
+              );
+            const some = members.some(has);
+            const bulk = group && !keyword && !only;
+            return (
+              <section key={root.id} style={{ borderBottom: line }}>
+                <Flex
+                  align="center"
+                  gap={8}
+                  wrap
+                  style={{
+                    padding: '8px 12px',
+                    background: token.colorFillQuaternary,
+                  }}
+                >
+                  <Button
+                    size="small"
+                    type="text"
+                    aria-label={(collapsed ? '展开' : '收起') + root.name}
+                    aria-expanded={!collapsed}
+                    icon={collapsed ? <RightOutlined /> : <DownOutlined />}
+                    onClick={() =>
+                      setClosed(
+                        collapsed
+                          ? closed.filter((id) => id !== root.id)
+                          : [...closed, root.id],
+                      )
+                    }
+                  />
+                  {group ? (
+                    <Typography.Text strong>{root.name}</Typography.Text>
+                  ) : (
+                    <Checkbox
+                      checked={has(root)}
+                      onChange={(e) => change(root, e.target.checked)}
+                    >
+                      <strong>{root.name}</strong>
+                      {root.hasWrite && (
+                        <Typography.Text
+                          type="warning"
+                          style={{ whiteSpace: 'nowrap' }}
+                        >
+                          （含写入）
+                        </Typography.Text>
+                      )}
+                    </Checkbox>
+                  )}
+                  {bulk && eligible.length > 0 && (
+                    <Checkbox
+                      style={{ marginInlineStart: 'auto' }}
+                      checked={checked}
+                      indeterminate={eligible.some(has) && !checked}
+                      onChange={(e) => change(root, e.target.checked)}
+                    >
+                      全选只读页面
+                    </Checkbox>
+                  )}
+                  {bulk && some && (
+                    <Button
+                      size="small"
+                      type="link"
+                      danger
+                      onClick={() => change(root, false, true)}
+                    >
+                      清空模块
+                    </Button>
+                  )}
+                </Flex>
+                {!collapsed &&
+                  rows.map(({ owner: row, buttons }) => {
+                    if (!group && !buttons.length) return null;
+                    return (
+                      <Flex
+                        key={row.id}
+                        vertical={!wide}
+                        gap={12}
+                        align={wide ? 'start' : undefined}
+                        style={{ padding: '14px 18px', borderTop: line }}
+                      >
+                        {row.kind === 'module' && (
+                          <Typography.Text
+                            strong
+                            style={{ flex: wide ? '0 0 184px' : undefined }}
+                          >
+                            {row.id === root.id
+                              ? '模块操作'
+                              : row.label + ' · 操作'}
+                          </Typography.Text>
+                        )}
+                        {group && row.kind === 'page' && (
+                          <Checkbox
+                            style={{ flex: wide ? '0 0 184px' : undefined }}
+                            checked={has(row)}
+                            onChange={(e) => change(row, e.target.checked)}
+                          >
+                            {row.parents.length === 1 ? row.name : row.label}
+                            {row.hasWrite && (
+                              <Typography.Text
+                                type="warning"
+                                style={{ whiteSpace: 'nowrap' }}
+                              >
+                                （含写入）
+                              </Typography.Text>
+                            )}
+                          </Checkbox>
+                        )}
+                        <Space wrap size={[16, 10]}>
+                          {buttons.map((action) => (
+                            <Checkbox
+                              key={action.id}
+                              checked={has(action)}
+                              onChange={(e) => change(action, e.target.checked)}
+                            >
+                              {action.name}
+                            </Checkbox>
+                          ))}
+                          {!row.children.length && group && !row.hasWrite && (
+                            <Typography.Text type="secondary">
+                              仅页面访问
+                            </Typography.Text>
+                          )}
+                        </Space>
+                      </Flex>
+                    );
+                  })}
+              </section>
+            );
+          })}
+        </div>
+      </div>
+      <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
+        批量勾选仅包含只读页面。含写入的页面需单独确认，普通操作会补选上级入口。
+      </Typography.Paragraph>
+    </>
+  );
+}

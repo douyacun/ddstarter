@@ -74,6 +74,7 @@ export const errorConfig: RequestConfig = {
           }
         }
       } else if (error.response) {
+        if (['ROLE_VERSION_CONFLICT', 'ROLE_CODE_EXISTS'].includes(error.response.data?.errorName)) return;
         // Axios 的错误
         // 请求成功发出且服务器也响应了状态码，但状态代码超出了 2xx 的范围
         message.error(`Response status:${error.response.status}`);

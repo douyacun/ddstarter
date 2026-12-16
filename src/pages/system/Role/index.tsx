@@ -1,14 +1,17 @@
-import { PageContainer } from '@ant-design/pro-components';
-import React, { useRef, useReducer } from 'react';
-import { useIntl } from 'umi';
-import type { ProColumns, ActionType } from '@ant-design/pro-components';
-import { ProTable } from '@ant-design/pro-components';
-import { Space, Tag, message } from 'antd';
-import { fetchRole, delRole } from '@/services/system/role';
+import { CopyOutlined } from '@ant-design/icons';
+import type { ActionType, ProColumns } from '@ant-design/pro-components';
+import { PageContainer, ProTable } from '@ant-design/pro-components';
+import { Button, Space, Tag, Tooltip } from 'antd';
+import React, { useReducer, useRef } from 'react';
+import { useIntl, useMatch, useModel } from 'umi';
+import { AddButton, DelIconButton, EditIconButton } from '@/components/Button';
+import { delRole, fetchRole } from '@/services/system/role';
+import { showPolicyResult } from '../policyFeedback';
 import RoleModal from './components/SaveForm';
-import { AddButton, EditIconButton, DelIconButton } from '@/components/Button';
+import { isBuiltinAdmin } from './permissions';
 
 enum ActionTypeEnum {
+  COPY,
   ADD,
   EDIT,
   CANCEL,
@@ -23,10 +26,17 @@ interface State {
   visible: boolean;
   title: string;
   id?: number;
+  copy?: boolean;
 }
 
 const Role: React.FC = () => {
   const intl = useIntl();
+  const { initialState } = useModel('@@initialState');
+  const match = useMatch(window.location.pathname);
+  const routeCode = initialState?.routePathCodeMap?.[match?.pathname ?? ''];
+  const canAdd =
+    !!routeCode &&
+    Object.hasOwn(initialState?.flatMenus ?? {}, routeCode + '.add');
   const actionRef = useRef<ActionType>(null);
   const addTitle = intl.formatMessage({ id: 'pages.system.role.add' });
   const editTitle = intl.formatMessage({ id: 'pages.system.role.edit' });
@@ -35,6 +45,13 @@ const Role: React.FC = () => {
   const [state, dispatch] = useReducer(
     (pre: State, action: Action) => {
       switch (action.type) {
+        case ActionTypeEnum.COPY:
+          return {
+            visible: true,
+            title: '复制角色',
+            id: action.payload?.id,
+            copy: true,
+          };
         case ActionTypeEnum.ADD:
           return {
             visible: true,
@@ -89,8 +106,12 @@ const Role: React.FC = () => {
         return (
           <Tag color={status === 1 ? 'success' : 'error'}>
             {status === 1
-              ? intl.formatMessage({ id: 'pages.system.role.form.status.enabled' })
-              : intl.formatMessage({ id: 'pages.system.role.form.status.disabled' })}
+              ? intl.formatMessage({
+                  id: 'pages.system.role.form.status.enabled',
+                })
+              : intl.formatMessage({
+                  id: 'pages.system.role.form.status.disabled',
+                })}
           </Tag>
         );
       },
@@ -124,6 +145,18 @@ const Role: React.FC = () => {
               dispatch({ type: ActionTypeEnum.EDIT, payload: record });
             }}
           />
+          {canAdd && !isBuiltinAdmin(record) && (
+            <Tooltip title="复制角色">
+              <Button
+                type="text"
+                aria-label="复制角色"
+                icon={<CopyOutlined />}
+                onClick={() =>
+                  dispatch({ type: ActionTypeEnum.COPY, payload: record })
+                }
+              />
+            </Tooltip>
+          )}
           <DelIconButton
             key="delete"
             code="delete"
@@ -131,7 +164,12 @@ const Role: React.FC = () => {
             onConfirm={async () => {
               const res = await delRole(record.id!);
               if (res.success) {
-                message.success(intl.formatMessage({ id: 'component.message.success.delete' }));
+                showPolicyResult(
+                  res.data,
+                  intl.formatMessage({
+                    id: 'component.message.success.delete',
+                  }),
+                );
                 actionRef.current?.reload();
               }
             }}
@@ -158,7 +196,7 @@ const Role: React.FC = () => {
           fullScreen: true,
           reload: true,
         }}
-        scroll={{ x: 'max-content'}}
+        scroll={{ x: 'max-content' }}
         dateFormatter="string"
         toolBarRender={() => [
           <AddButton
@@ -171,18 +209,21 @@ const Role: React.FC = () => {
         ]}
       />
 
-      <RoleModal
-        visible={state.visible}
-        title={state.title}
-        id={state.id}
-        onCancel={() => {
-          dispatch({ type: ActionTypeEnum.CANCEL });
-        }}
-        onSuccess={() => {
-          dispatch({ type: ActionTypeEnum.CANCEL });
-          actionRef.current?.reload();
-        }}
-      />
+      {state.visible && (
+        <RoleModal
+          copy={state.copy}
+          visible={state.visible}
+          title={state.title}
+          id={state.id}
+          onCancel={() => {
+            dispatch({ type: ActionTypeEnum.CANCEL });
+          }}
+          onSuccess={() => {
+            dispatch({ type: ActionTypeEnum.CANCEL });
+            actionRef.current?.reload();
+          }}
+        />
+      )}
     </PageContainer>
   );
 };

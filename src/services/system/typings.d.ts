@@ -33,6 +33,7 @@ declare namespace API {
   };
 
   type Menu = {
+    has_write?: boolean;
     /** Child menus */
     children?: Menu[];
     /** Code of menu (unique for each level) */
@@ -83,6 +84,8 @@ declare namespace API {
   };
 
   type Role = {
+    version?: string;
+    account_count?: number;
     /** Code of role (unique) */
     code?: string;
     /** Create time */

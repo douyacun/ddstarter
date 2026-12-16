@@ -1,8 +1,9 @@
+import { showPolicyResult } from '../policyFeedback';
 import { PageContainer } from '@ant-design/pro-components';
 import React, { useRef, useReducer } from 'react';
 import type { ProColumns, ActionType } from '@ant-design/pro-components';
 import { ProTable } from '@ant-design/pro-components';
-import { Space, Tag, message } from 'antd';
+import { Space, Tag } from 'antd';
 import { useIntl } from 'umi';
 import { fetchMenu, delMenu } from '@/services/system/menu';
 import MenuModal from './components/SaveForm';
@@ -169,7 +170,7 @@ const Menu: React.FC = () => {
             onConfirm={async () => {
               const res = await delMenu(record.id!);
               if (res.success) {
-                message.success(intl.formatMessage({ id: 'component.message.success.delete' }));
+                showPolicyResult(res.data, intl.formatMessage({ id: 'component.message.success.delete' }));
                 actionRef.current?.reload();
               }
             }}
