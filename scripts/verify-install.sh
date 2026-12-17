@@ -7,7 +7,7 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/ddstarter-verify.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 cd "$tmp"
-git archive --remote="$repo" refs/tags/cli/v1.3.0 scripts/install.sh >installer.tar
+git archive --remote="$repo" refs/tags/cli/v1.3.1 scripts/install.sh >installer.tar
 tar -xf installer.tar scripts/install.sh
 cmp scripts/install.sh "$base/scripts/install.sh"
 prefix="$tmp/test prefix"
@@ -18,15 +18,22 @@ reject() {
 # 先做无缓存安装，再切换两个真实版本，确认重复安装不会覆盖回退记录。
 install_cli
 cli="$prefix/bin/ddstarter"
-"$cli" version | grep -F 'ddstarter 1.3.0 '
+"$cli" version | grep -F 'ddstarter 1.3.1 '
+# 确认安装入口指向新版，并且两种帮助调用均不触发交互或模板下载。
+"$cli" help create >help.txt
+"$cli" create --help >create-help.txt
+cmp help.txt create-help.txt
+grep -Fq -- '--platforms' help.txt
+grep -Fq -- '--template-version' help.txt
 reject install_cli --version 9.9.9
-install_cli --version 1.2.2
-install_cli --offline --version 1.2.2
+install_cli --version 1.3.0
+install_cli --offline --version 1.3.0
+"$cli" version | grep -F 'ddstarter 1.3.0 '
 install_cli --rollback
-"$cli" version | grep -F 'ddstarter 1.3.0 '
-printf 'bad' >>"$prefix/lib/ddstarter/1.2.2/ddstarter"
+"$cli" version | grep -F 'ddstarter 1.3.1 '
+printf 'bad' >>"$prefix/lib/ddstarter/1.3.0/ddstarter"
 reject install_cli --rollback
-"$cli" version | grep -F 'ddstarter 1.3.0 '
+"$cli" version | grep -F 'ddstarter 1.3.1 '
 
 # 首次预览不写缓存。实际生成后切断 Git 网络，校验缓存创建、补端和摘要拒绝。
 export HOME="$tmp/home"
@@ -34,7 +41,7 @@ mkdir "$HOME"
 sha=$(awk '$2=="template-1.2.1.zip"{print $1}' "$base/docs/releases/1.2.1/SHA256SUMS")
 cache=$HOME/.ddstarter/cache/templates/$sha.zip
 reject "$cli" doctor --offline
-reject "$cli" create nope --targets web --template-version 1.2.2 --yes
+reject "$cli" create nope --targets web --template-version 1.3.0 --yes
 reject "$cli" create nope --targets web --sha256 "$(printf '%064d' 0)" --yes
 test ! -e nope
 "$cli" create sample --module example.org/sample --git none --dry-run --json >preview.json

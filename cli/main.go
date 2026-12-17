@@ -18,26 +18,8 @@ import (
 	"unicode"
 )
 
-const version = "1.3.0"
+const version = "1.3.1"
 const declaration = "ddstarter.yaml"
-const usage = `ddstarter version | check | doctor [--source DIR] [--targets api,admin]
-ddstarter create [ID] --module example.com/ID [--name 名称] [--targets api,admin]
-  [--source DIR] [--config FILE] [--git mono|none|separate] [--deploy docker|none] [--yes] [--dry-run]
-ddstarter add 目标 [--platforms weixin,android,ios] [--source DIR] [--yes]
-ddstarter verify [--targets api,admin,web,mobile,desktop] [--platforms weixin] [--against 旧协议目录] [--dry-run]
-ddstarter dev | build [--targets api,admin,web,mobile,desktop] [--platforms weixin]
-ddstarter infra up|down [--env local] --yes
-ddstarter docker build [--targets api,admin,web,agent] [--version TAG]
-ddstarter docker push --registry HOST/NAMESPACE --version TAG [--targets api,admin,web,agent] --yes
-ddstarter deploy|rollback --env ENV --version TAG --yes
-ddstarter status [--env ENV]
-ddstarter pack --source DIR --output FILE
-创建或增补可用 --api-url URL。默认 Codeup 模板 1.2.1，--offline 仅使用缓存，--source DIR 使用本地模板。
-自建模板站需 --source URL --sha256 SHA --template-version 1.2.1
-ddstarter gen proto [--targets api,admin] [--check] [--against 旧协议目录] [--dry-run]
-ddstarter gen model [--dry-run | --check | --apply 摘要]
-通用选项 --json --non-interactive --verbose
-项目在当前目录下按 ID 创建。`
 
 // config 描述项目身份、模板版本、生成目标和 Git 布局。
 type config struct {
@@ -176,7 +158,12 @@ func ask(in *bufio.Reader, label, def string) string {
 
 // run 分派本地检查、项目创建和生成命令，结果写入 r，错误由 main 统一处理。
 func run(args []string, r *result) error {
-	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
+	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
+		if len(args) > 1 && args[1] == "create" {
+			r.Command = "create"
+			r.Message = createUsage
+			return nil
+		}
 		r.Message = usage
 		return nil
 	}
@@ -245,11 +232,17 @@ func run(args []string, r *result) error {
 	}
 	if e := fs.Parse(args); e == flag.ErrHelp {
 		r.Message = usage
+		if cmd == "create" {
+			r.Message = createUsage
+		}
 		return nil
 	} else if e != nil {
 		return invalid(e.Error())
 	}
 	if fs.NArg() != 0 {
+		if cmd == "create" {
+			return invalid("项目 ID 必须放在选项前，且只能提供一个。请运行 ddstarter help create")
+		}
 		return invalid(usage)
 	}
 	if o.verbose && o.source != "" && !strings.Contains(o.source, "://") {
@@ -332,12 +325,7 @@ func run(args []string, r *result) error {
 		c.Project.ID = "probe"
 		c.Project.Module = "example.com/probe"
 	} else if o.interactive() && o.file == "" && id == "" {
-		o.source = ask(in, "模板来源", defaultSource(o, c))
-		c.Project.ID = ask(in, "项目 ID", "")
-		c.Project.Name = ask(in, "显示名称", c.Project.ID)
-		c.Project.Module = ask(in, "模块前缀", "example.com/"+c.Project.ID)
-		c.Targets = strings.Split(ask(in, "目标", strings.Join(c.Targets, ",")), ",")
-		c.Git = ask(in, "Git 布局", c.Git)
+		createWizard(in, &o, &c)
 	}
 	if c.Project.Name == "" {
 		c.Project.Name = c.Project.ID
