@@ -40,7 +40,7 @@ func doGetPublicKey(context.Context, *pb.GetPublicKeyRequest) (*pb.GetPublicKeyR
 	return &pb.GetPublicKeyResponse{PublicKey: sensitive.PublicKey()}, nil
 }
 
-// doGetCaptcha 分配验证码编号，图片通过兼容 HTTP 路由读取。
+// doGetCaptcha 分配验证码编号，图片通过专用 HTTP 路由读取。
 func doGetCaptcha(context.Context, *pb.GetCaptchaRequest) (*pb.GetCaptchaResponse, error) {
 	return &pb.GetCaptchaResponse{CaptchaId: captcha.NewLen(4)}, nil
 }

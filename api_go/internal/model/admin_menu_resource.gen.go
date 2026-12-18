@@ -14,8 +14,7 @@ const TableNameAdminMenuResource = "admin_menu_resource"
 type AdminMenuResource struct {
 	ID         int64     `gorm:"column:id;primaryKey;autoIncrement:true;comment:菜单资源主键" json:"id"`                                // 菜单资源主键
 	MenuID     int64     `gorm:"column:menu_id;not null;comment:引用 admin_menu.id" json:"menu_id"`                                 // 引用 admin_menu.id
-	Method     string    `gorm:"column:method;not null;comment:兼容 HTTP 请求方法" json:"method"`                                       // 兼容 HTTP 请求方法
-	Path       string    `gorm:"column:path;not null;comment:兼容路由模板，动态编号使用 :id" json:"path"`                                      // 兼容路由模板，动态编号使用 :id
+	Path       string    `gorm:"column:path;not null;comment:RPC 完整方法名，区分大小写" json:"path"`                                        // RPC 完整方法名，区分大小写
 	Permission string    `gorm:"column:permission;not null;comment:区分大小写的操作编码，空串不授予 RBAC 权限" json:"permission"`                   // 区分大小写的操作编码，空串不授予 RBAC 权限
 	CreatedAt  time.Time `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP;comment:创建时间，北京时间，精确到秒" json:"created_at"`   // 创建时间，北京时间，精确到秒
 	UpdatedAt  time.Time `gorm:"column:updated_at;not null;default:CURRENT_TIMESTAMP;comment:最后更新时间，北京时间，精确到秒" json:"updated_at"` // 最后更新时间，北京时间，精确到秒

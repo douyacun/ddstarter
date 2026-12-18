@@ -52,7 +52,7 @@ declare namespace API {
     parent_id?: number;
     /** 上级路径 */
     parent_path?: string;
-    /** 页面或兼容接口路径 */
+    /** 页面路径 */
     path?: string;
     /** 菜单扩展属性 */
     properties?: string;
@@ -79,9 +79,7 @@ declare namespace API {
     id?: number;
     /** 关联菜单编号 */
     menu_id?: number;
-    /** HTTP 方法 */
-    method?: string;
-    /** 页面或兼容接口路径 */
+    /** RPC 完整方法名 */
     path?: string;
     /** 更新时间，北京时间 */
     updated_at?: string;

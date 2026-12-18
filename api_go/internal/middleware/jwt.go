@@ -3,8 +3,6 @@ package middleware
 import (
 	"context"
 	"crypto/rand"
-	"gorm.io/gorm"
-	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -17,18 +15,18 @@ import (
 	"ddstarter/api_go/internal/utils/sensitive"
 
 	"github.com/dchest/captcha"
-	"github.com/hertz-contrib/jwt"
+	"github.com/golang-jwt/jwt/v4"
 	"github.com/pkg/errors"
+	"gorm.io/gorm"
 )
 
 type actorKey struct{}
 
-var (
-	identityKey = "admin_user_id"
-
-	// AuthMiddleware 供登录签发与两种入口的身份解析共用。
-	AuthMiddleware *jwt.HertzJWTMiddleware
-)
+// sessionClaims 保留已签发令牌的账号字段，按整数解析避免大编号丢失精度。
+type sessionClaims struct {
+	UserID int64 `json:"admin_user_id"`
+	jwt.RegisteredClaims
+}
 
 // AdminUser 携带令牌签发所需的账号编号，管理员身份须另行查库。
 type AdminUser struct {
@@ -36,32 +34,7 @@ type AdminUser struct {
 	passwordHash string
 }
 
-// NewJwtMiddleware 配置共享签发器和请求头解析器，不从查询参数读取凭据。
-func NewJwtMiddleware() {
-	// 两种入口共用令牌签发和解析，登录校验在 Authenticate 中完成。
-	var err error
-	AuthMiddleware, err = jwt.New(&jwt.HertzJWTMiddleware{
-		Realm:       "ddstarter",
-		Key:         []byte(config.App.Middleware.Jwt.Key),
-		Timeout:     24 * time.Hour,
-		MaxRefresh:  24 * time.Hour,
-		IdentityKey: identityKey,
-		TokenLookup: "header:Authorization",
-		PayloadFunc: func(data interface{}) jwt.MapClaims {
-			if v, ok := data.(*AdminUser); ok {
-				return jwt.MapClaims{
-					identityKey: v.Id, "jti": rand.Text(),
-				}
-			}
-			return jwt.MapClaims{}
-		},
-	})
-	if err != nil {
-		log.Fatal("令牌组件初始化失败：" + err.Error())
-	}
-}
-
-// Authenticate 供两个入口共用验证码、解密、账号状态和失败限制。
+// Authenticate 校验验证码、口令、账号状态和失败次数。
 func Authenticate(ctx context.Context, loginVals *pb.LoginRequest, ip string) (*AdminUser, error) {
 	// 所有环境共用真实验证码校验，避免模板保留固定通行码。
 	if !captcha.VerifyString(loginVals.CaptchaId, loginVals.CaptchaCode) {
@@ -111,7 +84,9 @@ func Authenticate(ctx context.Context, loginVals *pb.LoginRequest, ip string) (*
 
 // IssueSession 在账号锁内复核登录快照，防止重置口令与签发并发时产生未撤销的旧会话。
 func IssueSession(ctx context.Context, actor *AdminUser, ip string) (string, time.Time, error) {
-	token, expiry, err := AuthMiddleware.TokenGenerator(actor)
+	expiry := time.Now().Add(24 * time.Hour).Truncate(time.Second)
+	claims := sessionClaims{UserID: actor.Id, RegisteredClaims: jwt.RegisteredClaims{ID: rand.Text(), ExpiresAt: jwt.NewNumericDate(expiry)}}
+	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(config.App.Middleware.Jwt.Key))
 	if err != nil {
 		return "", expiry, err
 	}

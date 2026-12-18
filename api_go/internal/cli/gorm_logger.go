@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"gorm.io/gorm/logger"
@@ -34,17 +35,17 @@ func (c *CustomLogger) LogMode(level logger.LogLevel) logger.Interface {
 
 // Info 打印 info 级别日志
 func (c *CustomLogger) Info(ctx context.Context, msg string, data ...interface{}) {
-	Logger.CtxInfof(ctx, msg, data...)
+	slog.InfoContext(ctx, fmt.Sprintf(msg, data...))
 }
 
 // Warn 打印 warning 级别日志
 func (c *CustomLogger) Warn(ctx context.Context, msg string, data ...interface{}) {
-	Logger.CtxWarnf(ctx, msg, data...)
+	slog.WarnContext(ctx, fmt.Sprintf(msg, data...))
 }
 
 // Error 打印 error 级别日志
 func (c *CustomLogger) Error(ctx context.Context, msg string, data ...interface{}) {
-	Logger.CtxErrorf(ctx, msg, data...)
+	slog.ErrorContext(ctx, fmt.Sprintf(msg, data...))
 }
 
 // Trace 打印 trace 级别日志
@@ -60,24 +61,24 @@ func (c *CustomLogger) Trace(ctx context.Context, begin time.Time, fc func() (st
 		sql, rows := fc()
 		kind := fmt.Sprintf("%T", err)
 		if rows == -1 {
-			Logger.CtxErrorf(ctx, "%s [%.3fms] [rows:%v] %s\n", kind, float64(elapsed.Nanoseconds())/1e6, "-", sql)
+			slog.ErrorContext(ctx, fmt.Sprintf("%s [%.3fms] [rows:%v] %s\n", kind, float64(elapsed.Nanoseconds())/1e6, "-", sql))
 		} else {
-			Logger.CtxErrorf(ctx, "%s [%.3fms] [rows:%v] %s\n", kind, float64(elapsed.Nanoseconds())/1e6, rows, sql)
+			slog.ErrorContext(ctx, fmt.Sprintf("%s [%.3fms] [rows:%v] %s\n", kind, float64(elapsed.Nanoseconds())/1e6, rows, sql))
 		}
 	case elapsed > c.SlowThreshold && c.SlowThreshold != 0 && c.LogLevel >= logger.Warn:
 		sql, rows := fc()
 		slowLog := fmt.Sprintf("SLOW SQL >= %v", c.SlowThreshold)
 		if rows == -1 {
-			Logger.CtxWarnf(ctx, "%s [%.3fms] [rows:%v] %s\n", slowLog, float64(elapsed.Nanoseconds())/1e6, "-", sql)
+			slog.WarnContext(ctx, fmt.Sprintf("%s [%.3fms] [rows:%v] %s\n", slowLog, float64(elapsed.Nanoseconds())/1e6, "-", sql))
 		} else {
-			Logger.CtxWarnf(ctx, "%s [%.3fms] [rows:%v] %s\n", slowLog, float64(elapsed.Nanoseconds())/1e6, rows, sql)
+			slog.WarnContext(ctx, fmt.Sprintf("%s [%.3fms] [rows:%v] %s\n", slowLog, float64(elapsed.Nanoseconds())/1e6, rows, sql))
 		}
 	case c.LogLevel >= logger.Info:
 		sql, rows := fc()
 		if rows == -1 {
-			Logger.CtxInfof(ctx, "[%.3fms] [rows:%v] %s\n", float64(elapsed.Nanoseconds())/1e6, "-", sql)
+			slog.InfoContext(ctx, fmt.Sprintf("[%.3fms] [rows:%v] %s\n", float64(elapsed.Nanoseconds())/1e6, "-", sql))
 		} else {
-			Logger.CtxInfof(ctx, "[%.3fms] [rows:%v] %s\n", float64(elapsed.Nanoseconds())/1e6, rows, sql)
+			slog.InfoContext(ctx, fmt.Sprintf("[%.3fms] [rows:%v] %s\n", float64(elapsed.Nanoseconds())/1e6, rows, sql))
 		}
 	}
 }

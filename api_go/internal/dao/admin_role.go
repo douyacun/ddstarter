@@ -36,7 +36,7 @@ func (a *_adminRole) Search(ctx context.Context, uid int64, admin bool, query *p
 		return 0, nil, nil
 	}
 
-	offset, limit := pageWindow(query.Page, query.Current, query.PageSize, accountPageLimit)
+	offset, limit := pageWindow(query.Page, accountPageLimit)
 	if err = db.Offset(offset).Limit(limit).Order("created_at desc").Find(&list).Error; err != nil {
 		return 0, nil, errors.Wrapf(err, "AdminRole.Search.find")
 	}

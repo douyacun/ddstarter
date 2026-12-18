@@ -2,10 +2,10 @@ package handler
 
 import (
 	"context"
-
-	"strings"
+	"log/slog"
 
 	pb "ddstarter/api_go/gen/system/v1"
+	"ddstarter/api_go/internal/access"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
 	"ddstarter/api_go/internal/middleware"
@@ -19,7 +19,7 @@ import (
 func doListMenus(ctx context.Context, query *pb.ListMenusRequest) (*pb.ListMenusResponse, error) {
 	menuList, err := dao.AdminMenu.Search(ctx, middleware.CtxUserId(ctx), middleware.CtxIsAdmin(ctx), query)
 	if err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminMenuList.err %v", err)
+		slog.ErrorContext(ctx, "AdminMenuList.err", "error", err)
 		return nil, bad()
 	}
 	etyList := menuList.Messages()
@@ -33,17 +33,13 @@ func doListMenus(ctx context.Context, query *pb.ListMenusRequest) (*pb.ListMenus
 		}
 		resources, err := dao.AdminMenuResource.FindByMenuIds(ctx, ids...)
 		if err != nil {
-			cli.Logger.CtxErrorf(ctx, "查询角色菜单资源失败 %v", err)
+			slog.ErrorContext(ctx, "查询角色菜单资源失败", "error", err)
 			return nil, internalError()
 		}
 		writes := make(map[int64]bool)
 		for _, resource := range resources {
-			switch strings.ToUpper(resource.Method) {
-			case "GET", "HEAD", "OPTIONS":
-			default:
-				if !strings.HasSuffix(resource.Permission, ".list") {
-					writes[resource.MenuID] = true
-				}
+			if !access.System.Methods[resource.Path].ReadOnly {
+				writes[resource.MenuID] = true
 			}
 		}
 		for _, menu := range etyList {
@@ -68,11 +64,11 @@ func doGetMenu(ctx context.Context, req *pb.GetMenuRequest) (*pb.GetMenuResponse
 	}
 	data, err := dao.AdminMenu.GetById(ctx, id)
 	if err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminMenuInfo.err %v", err)
+		slog.ErrorContext(ctx, "AdminMenuInfo.err", "error", err)
 		return nil, internalError()
 	}
 	if data == nil {
-		cli.Logger.CtxErrorf(ctx, "AdminMenuInfo.err 菜单不存在")
+		slog.ErrorContext(ctx, "AdminMenuInfo.err 菜单不存在")
 		return nil, internalError()
 	}
 	ety := dao.AdminMenu.Message(data)
@@ -80,7 +76,7 @@ func doGetMenu(ctx context.Context, req *pb.GetMenuRequest) (*pb.GetMenuResponse
 	// 关联api
 	resourceList, err := dao.AdminMenuResource.FindByMenuIds(ctx, id)
 	if err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminMenuInfo.err %v", err)
+		slog.ErrorContext(ctx, "AdminMenuInfo.err", "error", err)
 		return nil, internalError()
 	}
 	ety.Resources = resourceList.Message()
@@ -101,7 +97,7 @@ func doCreateMenu(ctx context.Context, req *pb.CreateMenuRequest) (*pb.CreateMen
 	}
 
 	if err := dao.AdminMenu.Create(ctx, ety); err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminMenuAdd.err %v", err)
+		slog.ErrorContext(ctx, "AdminMenuAdd.err", "error", err)
 		return nil, internalError()
 	}
 
@@ -110,12 +106,11 @@ func doCreateMenu(ctx context.Context, req *pb.CreateMenuRequest) (*pb.CreateMen
 		for _, resource := range ety.Resources {
 			data = append(data, &model.AdminMenuResource{
 				MenuID: ety.Id,
-				Method: resource.Method,
 				Path:   resource.Path,
 			})
 		}
 		if err := dao.AdminMenuResource.BatchCreate(ctx, data); err != nil {
-			cli.Logger.CtxErrorf(ctx, "AdminMenuAdd.err %v", err)
+			slog.ErrorContext(ctx, "AdminMenuAdd.err", "error", err)
 			return nil, internalError()
 		}
 	}
@@ -143,24 +138,23 @@ func doUpdateMenu(ctx context.Context, ety *pb.UpdateMenuRequest) (*pb.UpdateMen
 	}
 
 	if err := dao.AdminMenu.Update(ctx, ety); err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminMenuEdit.deleteByMenuId.err %v", err)
+		slog.ErrorContext(ctx, "AdminMenuEdit.deleteByMenuId.err", "error", err)
 		return nil, internalError()
 	}
 
 	menuResource, err := dao.AdminMenuResource.FindByMenuIds(ctx, ety.Id)
 	if err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminMenuEdit.FindByMenuIds.err %v", err)
+		slog.ErrorContext(ctx, "AdminMenuEdit.FindByMenuIds.err", "error", err)
 		return nil, internalError()
 	}
-	mPMap := menuResource.GetMethodPathMap()
+	byProcedure := menuResource.ByProcedure()
 
 	toAdd := make(dao.AdminMenuResourceList, 0)
 	reserveId := make(map[int64]struct{})
 	for _, v := range ety.Resources {
-		if item, ok := mPMap[v.Method+v.Path]; !ok {
+		if item, ok := byProcedure[v.Path]; !ok {
 			toAdd = append(toAdd, &model.AdminMenuResource{
 				MenuID: ety.Id,
-				Method: v.Method,
 				Path:   v.Path,
 			})
 		} else {
@@ -177,14 +171,14 @@ func doUpdateMenu(ctx context.Context, ety *pb.UpdateMenuRequest) (*pb.UpdateMen
 	// 清理
 	if len(toDel) > 0 {
 		if err = dao.AdminMenuResource.DeleteByIds(ctx, toDel.GetIdList()...); err != nil {
-			cli.Logger.CtxErrorf(ctx, "AdminMenuEdit.deleteByMenuId.err %v", err)
+			slog.ErrorContext(ctx, "AdminMenuEdit.deleteByMenuId.err", "error", err)
 			return nil, internalError()
 		}
 	}
 	// 新增
 	if len(toAdd) > 0 {
 		if err = dao.AdminMenuResource.BatchCreate(ctx, toAdd); err != nil {
-			cli.Logger.CtxErrorf(ctx, "AdminMenuEdit.BatchCreate.err %v", err)
+			slog.ErrorContext(ctx, "AdminMenuEdit.BatchCreate.err", "error", err)
 			return nil, internalError()
 		}
 	}
@@ -208,12 +202,12 @@ func doDeleteMenu(ctx context.Context, req *pb.DeleteMenuRequest) (*pb.DeleteMen
 	}
 
 	if err := dao.AdminMenu.Delete(ctx, id); err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminMenuEdit.deleteByMenuId.err %v", err)
+		slog.ErrorContext(ctx, "AdminMenuEdit.deleteByMenuId.err", "error", err)
 		return nil, internalError()
 	}
 
 	if err := dao.AdminMenuResource.DeleteByMenuId(ctx, id); err != nil {
-		cli.Logger.CtxErrorf(ctx, "删除菜单资源失败 %v", err)
+		slog.ErrorContext(ctx, "删除菜单资源失败", "error", err)
 		return nil, internalError()
 	}
 	return &pb.DeleteMenuResponse{}, commitBindings(ctx, tx)
@@ -223,7 +217,7 @@ func doDeleteMenu(ctx context.Context, req *pb.DeleteMenuRequest) (*pb.DeleteMen
 func doListRoles(ctx context.Context, query *pb.ListRolesRequest) (*pb.ListRolesResponse, error) {
 	total, list, err := dao.AdminRole.Search(ctx, middleware.CtxUserId(ctx), middleware.CtxIsAdmin(ctx), query)
 	if err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminRoleList.err %v", err)
+		slog.ErrorContext(ctx, "AdminRoleList.err", "error", err)
 		return nil, internalError()
 	}
 
@@ -244,7 +238,7 @@ func doGetRole(ctx context.Context, req *pb.GetRoleRequest) (*pb.GetRoleResponse
 	}
 	info, err := dao.AdminRole.GetById(ctx, id)
 	if err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminRoleUpdate.err %v", err)
+		slog.ErrorContext(ctx, "AdminRoleUpdate.err", "error", err)
 		return nil, internalError()
 	}
 	if info == nil || info.Status < 0 {
@@ -254,14 +248,14 @@ func doGetRole(ctx context.Context, req *pb.GetRoleRequest) (*pb.GetRoleResponse
 
 	rmList, err := dao.AdminRoleMenu.FindByRoleIds(ctx, id)
 	if err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminRoleInfo.err %v", err)
+		slog.ErrorContext(ctx, "AdminRoleInfo.err", "error", err)
 		return nil, internalError()
 	}
 	ety.Menus = rmList.Message()
 	ety.Version = roleVersion(info, rmList)
 	count, err := dao.AdminUserRole.CountAccounts(ctx, id)
 	if err != nil {
-		cli.Logger.CtxErrorf(ctx, "统计角色关联账号失败 %v", err)
+		slog.ErrorContext(ctx, "统计角色关联账号失败", "error", err)
 		return nil, internalError()
 	}
 	ety.AccountCount = &count
@@ -288,7 +282,7 @@ func doCreateRole(ctx context.Context, req *pb.CreateRoleRequest) (*pb.CreateRol
 		if duplicateKey(err) {
 			return nil, roleCodeExists.rpc()
 		}
-		cli.Logger.CtxErrorf(ctx, "AdminRoleAdd.err %v", err)
+		slog.ErrorContext(ctx, "AdminRoleAdd.err", "error", err)
 		return nil, internalError()
 	}
 
@@ -302,7 +296,7 @@ func doCreateRole(ctx context.Context, req *pb.CreateRoleRequest) (*pb.CreateRol
 		}
 		if err := dao.AdminRoleMenu.BatchCreate(ctx, menus); err != nil {
 			tx.Rollback()
-			cli.Logger.CtxErrorf(ctx, "AdminRoleAdd.err %v", err)
+			slog.ErrorContext(ctx, "AdminRoleAdd.err", "error", err)
 			return nil, internalError()
 		}
 	}
@@ -343,7 +337,7 @@ func applyRoleUpdate(ctx context.Context, tx *gorm.DB, ety *pb.UpdateRoleRequest
 	var current model.AdminRole
 	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND status >= 0", id).First(&current).Error
 	if err != nil && err != gorm.ErrRecordNotFound {
-		cli.Logger.CtxErrorf(ctx, "锁定角色失败 %v", err)
+		slog.ErrorContext(ctx, "锁定角色失败", "error", err)
 		return internalError()
 	}
 
@@ -352,7 +346,7 @@ func applyRoleUpdate(ctx context.Context, tx *gorm.DB, ety *pb.UpdateRoleRequest
 	}
 	roleMenuList, err := dao.AdminRoleMenu.FindByRoleIds(ctx, id)
 	if err != nil {
-		cli.Logger.CtxErrorf(ctx, "读取角色权限失败 %v", err)
+		slog.ErrorContext(ctx, "读取角色权限失败", "error", err)
 		return internalError()
 	}
 	if ety.Version != roleVersion(&current, roleMenuList) {
@@ -364,7 +358,7 @@ func applyRoleUpdate(ctx context.Context, tx *gorm.DB, ety *pb.UpdateRoleRequest
 		if duplicateKey(err) {
 			return roleCodeExists.rpc()
 		}
-		cli.Logger.CtxErrorf(ctx, "AdminRoleUpdate.err %v", err)
+		slog.ErrorContext(ctx, "AdminRoleUpdate.err", "error", err)
 		return internalError()
 	}
 
@@ -388,7 +382,7 @@ func applyRoleUpdate(ctx context.Context, tx *gorm.DB, ety *pb.UpdateRoleRequest
 	// 删除
 	if len(toDel) > 0 {
 		if err = dao.AdminRoleMenu.DeleteByRoleMenuIds(ctx, ety.Id, toDel...); err != nil {
-			cli.Logger.CtxErrorf(ctx, "AdminRoleUpdate.err %v", err)
+			slog.ErrorContext(ctx, "AdminRoleUpdate.err", "error", err)
 			return internalError()
 		}
 	}
@@ -396,7 +390,7 @@ func applyRoleUpdate(ctx context.Context, tx *gorm.DB, ety *pb.UpdateRoleRequest
 	// 新增
 	if len(toAdd) > 0 {
 		if err = dao.AdminRoleMenu.BatchCreate(ctx, toAdd); err != nil {
-			cli.Logger.CtxErrorf(ctx, "AdminRoleUpdate.err %v", err)
+			slog.ErrorContext(ctx, "AdminRoleUpdate.err", "error", err)
 			return internalError()
 		}
 	}
@@ -422,12 +416,12 @@ func doDeleteRole(ctx context.Context, req *pb.DeleteRoleRequest) (*pb.DeleteRol
 
 	if err := dao.AdminRole.Delete(ctx, id); err != nil {
 		tx.Rollback()
-		cli.Logger.CtxErrorf(ctx, "AdminRoleDelete.err %v", err)
+		slog.ErrorContext(ctx, "AdminRoleDelete.err", "error", err)
 		return nil, internalError()
 	}
 	if err := dao.AdminRoleMenu.DeleteByRoleId(ctx, id); err != nil {
 		tx.Rollback()
-		cli.Logger.CtxErrorf(ctx, "AdminRoleDelete.err %v", err)
+		slog.ErrorContext(ctx, "AdminRoleDelete.err", "error", err)
 		return nil, internalError()
 	}
 	return &pb.DeleteRoleResponse{}, commitBindings(ctx, tx)
@@ -457,7 +451,7 @@ func lockRoleMenus(tx *gorm.DB, menus []*pb.RoleMenu) error {
 // commitBindings 提交授权变更与同一事务内的业务数据，失败时不返回成功回执。
 func commitBindings(ctx context.Context, tx *gorm.DB) error {
 	if err := tx.Commit().Error; err != nil {
-		cli.Logger.CtxErrorf(ctx, "提交授权变更失败 %v", err)
+		slog.ErrorContext(ctx, "提交授权变更失败", "error", err)
 		return internalError()
 	}
 	return nil

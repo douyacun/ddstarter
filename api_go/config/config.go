@@ -16,7 +16,7 @@ var App = &Config{}
 
 // Config 是一次加载得到的应用配置，启动后按只读方式使用。
 type Config struct {
-	Env        string     `mapstructure:"env"`         // debug、test 或 prod，生产环境关闭兼容文档。
+	Env        string     `mapstructure:"env"`         // debug、test 或 prod。
 	ServerAddr string     `mapstructure:"server_addr"` // HTTP 和 gRPC 共用的监听地址。
 	Log        Log        `mapstructure:"log"`
 	CfMysql    Mysql      `mapstructure:"mysql"`
@@ -84,7 +84,7 @@ func LoadConfig(path string) error {
 		"authorization", "env", "server_addr", "log.level",
 		"mysql.host", "mysql.port", "mysql.user", "mysql.password", "mysql.db_name",
 		"redis.addr", "redis.port", "redis.db", "redis.password", "redis.prefix",
-		"middleware.jwt.key", "middleware.jwt.skip_paths",
+		"middleware.jwt.key",
 	} {
 		if err := v.BindEnv(key); err != nil {
 			return err

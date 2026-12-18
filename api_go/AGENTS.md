@@ -1,18 +1,19 @@
 # API 开发约定
 
-- API 的 main.go 注册命令，command 负责装配和生命周期，internal/handler 下的入口适配协议，共用应用函数编排业务，internal/dao 负责持久化，internal/middleware 处理身份与授权。业务规则不得依赖 Hertz 或端侧界面。
-- 新业务优先使用 ConnectRPC。保留已有 REST 合同，只有明确兼容需求才扩展旧路由。验证码图片、文件及 Webhook 等专用 HTTP 入口按各自协议维护。禁止用内部 HTTP 回退绕过授权或重复执行写操作。
+- API 的 main.go 注册命令，command 负责装配和生命周期，internal/handler 下的入口适配协议，共用应用函数编排业务，internal/dao 负责持久化，internal/middleware 处理身份与授权。业务规则不得依赖传输框架或端侧界面。
+- 业务接口统一使用 ConnectRPC 和 net/http。禁止重新引入 Hertz 或旧 REST 适配器。验证码图片、文件及 Webhook 等专用 HTTP 入口按各自协议维护。禁止用内部 HTTP 回退绕过授权或重复执行写操作。
 - 在关键判断处说明原因和必须保持的条件，尤其是权限边界、锁顺序、事务快照、并发冲突、幂等、兼容转换及异步结果失效。不要逐行翻译代码。改行为时同步修订注释、示例和测试。
 - Proto 服务和 RPC 说明业务用途、调用身份、写入副作用及调用方需处理的错误。字段说明含义、单位、取值、是否可省略及缺省行为。枚举、状态、时间、金额、版本号和跨表 ID 要能从契约判断如何使用。
 - 按业务模块定义稳定的大写业务码和中文提示，业务错误不依赖 HTTP 框架。使用 %w 包装错误，用 errors.Is / errors.As 识别，禁止依赖错误文本分支或直接返回内部 err.Error()。已发布错误定义保持只读，字段错误保留定位信息。
-- 在统一适配层转换 Connect 状态、兼容 HTTP 状态和响应字段，不在各入口重复拼装。保留旧接口 HTTP 200 业务码和冲突 409 等既有行为。未知错误使用安全的通用提示。验证业务错误、包装错误、未知错误、实际状态和完整响应。
-- RPC 与兼容入口共用业务逻辑和鉴权。客户端提供的账号、权限或菜单可见性不能作为授权依据。敏感写入在事务内复核账号状态、操作权限和可管理范围，校验失败不得写入。
+- 列表分页只使用 Page。成功响应和每帧事件必须包含 BaseResp，代理拒绝缺失公共结果的下游响应。bcrypt 只提供口令摘要生成与校验。
+- 统一使用 Connect 状态和业务错误元数据。未知错误使用安全的通用提示。验证业务错误、包装错误、未知错误、实际状态和完整响应。
+- Connect 和 gRPC 共用业务逻辑和鉴权。客户端提供的账号、权限或菜单可见性不能作为授权依据。敏感写入在事务内复核账号状态、操作权限和可管理范围，校验失败不得写入。
 - 不直接编辑 `api_go/gen/` 或 `api_go/internal/model/*.gen.go`。修改协议、表结构或生成配置后重新生成并检查差异。
 
 ## 角色管理示例
 
-1. 从 `proto/system/v1/system.proto` 的 RoleService 查找 ListRoles、GetRole、CreateRole、UpdateRole、DeleteRole。字段编号由契约维护，响应显式选字段。兼容 REST 是历史入口，不是新模块必须复制的接口。
-2. 对照 `api_go/internal/http.go` 的服务注册、`api_go/internal/access/catalog.go` 的方法声明和 `api_go/internal/middleware/permission.go` 的鉴权。当前系统目录读取 system.v1 描述符并校验兼容路由。独立业务包要显式接入描述符、服务及生成目标，不能只写 Proto 或为了过检查伪造路由。新操作默认不授权。
+1. 从 `proto/system/v1/system.proto` 的 RoleService 查找 ListRoles、GetRole、CreateRole、UpdateRole、DeleteRole。字段编号由契约维护，响应显式选字段。菜单资源只存 RPC 完整方法名，权限编码由服务端推导，只读方法显式声明 read_only。
+2. 对照 `api_go/internal/http.go` 的服务注册、`api_go/internal/access/catalog.go` 的方法声明和 `api_go/internal/middleware/permission.go` 的鉴权。当前系统目录读取 system.v1 描述符并校验授权资源。独立业务包要显式接入描述符、服务及生成目标，不能只写 Proto 或为了过检查伪造路由。新操作默认不授权。
 3. 沿 `api_go/internal/handler/system.go` 的 UpdateRole 进入 `api_go/internal/handler/rbac.go` 的 doUpdateRole 和 applyRoleUpdate，对照 `api_go/internal/handler/scope.go` 的 guardRole 与 `api_go/internal/handler/role_version.go` 的版本计算。事务内重新核对操作者、目标、可分配范围及版本。不要照搬角色特有的菜单同步逻辑。
 4. 查询参考 `api_go/internal/dao/admin_role.go`，检查列表和总数使用相同条件。新表同步维护 `api_go/scripts/init.sql`、独立升级脚本和 `api_go/command/gen_model.go` 的表清单。新菜单与操作绑定另核对 `api_go/scripts/seed.sql`，既有角色授权须显式决定。
 5. 回归参考 `api_go/command/connect_test.go` 与 `api_go/internal/handler/role_permissions_test.go`。至少覆盖成功、重复值、无权或越范围、撤权、过期版本和失败后数据保持。权限或并发改动另在 api_go 执行 `go test -race ./...`。

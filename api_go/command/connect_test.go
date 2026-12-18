@@ -7,8 +7,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"io"
-	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -59,12 +57,14 @@ func checkConnect(t *testing.T, db *gorm.DB, encrypted string, pk *rsa.PublicKey
 	if connect.CodeOf(e) != connect.CodeUnauthenticated {
 		t.Fatal("匿名请求未被拒绝", e)
 	}
+	_, e = roles.CreateRole(ctx, signed(&pb.CreateRoleRequest{Code: "test_role", Name: "测试角色", Status: 1}, admin))
+	must(e)
 	var id int64
 	must(db.Table("admin_role").Where("code='test_role' AND status=1").Select("id").Scan(&id).Error)
 	detail, e := roles.GetRole(ctx, signed(&pb.GetRoleRequest{Id: id}, admin))
 	must(e)
-	if detail.Msg.Item.Name != "更新后的角色" {
-		t.Fatal("REST 更新未同步")
+	if detail.Msg.Item.Name != "测试角色" {
+		t.Fatal("角色创建异常")
 	}
 	update := &pb.UpdateRoleRequest{Id: id, Version: detail.Msg.Item.Version, Name: "RPC 角色", Code: "test_role", Status: 1, Menus: []*pb.RoleMenu{{MenuId: 8}, {MenuId: 13}}}
 	_, e = roles.UpdateRole(ctx, signed(update, admin))
@@ -77,29 +77,18 @@ func checkConnect(t *testing.T, db *gorm.DB, encrypted string, pk *rsa.PublicKey
 	if connect.CodeOf(e) != connect.CodeAlreadyExists {
 		t.Fatal("重复编码未拒绝", e)
 	}
-	rest := func(path, auth string) string {
-		t.Helper()
-		req, e := http.NewRequestWithContext(ctx, "GET", srv.URL+"/api/v1/"+path, nil)
-		must(e)
-		req.Header.Set("Authorization", "Bearer "+auth)
-		res, e := client.Do(req)
-		must(e)
-		defer res.Body.Close()
-		b, e := io.ReadAll(res.Body)
-		must(e)
-		if !json.Valid(b) {
-			t.Fatalf("非法 REST 响应 %d", res.StatusCode)
-		}
-		return string(b)
+	detail, e = roles.GetRole(ctx, signed(&pb.GetRoleRequest{Id: id}, admin))
+	must(e)
+	if detail.Msg.Item.Name != "RPC 角色" || detail.Msg.Item.Version == update.Version {
+		t.Fatal("角色更新或版本异常")
 	}
-	if !strings.Contains(rest("roles", admin), "RPC 角色") {
-		t.Fatal("RPC 写入不可见")
-	}
-	if strings.Contains(rest("users", admin), "password") {
+	list, e := users.ListUsers(ctx, signed(&pb.ListUsersRequest{Page: &pb.Page{Number: 1, Size: 1}}, admin))
+	must(e)
+	data, e := json.Marshal(list.Msg)
+	must(e)
+	if strings.Contains(string(data), "password") {
 		t.Fatal("返回了密码")
 	}
-	list, e := users.ListUsers(ctx, signed(&pb.ListUsersRequest{Current: 1, PageSize: 1}, admin))
-	must(e)
 	if len(list.Msg.Items) != 1 || list.Msg.Total < 2 {
 		t.Fatal("分页返回不一致")
 	}
@@ -125,7 +114,7 @@ func checkConnect(t *testing.T, db *gorm.DB, encrypted string, pk *rsa.PublicKey
 	_, e = account.ListCurrentMenus(ctx, signed(&pb.ListCurrentMenusRequest{}, admin))
 	must(e)
 
-	// 普通账号通过实际用户写入接口建立分组，同时验证原生 gRPC、Connect 和兼容 REST。
+	// 普通账号通过实际用户写入接口建立分组，同时验证原生 gRPC 和 Connect。
 	username := "member" + rand.Text()[:8]
 	_, e = users.CreateUser(ctx, signed(&pb.CreateUserRequest{Username: username, Password: encrypted, Status: 1, Roles: []*pb.UserRole{{RoleId: id}}}, admin))
 	must(e)
@@ -137,9 +126,9 @@ func checkConnect(t *testing.T, db *gorm.DB, encrypted string, pk *rsa.PublicKey
 	}
 	var uid int64
 	must(db.Table("admin_user").Where("username=?", username).Select("id").Scan(&uid).Error)
-	ordinary, _, e := middleware.AuthMiddleware.TokenGenerator(&middleware.AdminUser{Id: uid})
+	member, e := account.Login(ctx, connect.NewRequest(&pb.LoginRequest{Username: username, Password: encrypted, CaptchaId: "member", CaptchaCode: "4321"}))
 	must(e)
-	must(db.Exec("INSERT INTO admin_session(user_id,digest,ip,expires_at) VALUES (?,SHA2(?,256),'127.0.0.1',UNIX_TIMESTAMP()+600)", uid, ordinary).Error)
+	ordinary := member.Msg.AccessToken
 	grpc := rpc.NewRoleServiceClient(client, srv.URL, connect.WithGRPC())
 	_, e = grpc.ListRoles(ctx, signed(&pb.ListRolesRequest{}, ordinary))
 	must(e)
@@ -162,9 +151,6 @@ func checkConnect(t *testing.T, db *gorm.DB, encrypted string, pk *rsa.PublicKey
 	_, e = roles.DeleteRole(ctx, signed(&pb.DeleteRoleRequest{Id: id}, ordinary))
 	if connect.CodeOf(e) != connect.CodePermissionDenied {
 		t.Fatal("不应获得删除权限", e)
-	}
-	if !strings.Contains(rest("roles", ordinary), `"success":true`) {
-		t.Fatal("兼容权限不一致")
 	}
 	// 模拟数据源不可用。不能借用实例内的旧授权快照继续执行。
 	actor, err := middleware.Identity(ctx, "Bearer "+ordinary)
@@ -208,7 +194,7 @@ func checkConnect(t *testing.T, db *gorm.DB, encrypted string, pk *rsa.PublicKey
 	}
 	// 同一令牌在不同协议入口均须立即失去权限。
 	_, e = grpc.ListRoles(ctx, signed(&pb.ListRolesRequest{}, ordinary))
-	if connect.CodeOf(e) != connect.CodePermissionDenied || strings.Contains(rest("roles", ordinary), `"success":true`) {
+	if connect.CodeOf(e) != connect.CodePermissionDenied {
 		t.Fatal("跨入口撤权未生效", e)
 	}
 	checkOperations(t, client, srv.URL, admin, ordinary, encrypted)
@@ -254,7 +240,7 @@ func checkMigration(t *testing.T, db *gorm.DB) {
 	must(db.Find(&rows).Error)
 	codes := map[string]int{}
 	for _, r := range rows {
-		code := access.Permission(r.Method, r.Path)
+		code := access.Permission(r.Path)
 		if code == "" || code != r.Permission {
 			t.Fatal(r.ID)
 		}

@@ -67,7 +67,7 @@ func (x *BaseParam) GetRequestId() string {
 	return ""
 }
 
-// BaseResp 公共业务结果。旧服务可不提供，传输层错误仍由 Connect 返回。
+// BaseResp 公共业务结果。成功响应和流式事件必须提供，传输层错误仍由 Connect 返回。
 type BaseResp struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 数字业务码，200 表示成功，0 表示未设置，不能据此判定成功。

@@ -178,10 +178,6 @@ func supervise(ctx context.Context, jobs []task) error {
 				p.Env = append(p.Env, "AGENT_FILES=files")
 			}
 		}
-		// API 依赖的 Sonic 需要本仓验证过的工具链。显式环境设置优先。
-		if j.label == "api" && os.Getenv("GOTOOLCHAIN") == "" {
-			p.Env = append(os.Environ(), "GOTOOLCHAIN=go1.24.13")
-		}
 		p.Stderr = tagged(j.label)
 		p.Stdout = p.Stderr
 		p.WaitDelay = time.Second

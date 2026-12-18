@@ -42,7 +42,7 @@ const session: Interceptor = (next) => async (req) => {
     const response = await next(req);
     const check = (item: object) => {
       const base = (item as { baseResp?: BaseResp }).baseResp;
-      if (!base) return; // 旧版服务没有公共结果。
+      if (!base) throw new ConnectError("响应缺少公共结果", Code.DataLoss);
       if (base.requestId && base.requestId !== requestId)
         throw new ConnectError("响应关联编号不一致", Code.DataLoss);
       if (base.code !== BigInt(200)) {
@@ -151,8 +151,6 @@ export function result<T>(data: T, total?: bigint) {
 /** 规范化分页参数，页码从 1 开始。 */
 export function pagination(p: API.PaginationParam) {
   return {
-    page: {number:Number(p.current??1),size:Number(p.pageSize??10)},
-    current: Number(p.current ?? 1),
-    pageSize: Number(p.pageSize ?? 10),
+    page: { number: Number(p.current ?? 1), size: Number(p.pageSize ?? 10) },
   };
 }

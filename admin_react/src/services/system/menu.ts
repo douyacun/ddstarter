@@ -8,12 +8,12 @@ export function menuView(m: Menu): API.Menu {
     path: m.path, status: m.status, sequence: numberOf(m.sequence), has_write: m.hasWrite,
     created_at: m.createdAt, updated_at: m.updatedAt,
     children: m.children.length ? m.children.map(menuView) : undefined,
-    resources: m.resources.map(r => ({ id: numberOf(r.id), menu_id: numberOf(r.menuId), method: r.method, path: r.path })) };
+    resources: m.resources.map(r => ({ id: numberOf(r.id), menu_id: numberOf(r.menuId), path: r.path })) };
 }
 function input(m: API.Menu) {
   return { code: m.code, name: m.name, type: m.type, path: m.path, status: m.status,
     parentId: id(m.parent_id), parentPath: m.parent_path, sequence: id(m.sequence), description: m.description,
-    resources: m.resources?.map(r => ({ method: r.method, path: r.path })) };
+    resources: m.resources?.map(r => ({ path: r.path })) };
 }
 
 /** 按条件查询菜单。 */

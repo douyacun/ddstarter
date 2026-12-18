@@ -15,6 +15,7 @@ import (
 	"os"
 
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -53,9 +54,15 @@ var configOnlyManifest string
 var configOnlyGuide string
 
 //go:embed snapshots/1.5.1/files.txt
-var currentManifest string
+var hertzManifest string
 
 //go:embed snapshots/1.5.1/project.md.tmpl
+var hertzGuide string
+
+//go:embed snapshots/2.0.0/files.txt
+var currentManifest string
+
+//go:embed snapshots/2.0.0/project.md.tmpl
 var currentGuide string
 
 // templateInputs 仅对摘要匹配的正式归档选用发行清单，本地源码和开发包使用当前清单。
@@ -65,6 +72,9 @@ func templateInputs(sha string) (string, string) {
 	}
 	if sha == officialSHA {
 		return currentManifest, currentGuide
+	}
+	if sha == hertzSHA {
+		return hertzManifest, hertzGuide
 	}
 	if sha == configOnlySHA {
 		return configOnlyManifest, configOnlyGuide
@@ -208,9 +218,12 @@ func render(path string, b []byte, c config) ([]byte, error) {
 	case "admin_react/config/routes.ts":
 		// 增补 Agent 时由 planAdd 核对原始路由，遇到业务修改先报告冲突。
 		if c.Archive != legacySHA && !has(c, "agent") {
-			if err := replace("  {\n    path: '/assistant', name: 'assistant', access: 'showAssistant', icon: 'message', component: './Assistant',\n  },\n", ""); err != nil {
-				return nil, err
+			// 按路由识别助手，图标可随模板版本变化。
+			route := regexp.MustCompile(`(?m)^  \{\n    path: '/assistant', name: 'assistant', access: 'showAssistant', icon: '[^'\n]+', component: '\./Assistant',\n  },\n`)
+			if len(route.FindAll(b, 2)) != 1 {
+				return nil, invalid("助手路由缺失或重复 " + path)
 			}
+			b = route.ReplaceAll(b, nil)
 		}
 	case "admin_react/config/proxy.ts":
 		if c.APIURL != "" {

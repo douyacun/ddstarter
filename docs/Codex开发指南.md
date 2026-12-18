@@ -64,11 +64,11 @@ ddstarter verify --dry-run
 | 管理端 | [访问控制](../admin_react/src/access.ts)、[请求封装](../admin_react/src/services/system/role.ts)、[编辑表单](../admin_react/src/pages/system/Role/components/SaveForm.tsx) | 版本来自哪次详情请求，如何避免用旧表单覆盖新授权？ |
 | 回归 | [协议测试](../api_go/command/connect_test.go)、[权限测试](../api_go/internal/handler/role_permissions_test.go)、[按钮测试](../admin_react/src/pages/system/Role/permissions.test.ts) | 成功、重名、越界、撤权、旧版本和失败后的原数据是否都有断言？ |
 
-新业务复用上述检查顺序。系统模块保留了兼容 REST 路由和角色菜单同步逻辑。新服务按实际需要注册描述符、方法权限和生成目标，核对 [Buf 配置](../proto/buf.gen.yaml) 与 [CLI 生成范围](../cli/proto.go)。菜单、已有角色授权及 MCP 工具分别决定，新增接口默认不授予权限。
+新业务复用上述检查顺序。系统模块使用 ConnectRPC，菜单资源按 RPC 全名绑定，列表使用 Page，成功响应必须提供 BaseResp。新服务按实际需要注册描述符、方法权限和生成目标，核对 [Buf 配置](../proto/buf.gen.yaml) 与 [CLI 生成范围](../cli/proto.go)。菜单、已有角色授权及 MCP 工具分别决定，新增接口默认不授予权限。
 
 ### 纯 RPC 维护示例
 
-发行清单查询使用 system.v1 中的 ReleaseService，权限边界见[权限设计](ConnectRPC权限设计.md)。将服务加入现有 system.proto，保持生成范围不变。通过服务构造器注册处理器，客户端共用 transport。测试分别统计方法、兼容路由和权限编码，确认新增一个登录型方法时后两者数量不增加。真实项目使用版本库已提交的 SHA256SUMS，无需为只读发布快照新建业务表。
+发行清单查询使用 system.v1 中的 ReleaseService，权限边界见[权限设计](ConnectRPC权限设计.md)。将服务加入现有 system.proto，保持生成范围不变。通过服务构造器注册处理器，客户端共用 transport。测试分别统计方法和权限编码，确认新增一个登录型方法时权限编码数量不增加。真实项目使用版本库已提交的 SHA256SUMS，无需为只读发布快照新建业务表。
 
 ## 从修改到验收
 

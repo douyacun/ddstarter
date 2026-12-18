@@ -34,7 +34,7 @@ export const BaseParamSchema: GenMessage<BaseParam> = /*@__PURE__*/
   messageDesc(file_common_v1_base, 0);
 
 /**
- * BaseResp 公共业务结果。旧服务可不提供，传输层错误仍由 Connect 返回。
+ * BaseResp 公共业务结果。成功响应和流式事件必须提供，传输层错误仍由 Connect 返回。
  *
  * @generated from message common.v1.BaseResp
  */

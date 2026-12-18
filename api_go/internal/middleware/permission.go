@@ -3,21 +3,19 @@ package middleware
 
 import (
 	"context"
-	"ddstarter/api_go/internal/dao"
 	"errors"
 	"os"
 	"sort"
 	"strings"
-	"time"
 
+	"ddstarter/api_go/config"
 	"ddstarter/api_go/internal/access"
 	"ddstarter/api_go/internal/cli"
+	"ddstarter/api_go/internal/dao"
 	"ddstarter/api_go/internal/model"
-	"ddstarter/api_go/internal/utils"
 
 	"connectrpc.com/connect"
-	"github.com/cloudwego/hertz/pkg/app"
-	"github.com/spf13/cast"
+	"github.com/golang-jwt/jwt/v4"
 	"gorm.io/gorm"
 )
 
@@ -44,19 +42,20 @@ func Allowed(db *gorm.DB, uid int64, permission string, lock bool) (bool, error)
 
 // Identity 仅接受经现有签名算法和有效期校验的 Bearer 身份。账号状态在授权时查库。
 func Identity(ctx context.Context, header string) (context.Context, error) {
-	c := app.NewContext(0)
-	c.Request.Header.Set("Authorization", header)
-	claims, err := AuthMiddleware.GetClaimsFromJWT(ctx, c)
-	uid := cast.ToInt64(claims[identityKey])
-	if err != nil || uid <= 0 || cast.ToInt64(claims["exp"]) <= time.Now().Unix() {
-		return ctx, connect.NewError(connect.CodeUnauthenticated, errors.New("请重新登录"))
-	}
 	parts := strings.Fields(header)
-	if len(parts) != 2 {
-		return ctx, connect.NewError(connect.CodeUnauthenticated, errors.New("请重新登录"))
+	invalid := connect.NewError(connect.CodeUnauthenticated, errors.New("请重新登录"))
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		return ctx, invalid
+	}
+	var claims sessionClaims
+	token, err := jwt.ParseWithClaims(parts[1], &claims, func(*jwt.Token) (any, error) {
+		return []byte(config.App.Middleware.Jwt.Key), nil
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
+	if err != nil || !token.Valid || claims.ExpiresAt == nil || claims.UserID <= 0 {
+		return ctx, invalid
 	}
 	ctx = context.WithValue(ctx, sessionKey{}, dao.Fingerprint([]byte(parts[1])))
-	return context.WithValue(ctx, actorKey{}, &model.AdminUser{ID: uid}), nil
+	return context.WithValue(ctx, actorKey{}, &model.AdminUser{ID: claims.UserID}), nil
 }
 
 type sessionKey struct{}
@@ -122,39 +121,6 @@ func Authorize(ctx context.Context, procedure string, db *gorm.DB, lock bool) (c
 		return ctx, denied()
 	}
 	return ctx, nil
-}
-
-// Auth 对扩展入口使用与系统服务一致的授权检查。管理操作在两个入口共用的服务内按固定方法授权。
-func Auth() app.HandlerFunc {
-	return func(ctx context.Context, c *app.RequestContext) {
-		path := string(c.Request.Path())
-		if path == "/api/v1/captcha/image" && string(c.Request.Method()) == "GET" {
-			c.Next(ctx)
-			return
-		}
-		op, ok := access.System.Routes[string(c.Request.Method())+" "+c.FullPath()]
-		if !ok {
-			utils.UnAuthResp(c, 403, "未声明的接口")
-			c.Abort()
-			return
-		}
-		if !op.Public {
-			var e error
-			ctx, e = Identity(ctx, string(c.GetHeader("Authorization")))
-			if e != nil {
-				utils.UnAuthResp(c, 401, "请重新登录")
-				c.Abort()
-				return
-			}
-		}
-		ctx, err := Authorize(ctx, op.Procedure, cli.Session(ctx), false)
-		if err != nil {
-			utils.UnAuthResp(c, 403, "无法授权")
-			c.Abort()
-			return
-		}
-		c.Next(ctx)
-	}
 }
 
 // BeginWrite 只允许已通过服务鉴权的调用。事务内再查身份与操作，失败时不产生写入。

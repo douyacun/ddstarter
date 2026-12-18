@@ -15,6 +15,7 @@ export default async function Page() {
         redirect: 'error',
       }).catch(() => null)
     : null;
-  const profile = res?.ok ? (await res.json()).profile : null;
+  const result = res?.ok ? await res.json() : null;
+  const profile = result?.baseResp?.code === '200' ? result.profile : null;
   return <Desk key={profile?.id || 'public'} profile={profile} offline={!!token && !res} />;
 }

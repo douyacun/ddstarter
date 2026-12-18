@@ -120,12 +120,7 @@ func projectDoctor(o options, r *result) error {
 			continue
 		}
 		if app == "api" {
-			toolchain := os.Getenv("GOTOOLCHAIN")
-			if toolchain == "" {
-				toolchain = "go1.24.13"
-			}
-			r.Message += "\nAPI 工具链 GOTOOLCHAIN=" + toolchain
-
+			r.Message += "\nAPI 需要 Go 1.24.2 或更高版本"
 			if _, err := os.Stat(localAPI); os.IsNotExist(err) {
 				if _, err = os.Stat("api_go/config.yml"); os.IsNotExist(err) {
 					r.Message += "\n未找到 API 私有配置，请核对环境变量"
@@ -361,9 +356,6 @@ func runSetup(j task, local bool) error {
 		p.Env = append(p.Env, kv)
 	}
 	if j.dir == "api_go" || j.dir == "agent_go" {
-		if j.dir == "api_go" && os.Getenv("GOTOOLCHAIN") == "" {
-			p.Env = append(p.Env, "GOTOOLCHAIN=go1.24.13")
-		}
 		// go mod download 可能回填校验和，使用独立副本，避免修改项目锁。
 		tmp, e := os.MkdirTemp("", "ddstarter-mod-*")
 		if e != nil {

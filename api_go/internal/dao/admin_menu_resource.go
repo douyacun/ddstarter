@@ -25,15 +25,15 @@ func (a *_adminMenuResource) FindByMenuIds(ctx context.Context, menuIds ...int64
 	return list, nil
 }
 
-// BatchCreate 批量写入菜单资源绑定，空集合不执行写入，权限编码按服务端路由重新计算。
+// BatchCreate 批量写入菜单资源绑定，空集合不执行写入，权限编码按服务端 RPC 声明重新计算。
 func (a *_adminMenuResource) BatchCreate(ctx context.Context, list AdminMenuResourceList) error {
 	if len(list) == 0 {
 		return nil
 	}
 	for _, resource := range list {
-		resource.Permission = access.Permission(resource.Method, resource.Path)
+		resource.Permission = access.Permission(resource.Path)
 	}
-	if err := cli.Session(ctx).Model(&model.AdminMenuResource{}).Select("menu_id", "method", "path", "permission").Create(list).Error; err != nil {
+	if err := cli.Session(ctx).Model(&model.AdminMenuResource{}).Select("menu_id", "path", "permission").Create(list).Error; err != nil {
 		return errors.Wrapf(err, "AdminMenuResource.BatchCreate")
 	}
 	return nil
@@ -63,7 +63,6 @@ func (a *_adminMenuResource) Message(in *model.AdminMenuResource) *pb.MenuResour
 	res := &pb.MenuResource{
 		Id:         in.ID,
 		MenuId:     in.MenuID,
-		Method:     in.Method,
 		Permission: in.Permission,
 		Path:       in.Path,
 	}
@@ -82,11 +81,11 @@ func (list AdminMenuResourceList) Message() []*pb.MenuResource {
 	return res
 }
 
-// GetMethodPathMap 按方法与路径索引同一菜单的既有资源，供保存时计算差集。
-func (list AdminMenuResourceList) GetMethodPathMap() map[string]*model.AdminMenuResource {
+// ByProcedure 按 RPC 全名索引同一菜单的既有资源，供保存时计算差集。
+func (list AdminMenuResourceList) ByProcedure() map[string]*model.AdminMenuResource {
 	res := make(map[string]*model.AdminMenuResource)
 	for _, item := range list {
-		res[item.Method+item.Path] = item
+		res[item.Path] = item
 	}
 	return res
 }

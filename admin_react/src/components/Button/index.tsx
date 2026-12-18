@@ -6,14 +6,11 @@ import {
   DeleteOutlined,
   EditOutlined,
   QuestionCircleOutlined,
-  UploadOutlined,
   ImportOutlined,
 } from '@ant-design/icons';
 import {Button, Tooltip, Popconfirm} from 'antd';
 import type {ButtonProps, PopconfirmProps} from 'antd';
 import {useMatch, useModel, useIntl} from '@umijs/max';
-import {ProFormInstance} from "@ant-design/pro-components";
-import {Auth} from "@/utils";
 import {curry} from "lodash";
 
 export type AddButtonProps = ButtonProps & { code: string };
@@ -157,47 +154,6 @@ const EditIconButton: React.FC<EditIconButtonProps> = (props) => {
     </>
   );
 };
-export type ExportButtonProps = ButtonProps & {
-  code: string,
-  url: string,
-  formRef: React.RefObject<ProFormInstance | undefined>
-};
-
-/** 按当前筛选条件打开旧版导出地址，仅用于兼容接口。 */
-const ExportButton: React.FC<ExportButtonProps> = (props) => {
-  const {initialState} = useModel('@@initialState');
-  const intl = useIntl();
-  const match = useMatch(window.location.pathname);
-  const code = initialState?.routePathCodeMap?.[match?.pathname ?? ""];
-  const show = Object.hasOwn(initialState?.flatMenus ?? {}, `${code}.${props.code}`);
-
-  const onClick = () => {
-    // 1. 获取原始参数
-    let params: Record<string, any> = {
-      "token": Auth.getToken()
-    };
-    const query = props.formRef?.current?.getFieldsValue() ?? {}
-    Object.keys(query).forEach((key) => {
-      if (query[key] !== undefined) {
-        params[key] = query[key];
-      }
-    });
-    const searchParams = new URLSearchParams(params);
-    window.open(props.url + "?" + searchParams, "_blank");
-  }
-
-  return (
-    <>
-      {show && (
-        <Button icon={<UploadOutlined/>} type="primary" {...props} title={undefined} onClick={onClick}>
-          {props.title
-            ? props.title
-            : intl.formatMessage({id: 'button.export', defaultMessage: '导出'})}
-        </Button>
-      )}
-    </>
-  );
-};
 export type ImportButtonProps = ButtonProps & { code: string };
 
 /** 按菜单操作码控制导入入口，文件校验由调用方负责。 */
@@ -223,4 +179,4 @@ const ImportButton: React.FC<ImportButtonProps> = (props) => {
 };
 
 
-export {AddButton, AddIconButton, DelIconButton, EditIconButton, ExportButton, ImportButton};
+export {AddButton, AddIconButton, DelIconButton, EditIconButton, ImportButton};

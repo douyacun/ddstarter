@@ -12,10 +12,10 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file common/v1/access.proto.
  */
 export const file_common_v1_access: GenFile = /*@__PURE__*/
-  fileDesc("ChZjb21tb24vdjEvYWNjZXNzLnByb3RvEgljb21tb24udjEinwEKBkFjY2VzcxIoCgZwdWJsaWMYASABKAsyFi5nb29nbGUucHJvdG9idWYuRW1wdHlIABIvCg1hdXRoZW50aWNhdGVkGAIgASgLMhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5SAASFAoKcGVybWlzc2lvbhgDIAEoCUgAEg4KBm1ldGhvZBgEIAEoCRIMCgRwYXRoGAUgASgJQgYKBG1vZGU6SwoGYWNjZXNzEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYuY4DIAEoCzIRLmNvbW1vbi52MS5BY2Nlc3NSBmFjY2Vzc2IGcHJvdG8z", [file_google_protobuf_descriptor, file_google_protobuf_empty]);
+  fileDesc("ChZjb21tb24vdjEvYWNjZXNzLnByb3RvEgljb21tb24udjEirgEKBkFjY2VzcxIoCgZwdWJsaWMYASABKAsyFi5nb29nbGUucHJvdG9idWYuRW1wdHlIABIvCg1hdXRoZW50aWNhdGVkGAIgASgLMhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5SAASFAoKcGVybWlzc2lvbhgDIAEoCUgAEhEKCXJlYWRfb25seRgGIAEoCEIGCgRtb2RlSgQIBBAFSgQIBRAGUgZtZXRob2RSBHBhdGg6SwoGYWNjZXNzEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYuY4DIAEoCzIRLmNvbW1vbi52MS5BY2Nlc3NSBmFjY2Vzc2IGcHJvdG8z", [file_google_protobuf_descriptor, file_google_protobuf_empty]);
 
 /**
- * 方法、旧路由和授权规则同源。未声明的操作不得注册。
+ * 方法、菜单资源和授权规则同源。未声明的操作不得注册。
  *
  * @generated from message common.v1.Access
  */
@@ -52,18 +52,11 @@ export type Access = Message<"common.v1.Access"> & {
   } | { case: undefined; value?: undefined };
 
   /**
-   * 兼容 HTTP 方法，使用大写。
+   * 显式标记只读操作，用于菜单分类和审计。未标记按写操作处理。
    *
-   * @generated from field: string method = 4;
+   * @generated from field: bool read_only = 6;
    */
-  method: string;
-
-  /**
-   * 兼容完整路径模板，与方法组成唯一映射。
-   *
-   * @generated from field: string path = 5;
-   */
-  path: string;
+  readOnly: boolean;
 };
 
 /**

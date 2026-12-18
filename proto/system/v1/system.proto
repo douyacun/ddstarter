@@ -26,11 +26,11 @@ message UserRole {
   string role_name = 3;
 }
 
-// MenuResource 菜单绑定的兼容路由与业务操作。
+// MenuResource 菜单绑定的资源标识与业务操作。
 message MenuResource {
-  // 兼容路由的 HTTP 方法，与路径共同确定操作。
-  string method = 1;
-  // 含路径参数占位符的兼容路由，须与授权声明一致。
+  reserved 1;
+  reserved "method";
+  // RPC 完整方法名，例如 /system.v1.RoleService/ListRoles。
   string path = 2;
   // 对应 admin_menu_resource.id，取正整数。
   int64 id = 3;
@@ -150,11 +150,9 @@ message ListRolesRequest {
   string code = 1;
   // 名称模糊查询，空串不筛选。
   string name = 2;
-  // 页码，从 1 开始，小于 1 按首页处理。
-  int32 current = 3;
-  // 每页记录数，小于 1 取 10，上限 10000。
-  int32 page_size = 4;
-  // 统一分页，提供时优先于旧字段 current 和 page_size，角色与账号选项上限仍为 10000。
+  reserved 3, 4;
+  reserved "current", "page_size";
+  // 页码从 1 开始，每页默认 10 条，最多 10000 条。
   Page page = 5;
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
@@ -264,40 +262,32 @@ service RoleService {
   rpc ListRoles(ListRolesRequest) returns (ListRolesResponse) {
     option (common.v1.access) = {
       permission: "system.role.list"
-      method: "GET"
-      path: "/api/v1/roles"
+      read_only: true
     };
   }
   // GetRole 读取角色绑定、关联账号数及编辑版本。需要 system.role.read 权限。
   rpc GetRole(GetRoleRequest) returns (GetRoleResponse) {
     option (common.v1.access) = {
       permission: "system.role.read"
-      method: "GET"
-      path: "/api/v1/roles/:id"
+      read_only: true
     };
   }
   // CreateRole 创建角色与菜单绑定，编码冲突返回 AlreadyExists。需要 system.role.create 权限。
   rpc CreateRole(CreateRoleRequest) returns (CreateRoleResponse) {
     option (common.v1.access) = {
       permission: "system.role.create"
-      method: "POST"
-      path: "/api/v1/roles"
     };
   }
   // UpdateRole 按版本替换角色与菜单绑定，版本失效返回 Aborted，编码重复返回 AlreadyExists。需要 system.role.update 权限。
   rpc UpdateRole(UpdateRoleRequest) returns (UpdateRoleResponse) {
     option (common.v1.access) = {
       permission: "system.role.update"
-      method: "PUT"
-      path: "/api/v1/roles/:id"
     };
   }
   // DeleteRole 软删除角色并撤销其菜单绑定。需要 system.role.delete 权限。
   rpc DeleteRole(DeleteRoleRequest) returns (DeleteRoleResponse) {
     option (common.v1.access) = {
       permission: "system.role.delete"
-      method: "DELETE"
-      path: "/api/v1/roles/:id"
     };
   }
 }
@@ -432,40 +422,32 @@ service MenuService {
   rpc ListMenus(ListMenusRequest) returns (ListMenusResponse) {
     option (common.v1.access) = {
       permission: "system.menu.list"
-      method: "GET"
-      path: "/api/v1/menus"
+      read_only: true
     };
   }
   // GetMenu 读取菜单详情及其资源绑定。需要 system.menu.read 权限。
   rpc GetMenu(GetMenuRequest) returns (GetMenuResponse) {
     option (common.v1.access) = {
       permission: "system.menu.read"
-      method: "GET"
-      path: "/api/v1/menus/:id"
+      read_only: true
     };
   }
   // CreateMenu 创建菜单并在同一事务保存资源。需要 system.menu.create 权限。
   rpc CreateMenu(CreateMenuRequest) returns (CreateMenuResponse) {
     option (common.v1.access) = {
       permission: "system.menu.create"
-      method: "POST"
-      path: "/api/v1/menus"
     };
   }
   // UpdateMenu 更新菜单及资源绑定。需要 system.menu.update 权限。
   rpc UpdateMenu(UpdateMenuRequest) returns (UpdateMenuResponse) {
     option (common.v1.access) = {
       permission: "system.menu.update"
-      method: "PUT"
-      path: "/api/v1/menus/:id"
     };
   }
   // DeleteMenu 软删除菜单并移除资源。需要 system.menu.delete 权限。
   rpc DeleteMenu(DeleteMenuRequest) returns (DeleteMenuResponse) {
     option (common.v1.access) = {
       permission: "system.menu.delete"
-      method: "DELETE"
-      path: "/api/v1/menus/:id"
     };
   }
 }
@@ -478,11 +460,9 @@ message ListUsersRequest {
   string name = 2;
   // 缺省不筛选，0 仅停用，1 仅启用，均排除已删除记录。
   optional int32 status = 3;
-  // 页码，从 1 开始，小于 1 按首页处理。
-  int32 current = 4;
-  // 每页记录数，小于 1 取 10，上限 10000。
-  int32 page_size = 5;
-  // 统一分页，提供时优先于旧字段 current 和 page_size，角色与账号选项上限仍为 10000。
+  reserved 4, 5;
+  reserved "current", "page_size";
+  // 页码从 1 开始，每页默认 10 条，最多 10000 条。
   Page page = 6;
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
@@ -598,40 +578,32 @@ service UserService {
   rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
     option (common.v1.access) = {
       permission: "system.user.list"
-      method: "GET"
-      path: "/api/v1/users"
+      read_only: true
     };
   }
   // GetUser 读取账号及角色绑定，不返回密码摘要。需要 system.user.read 权限。
   rpc GetUser(GetUserRequest) returns (GetUserResponse) {
     option (common.v1.access) = {
       permission: "system.user.read"
-      method: "GET"
-      path: "/api/v1/users/:id"
+      read_only: true
     };
   }
   // CreateUser 创建账号与角色分组，登录名冲突返回 AlreadyExists。需要 system.user.create 权限。
   rpc CreateUser(CreateUserRequest) returns (CreateUserResponse) {
     option (common.v1.access) = {
       permission: "system.user.create"
-      method: "POST"
-      path: "/api/v1/users"
     };
   }
   // UpdateUser 更新账号资料并替换角色，密码留空时保留原摘要。需要 system.user.update 权限。
   rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse) {
     option (common.v1.access) = {
       permission: "system.user.update"
-      method: "PUT"
-      path: "/api/v1/users/:id"
     };
   }
   // DeleteUser 软删除账号并移除角色分组，保留登录名。需要 system.user.delete 权限。
   rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse) {
     option (common.v1.access) = {
       permission: "system.user.delete"
-      method: "DELETE"
-      path: "/api/v1/users/:id"
     };
   }
 }
@@ -774,64 +746,52 @@ service AccountService {
   rpc Login(LoginRequest) returns (LoginResponse) {
     option (common.v1.access) = {
       public: {}
-      method: "POST"
-      path: "/api/v1/login"
     };
   }
   // GetPublicKey 取得当前 API 实例的登录公钥。公开调用。
   rpc GetPublicKey(GetPublicKeyRequest) returns (GetPublicKeyResponse) {
     option (common.v1.access) = {
       public: {}
-      method: "GET"
-      path: "/api/v1/login/public-key"
+      read_only: true
     };
   }
-  // GetCaptcha 分配验证码编号，图片通过兼容 HTTP 路由读取。公开调用。
+  // GetCaptcha 分配验证码编号，图片通过专用 HTTP 路由读取。公开调用。
   rpc GetCaptcha(GetCaptchaRequest) returns (GetCaptchaResponse) {
     option (common.v1.access) = {
       public: {}
-      method: "GET"
-      path: "/api/v1/captcha/id"
+      read_only: true
     };
   }
   // GetCurrentUser 读取本人资料及当前可用的操作编码。仅限已登录的启用账号。
   rpc GetCurrentUser(GetCurrentUserRequest) returns (GetCurrentUserResponse) {
     option (common.v1.access) = {
       authenticated: {}
-      method: "GET"
-      path: "/api/v1/current/user"
+      read_only: true
     };
   }
   // ListCurrentMenus 按本人启用的角色和菜单生成导航树。仅限已登录的启用账号。
   rpc ListCurrentMenus(ListCurrentMenusRequest) returns (ListCurrentMenusResponse) {
     option (common.v1.access) = {
       authenticated: {}
-      method: "GET"
-      path: "/api/v1/current/menus"
+      read_only: true
     };
   }
   // UpdateCurrentUser 修改本人资料，不改变登录名、状态或权限。仅限已登录的启用账号。
   rpc UpdateCurrentUser(UpdateCurrentUserRequest) returns (UpdateCurrentUserResponse) {
     option (common.v1.access) = {
       authenticated: {}
-      method: "PUT"
-      path: "/api/v1/current/user"
     };
   }
   // ChangePassword 校验原密码后只更新本人的密码摘要，原密码错误返回 InvalidArgument。仅限已登录的启用账号。
   rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse) {
     option (common.v1.access) = {
       authenticated: {}
-      method: "PUT"
-      path: "/api/v1/current/password"
     };
   }
   // Logout 撤销当前会话，客户端清除本地令牌。仅限已登录的启用账号。
   rpc Logout(LogoutRequest) returns (LogoutResponse) {
     option (common.v1.access) = {
       authenticated: {}
-      method: "POST"
-      path: "/api/v1/current/logout"
     };
   }
 }
@@ -1158,31 +1118,31 @@ message SaveDictionaryResponse {
 service OperationsService {
   // Overview 读取本人可见的工作台，无权返回 PermissionDenied。
   rpc Overview(OverviewRequest) returns (OverviewResponse) {
-    option (common.v1.access) = { authenticated: {} };
+    option (common.v1.access) = { authenticated: {} read_only: true };
   }
   // ListLogins 分页查询登录日志，无权返回 PermissionDenied。
   rpc ListLogins(ListLoginsRequest) returns (ListLoginsResponse) {
-    option (common.v1.access) = { permission: "system.logins.list" };
+    option (common.v1.access) = { permission: "system.logins.list" read_only: true };
   }
   // ListAudits 分页查询操作审计，无权返回 PermissionDenied。
   rpc ListAudits(ListAuditsRequest) returns (ListAuditsResponse) {
-    option (common.v1.access) = { permission: "system.audits.list" };
+    option (common.v1.access) = { permission: "system.audits.list" read_only: true };
   }
   // ListSessions 分页查询在线会话，无权返回 PermissionDenied。
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
-    option (common.v1.access) = { permission: "system.sessions.list" };
+    option (common.v1.access) = { permission: "system.sessions.list" read_only: true };
   }
   // ListMembers 分页查询会员管理，无权返回 PermissionDenied。
   rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {
-    option (common.v1.access) = { permission: "system.members.list" };
+    option (common.v1.access) = { permission: "system.members.list" read_only: true };
   }
   // ListSettings 分页查询系统配置，无权返回 PermissionDenied。
   rpc ListSettings(ListSettingsRequest) returns (ListSettingsResponse) {
-    option (common.v1.access) = { permission: "system.settings.list" };
+    option (common.v1.access) = { permission: "system.settings.list" read_only: true };
   }
   // ListDictionary 分页查询数据字典，无权返回 PermissionDenied。
   rpc ListDictionary(ListDictionaryRequest) returns (ListDictionaryResponse) {
-    option (common.v1.access) = { permission: "system.dictionary.list" };
+    option (common.v1.access) = { permission: "system.dictionary.list" read_only: true };
   }
   // RevokeSession 撤销指定会话，无权返回 PermissionDenied。
   rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse) {

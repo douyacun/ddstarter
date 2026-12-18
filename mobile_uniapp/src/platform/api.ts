@@ -35,7 +35,9 @@ export async function call<K extends keyof Calls>(
   }
   if (r.statusCode !== 200 || !r.data || typeof r.data !== 'object')
     throw Error((r.data as { message?: string })?.message || '请求失败，请重试');
-  return r.data as Calls[K][1];
+  const result = r.data as Calls[K][1];
+  if (result.baseResp?.code !== '200') throw Error('响应缺少有效的公共结果');
+  return result;
 }
 // 请求编号仅用于提交去重，不充当身份凭据。
 export const key = () => Date.now().toString(36) + '_' + Math.random().toString(36).slice(2);

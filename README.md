@@ -2,29 +2,29 @@
 
 用一条命令创建独立业务项目。可以从 Go API 和管理后台开始，按需加入官网、移动端、桌面端、会员和 AI 助手。每个项目都有自己的源码、依赖锁、开发指南和验证命令。
 
-**当前发行版**　[CLI 1.5.1](docs/releases/1.5.1/README.md) · [模板 1.5.1 与 Agent 0.5.0](docs/releases/1.5.1/README.md) · schema 1
+**当前发行版**　[CLI 2.0.0](docs/releases/2.0.0/README.md) · [模板 2.0.0 与 Agent 0.5.0](docs/releases/2.0.0/README.md) · schema 1
 
 [安装](#安装) · [快速开始](#快速开始) · [向导](#交互菜单) · [项目预设](#项目预设) · [个人配置](#个人配置) · [选择项目组合](#选择项目组合) · [启动后端和管理后台](#启动后端和管理后台) · [增补客户端](#增补客户端) · [用-codex-开发](#用-codex-开发) · [命令速查](#命令速查) · [Docker 部署](#docker-部署) · [常见问题](#常见问题) · [专题文档](#专题文档)
 
 ## 安装
 
-本版包含交互向导、项目初始化、轻量 RBAC 和多端助手。后台角色卡片与会员文本工作台分别按需启用，见[后台助手](docs/M3后台助手使用说明.md)和[会员工作台](docs/M4多端模板使用说明.md)。升级前核对[兼容性与回退](docs/releases/1.5.1/README.md#版本切换和回退)。
+本版包含交互向导、项目初始化、轻量 RBAC 和多端助手。后台角色卡片与会员文本工作台分别按需启用，见[后台助手](docs/M3后台助手使用说明.md)和[会员工作台](docs/M4多端模板使用说明.md)。升级前核对[兼容性与回退](docs/releases/2.0.0/README.md#版本切换和回退)。
 
-已安装的用户先执行 `ddstarter version`。下文使用 **1.5.1**，旧版 1.2.2 缺少 `verify` 和 `gen model --check`。
+已安装的用户先执行 `ddstarter version`。下文使用 **2.0.0**，旧版 1.2.2 缺少 `verify` 和 `gen model --check`。
 
 安装器支持 macOS ARM64、Linux AMD64 和 Linux ARM64。需要 Codeup SSH 读权限、Git、tar、Go 1.27.5，以及 shasum 或 sha256sum。安装器从固定标签取源码，在本机编译并校验 SHA-256。
 
-- **没有克隆仓库**　按[免克隆安装步骤](docs/releases/1.5.1/README.md#首次安装)下载并校验安装器。
+- **没有克隆仓库**　按[免克隆安装步骤](docs/releases/2.0.0/README.md#首次安装)下载并校验安装器。
 - **已有本仓库源码**　在 DDStarter 仓库根目录执行以下命令。
 
 ```sh
 sh scripts/install.sh
 export PATH="$HOME/.local/bin:$PATH"
 ddstarter version
-ddstarter doctor --template-version 1.5.1
+ddstarter doctor --template-version 2.0.0
 ```
 
-安装器不会修改 shell 配置。新终端找不到命令时，将上述 `export PATH` 加入自己的 shell 配置。切换版本、离线回退见[安装与分发](docs/releases/1.5.1/README.md#版本切换和回退)。
+安装器不会修改 shell 配置。新终端找不到命令时，将上述 `export PATH` 加入自己的 shell 配置。切换版本、离线回退见[安装与分发](docs/releases/2.0.0/README.md#版本切换和回退)。
 
 ## 快速开始
 
@@ -127,7 +127,7 @@ ddstarter config list
 | `member` | 在 API 和已选用户端中加入会员能力 | 登录、账号和私有文件 |
 | `agent` | 生成完整 `agent_go/` 源码，按受众裁剪配置和技能 | 独立 Go 模块、Google ADK、DeepSeek、MCP |
 
-**独立开发助手**　在项目父目录使用 1.5.1 创建。旧模板 1.5.0 仍按原快照交付配置。
+**独立开发助手**　在项目父目录使用 2.0.0 创建。旧模板 1.5.0 仍按原快照交付配置。
 
 ~~~sh
 ddstarter create desk --module example.org/desk --targets api,admin,agent --git none --yes
@@ -173,7 +173,9 @@ ddstarter create studio --name 工作台 --module example.com/studio \
 
 1.5.0 新增工作台、登录日志、操作审计、会话撤销、会员管理、系统配置和数据字典。从 1.4.2 升级须先阅读[后台系统使用与升级](docs/后台系统使用与升级.md)，已有后台账号需要重新登录。
 
-以下以 `mall/` 为例。准备 Go 1.24.13、MySQL 8+、Redis、Node.js 24 和 pnpm 10.11.0。安装 CLI 和运行 API 使用不同的 Go 工具链。前端仅在所选应用目录安装依赖。
+已有项目从 1.5.1 升级前，请核对[契约变更](docs/ConnectRPC架构决策与实施方案.md)并完成[菜单资源迁移](docs/后台系统使用与升级.md#菜单资源迁移)。新项目无需执行旧库脚本。
+
+以下以 `mall/` 为例。准备 Go 1.24.2 或更高版本、MySQL 8+、Redis、Node.js 24 和 pnpm 10.11.0。前端仅在所选应用目录安装依赖。
 
 ### 一键初始化
 
@@ -227,7 +229,6 @@ export DDSTARTER_MIDDLEWARE_JWT_KEY="$(openssl rand -hex 32)"
 (
   set -e
   cd api_go
-  export GOTOOLCHAIN=go1.24.13
   read -rs 'DDSTARTER_ADMIN_PASSWORD?初始管理员密码（最多 72 字节） '
   echo
   DDSTARTER_ADMIN_PASSWORD="$DDSTARTER_ADMIN_PASSWORD" go run . init_db
@@ -325,7 +326,7 @@ API 集成测试需要独立空库 `ddstarter_init_test`、`prime_role_test` 及
 
 ## CLI 升级、回退和补全
 
-首次安装按[安装指南](docs/releases/1.5.1/README.md)操作。自升级管理安装器创建的链接，默认前缀为 `~/.local`，自定义目录需传 `--prefix 绝对路径`。项目文件、模板及应用部署不随 CLI 切换。
+首次安装按[安装指南](docs/releases/2.0.0/README.md)操作。自升级管理安装器创建的链接，默认前缀为 `~/.local`，自定义目录需传 `--prefix 绝对路径`。项目文件、模板及应用部署不随 CLI 切换。
 
 先从可信发行清单核对版本和当前系统、架构对应的**二进制** SHA-256，分别设置 `CLI_VERSION`、`CLI_SHA256`。默认通过 Git SSH 获取 Codeup 的 `cli/v版本号` 标签，使用发行指定的 Go 工具链构建。可用 `--binary 文件路径` 指定本地发行文件，或用 `--offline` 仅切换到已安装版本。
 
@@ -386,22 +387,22 @@ ddstarter deploy --env local --version v1 --dry-run
 ## 常见问题
 
 **为什么新项目没有维护分支的最新改动？**
-CLI 和模板独立锁版，新项目默认使用模板 1.5.1。可选旧模板 `--template-version 1.5.0`、`--template-version 1.4.2`、`--template-version 1.4.1` 或 `--template-version 1.2.1`，补端沿用项目声明。升级 CLI 不自动迁移已有项目。
+CLI 和模板独立锁版，新项目默认使用模板 2.0.0。可选旧模板 `--template-version 1.5.1`、`--template-version 1.5.0`、`--template-version 1.4.2`、`--template-version 1.4.1` 或 `--template-version 1.2.1`，补端沿用项目声明。升级 CLI 不自动迁移已有项目。
 
 **为什么离线创建失败？**
-首次联网运行 `ddstarter doctor --template-version 1.5.1` 缓存发行模板，再在创建或增补时指定 `--offline`。预览不会填充缓存，Go、pnpm 和 Rust 依赖也需要分别准备。
+首次联网运行 `ddstarter doctor --template-version 2.0.0` 缓存发行模板，再在创建或增补时指定 `--offline`。预览不会填充缓存，Go、pnpm 和 Rust 依赖也需要分别准备。
 
 **为什么助手入口不可用？**
 选择 `agent` 后还需启动独立引擎，配置 API 到引擎的内网地址和共享认证，核对登录身份与角色。会员侧另需启用会员助手开关并授予账号权限。
 
 **如何回退 CLI？**
-在包含 1.5.1 安装器的模板仓根目录执行 `sh scripts/install.sh --rollback`。需要本机已有上一个成功安装的版本。回退 CLI 不会修改业务项目或数据库。
+在包含 2.0.0 安装器的模板仓根目录执行 `sh scripts/install.sh --rollback`。需要本机已有上一个成功安装的版本。回退 CLI 不会修改业务项目或数据库。
 
 ## 专题文档
 
 | 任务 | 详细说明 |
 | --- | --- |
-| 安装与项目管理 | [发行安装指南](docs/releases/1.5.1/README.md) · [CLI 使用说明](docs/CLI使用说明.md) · [多端使用说明](docs/M4多端模板使用说明.md) |
+| 安装与项目管理 | [发行安装指南](docs/releases/2.0.0/README.md) · [CLI 使用说明](docs/CLI使用说明.md) · [多端使用说明](docs/M4多端模板使用说明.md) |
 | 接口与权限 | [后端启动](docs/后端模板使用说明.md) · [协议迁移](docs/M2使用与迁移说明.md) · [权限设计](docs/ConnectRPC权限设计.md) |
 | AI 助手 | [Agent 架构](docs/Agent架构与实施方案.md) · [后台接入](docs/M3后台助手使用说明.md) |
 | 客户端 | [网站](docs/网站模板架构与实施方案.md) · [统一移动端](docs/统一移动端模板架构与实施方案.md) · [桌面工具](docs/Tauri桌面工具模板架构与实施方案.md) |

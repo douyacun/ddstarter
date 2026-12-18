@@ -1,10 +1,9 @@
 # {{ID}}
 
-使用 Go 1.24.13、MySQL 8+ 和 Redis。在 MySQL 创建独立空库（默认库名 {{ID}}），然后运行以下命令。
+使用 Go 1.24.2 或更高版本、MySQL 8+ 和 Redis。在 MySQL 创建独立空库（默认库名 {{ID}}），然后运行以下命令。
 
 ~~~sh
 cd api_go
-export GOTOOLCHAIN=go1.24.13
 cp -n config/config.example.yml config/config.yml
 chmod 600 config/config.yml
 ~~~

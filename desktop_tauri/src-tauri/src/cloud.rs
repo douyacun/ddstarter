@@ -68,6 +68,9 @@ pub async fn request(
     if !status.is_success() {
         return Err(data["message"].as_str().unwrap_or("请求失败").to_string());
     }
+    if data["baseResp"]["code"].as_str() != Some("200") {
+        return Err("响应缺少有效的公共结果".into());
+    }
     if login {
         session.0 += 1;
         session.1 = data["token"].take().as_str().ok_or("登录响应无效")?.into()

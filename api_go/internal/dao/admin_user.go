@@ -40,7 +40,7 @@ func (*adminUser) Search(ctx context.Context, uid int64, admin bool, query *pb.L
 		return 0, nil, nil
 	}
 
-	offset, limit := pageWindow(query.Page, query.Current, query.PageSize, accountPageLimit)
+	offset, limit := pageWindow(query.Page, accountPageLimit)
 	if err = db.Offset(offset).Limit(limit).Find(&list).Error; err != nil {
 		return 0, nil, errors.Wrapf(err, "AdminUser.search.find")
 	}

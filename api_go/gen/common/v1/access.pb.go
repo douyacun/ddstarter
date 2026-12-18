@@ -23,7 +23,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// 方法、旧路由和授权规则同源。未声明的操作不得注册。
+// 方法、菜单资源和授权规则同源。未声明的操作不得注册。
 type Access struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 三种模式必须且只能选择一种。
@@ -34,10 +34,8 @@ type Access struct {
 	//	*Access_Authenticated
 	//	*Access_Permission
 	Mode isAccess_Mode `protobuf_oneof:"mode"`
-	// 兼容 HTTP 方法，使用大写。
-	Method string `protobuf:"bytes,4,opt,name=method,proto3" json:"method,omitempty"`
-	// 兼容完整路径模板，与方法组成唯一映射。
-	Path          string `protobuf:"bytes,5,opt,name=path,proto3" json:"path,omitempty"`
+	// 显式标记只读操作，用于菜单分类和审计。未标记按写操作处理。
+	ReadOnly      bool `protobuf:"varint,6,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -106,18 +104,11 @@ func (x *Access) GetPermission() string {
 	return ""
 }
 
-func (x *Access) GetMethod() string {
+func (x *Access) GetReadOnly() bool {
 	if x != nil {
-		return x.Method
+		return x.ReadOnly
 	}
-	return ""
-}
-
-func (x *Access) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
+	return false
 }
 
 type isAccess_Mode interface {
@@ -168,16 +159,15 @@ var File_common_v1_access_proto protoreflect.FileDescriptor
 
 const file_common_v1_access_proto_rawDesc = "" +
 	"\n" +
-	"\x16common/v1/access.proto\x12\tcommon.v1\x1a google/protobuf/descriptor.proto\x1a\x1bgoogle/protobuf/empty.proto\"\xd0\x01\n" +
+	"\x16common/v1/access.proto\x12\tcommon.v1\x1a google/protobuf/descriptor.proto\x1a\x1bgoogle/protobuf/empty.proto\"\xdb\x01\n" +
 	"\x06Access\x120\n" +
 	"\x06public\x18\x01 \x01(\v2\x16.google.protobuf.EmptyH\x00R\x06public\x12>\n" +
 	"\rauthenticated\x18\x02 \x01(\v2\x16.google.protobuf.EmptyH\x00R\rauthenticated\x12 \n" +
 	"\n" +
 	"permission\x18\x03 \x01(\tH\x00R\n" +
-	"permission\x12\x16\n" +
-	"\x06method\x18\x04 \x01(\tR\x06method\x12\x12\n" +
-	"\x04path\x18\x05 \x01(\tR\x04pathB\x06\n" +
-	"\x04mode:K\n" +
+	"permission\x12\x1b\n" +
+	"\tread_only\x18\x06 \x01(\bR\breadOnlyB\x06\n" +
+	"\x04modeJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06R\x06methodR\x04path:K\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\v2\x11.common.v1.AccessR\x06accessb\x06proto3"
 
 var (

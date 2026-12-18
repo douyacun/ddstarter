@@ -47,10 +47,8 @@ export default {
   'pages.system.menu.form.updated_at': '更新时间',
   'pages.system.menu.resource.form.basic': '基本信息',
   'pages.system.menu.resource.form.title': 'API 资源配置',
-  'pages.system.menu.resource.form.method': '请求方法',
-  'pages.system.menu.resource.form.method.placeholder': '请选择请求方法',
-  'pages.system.menu.resource.form.path': '请求路径',
-  'pages.system.menu.resource.form.path.placeholder': '请输入请求路径 (示例：/api/v1/users/:id)',
+  'pages.system.menu.resource.form.path': 'RPC 完整方法名',
+  'pages.system.menu.resource.form.path.placeholder': '示例 /system.v1.UserService/GetUser',
   // role
   'pages.system.role.add': '添加角色',
   'pages.system.role.edit': '编辑角色',

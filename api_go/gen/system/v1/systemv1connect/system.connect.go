@@ -689,7 +689,7 @@ type AccountServiceClient interface {
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
 	// GetPublicKey 取得当前 API 实例的登录公钥。公开调用。
 	GetPublicKey(context.Context, *connect.Request[v1.GetPublicKeyRequest]) (*connect.Response[v1.GetPublicKeyResponse], error)
-	// GetCaptcha 分配验证码编号，图片通过兼容 HTTP 路由读取。公开调用。
+	// GetCaptcha 分配验证码编号，图片通过专用 HTTP 路由读取。公开调用。
 	GetCaptcha(context.Context, *connect.Request[v1.GetCaptchaRequest]) (*connect.Response[v1.GetCaptchaResponse], error)
 	// GetCurrentUser 读取本人资料及当前可用的操作编码。仅限已登录的启用账号。
 	GetCurrentUser(context.Context, *connect.Request[v1.GetCurrentUserRequest]) (*connect.Response[v1.GetCurrentUserResponse], error)
@@ -823,7 +823,7 @@ type AccountServiceHandler interface {
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
 	// GetPublicKey 取得当前 API 实例的登录公钥。公开调用。
 	GetPublicKey(context.Context, *connect.Request[v1.GetPublicKeyRequest]) (*connect.Response[v1.GetPublicKeyResponse], error)
-	// GetCaptcha 分配验证码编号，图片通过兼容 HTTP 路由读取。公开调用。
+	// GetCaptcha 分配验证码编号，图片通过专用 HTTP 路由读取。公开调用。
 	GetCaptcha(context.Context, *connect.Request[v1.GetCaptchaRequest]) (*connect.Response[v1.GetCaptchaResponse], error)
 	// GetCurrentUser 读取本人资料及当前可用的操作编码。仅限已登录的启用账号。
 	GetCurrentUser(context.Context, *connect.Request[v1.GetCurrentUserRequest]) (*connect.Response[v1.GetCurrentUserResponse], error)

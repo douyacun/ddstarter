@@ -13,7 +13,7 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// MigratePermissions 回填已知路由的权限编码，保留未知资源供审计。
+// MigratePermissions 回填已知RPC 方法的权限编码，保留未知资源供审计。
 var MigratePermissions = &cobra.Command{Use: "migrate_permissions", Short: "为旧库补齐权限编码", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 	if err := migratePermissions(cli.CfDb); err != nil {
 		return err
@@ -29,7 +29,7 @@ var AuditPermissions = &cobra.Command{Use: "audit_permissions", Short: "只读�
 	return e
 }}
 
-// MySQL DDL 单独提交。回填按真实路由匹配，保留自定义资源和非空编码供核对。
+// MySQL DDL 单独提交。回填按真实RPC 方法匹配，保留自定义资源和非空编码供核对。
 func migratePermissions(db *gorm.DB) error {
 	if !db.Migrator().HasColumn(&model.AdminMenuResource{}, "permission") {
 		if e := db.Exec("ALTER TABLE admin_menu_resource ADD COLUMN permission varchar(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '' COMMENT '区分大小写的操作编码，空串不授予 RBAC 权限' AFTER path").Error; e != nil {
@@ -47,7 +47,7 @@ func migratePermissions(db *gorm.DB) error {
 			return e
 		}
 		for _, row := range rows {
-			code := access.Permission(row.Method, row.Path)
+			code := access.Permission(row.Path)
 			if code == "" {
 				continue
 			}
@@ -72,7 +72,7 @@ func auditPermissions(db *gorm.DB) (int, error) {
 	}
 	var issues []error
 	for _, r := range resources {
-		if key := access.Permission(r.Method, r.Path); key == "" || key != r.Permission {
+		if key := access.Permission(r.Path); key == "" || key != r.Permission {
 			issues = append(issues, fmt.Errorf("资源 %d 未映射或编码不符", r.ID))
 		}
 	}

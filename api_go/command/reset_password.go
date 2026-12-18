@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"log/slog"
 	"os"
 	"strings"
 
@@ -51,7 +52,7 @@ var ResetPassword = &cobra.Command{
 			if err = cli.CfDb.WithContext(ctx).Create(&user).Error; err != nil {
 				return err
 			}
-			cli.Logger.Infof("已创建管理员，编号 %d", user.ID)
+			slog.Info("已创建管理员，编号", "id", user.ID)
 			return nil
 		}
 		if err != nil {
@@ -75,7 +76,7 @@ var ResetPassword = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		cli.Logger.Infof("已重置账号密码，编号 %d", user.ID)
+		slog.Info("已重置账号密码，编号", "id", user.ID)
 		return nil
 	},
 }

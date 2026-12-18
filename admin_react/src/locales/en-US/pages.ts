@@ -48,11 +48,8 @@ export default {
   'pages.system.menu.form.updated_at': 'Updated At',
   'pages.system.menu.resource.form.basic': 'Basic Information',
   'pages.system.menu.resource.form.title': 'API Resource Configuration',
-  'pages.system.menu.resource.form.method': 'Method',
-  'pages.system.menu.resource.form.method.placeholder': 'Please select the request method',
-  'pages.system.menu.resource.form.path': 'Path',
-  'pages.system.menu.resource.form.path.placeholder':
-    'Please enter the request path (example: /api/v1/users/:id)',
+  'pages.system.menu.resource.form.path': 'RPC procedure',
+  'pages.system.menu.resource.form.path.placeholder': 'Example /system.v1.UserService/GetUser',
   // role
   'pages.system.role.add': 'Add Role',
   'pages.system.role.edit': 'Edit Role',

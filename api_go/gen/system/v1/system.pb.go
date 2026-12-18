@@ -159,12 +159,10 @@ func (x *UserRole) GetRoleName() string {
 	return ""
 }
 
-// MenuResource 菜单绑定的兼容路由与业务操作。
+// MenuResource 菜单绑定的资源标识与业务操作。
 type MenuResource struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 兼容路由的 HTTP 方法，与路径共同确定操作。
-	Method string `protobuf:"bytes,1,opt,name=method,proto3" json:"method,omitempty"`
-	// 含路径参数占位符的兼容路由，须与授权声明一致。
+	// RPC 完整方法名，例如 /system.v1.RoleService/ListRoles。
 	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	// 对应 admin_menu_resource.id，取正整数。
 	Id int64 `protobuf:"varint,3,opt,name=id,proto3" json:"id,omitempty"`
@@ -204,13 +202,6 @@ func (x *MenuResource) ProtoReflect() protoreflect.Message {
 // Deprecated: Use MenuResource.ProtoReflect.Descriptor instead.
 func (*MenuResource) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *MenuResource) GetMethod() string {
-	if x != nil {
-		return x.Method
-	}
-	return ""
 }
 
 func (x *MenuResource) GetPath() string {
@@ -792,11 +783,7 @@ type ListRolesRequest struct {
 	Code string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
 	// 名称模糊查询，空串不筛选。
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// 页码，从 1 开始，小于 1 按首页处理。
-	Current int32 `protobuf:"varint,3,opt,name=current,proto3" json:"current,omitempty"`
-	// 每页记录数，小于 1 取 10，上限 10000。
-	PageSize int32 `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	// 统一分页，提供时优先于旧字段 current 和 page_size，角色与账号选项上限仍为 10000。
+	// 页码从 1 开始，每页默认 10 条，最多 10000 条。
 	Page *Page `protobuf:"bytes,5,opt,name=page,proto3" json:"page,omitempty"`
 	// 可选请求关联信息。
 	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
@@ -846,20 +833,6 @@ func (x *ListRolesRequest) GetName() string {
 		return x.Name
 	}
 	return ""
-}
-
-func (x *ListRolesRequest) GetCurrent() int32 {
-	if x != nil {
-		return x.Current
-	}
-	return 0
-}
-
-func (x *ListRolesRequest) GetPageSize() int32 {
-	if x != nil {
-		return x.PageSize
-	}
-	return 0
 }
 
 func (x *ListRolesRequest) GetPage() *Page {
@@ -2263,11 +2236,7 @@ type ListUsersRequest struct {
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// 缺省不筛选，0 仅停用，1 仅启用，均排除已删除记录。
 	Status *int32 `protobuf:"varint,3,opt,name=status,proto3,oneof" json:"status,omitempty"`
-	// 页码，从 1 开始，小于 1 按首页处理。
-	Current int32 `protobuf:"varint,4,opt,name=current,proto3" json:"current,omitempty"`
-	// 每页记录数，小于 1 取 10，上限 10000。
-	PageSize int32 `protobuf:"varint,5,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	// 统一分页，提供时优先于旧字段 current 和 page_size，角色与账号选项上限仍为 10000。
+	// 页码从 1 开始，每页默认 10 条，最多 10000 条。
 	Page *Page `protobuf:"bytes,6,opt,name=page,proto3" json:"page,omitempty"`
 	// 可选请求关联信息。
 	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
@@ -2322,20 +2291,6 @@ func (x *ListUsersRequest) GetName() string {
 func (x *ListUsersRequest) GetStatus() int32 {
 	if x != nil && x.Status != nil {
 		return *x.Status
-	}
-	return 0
-}
-
-func (x *ListUsersRequest) GetCurrent() int32 {
-	if x != nil {
-		return x.Current
-	}
-	return 0
-}
-
-func (x *ListUsersRequest) GetPageSize() int32 {
-	if x != nil {
-		return x.PageSize
 	}
 	return 0
 }
@@ -5916,15 +5871,14 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\bUserRole\x12\x17\n" +
 	"\arole_id\x18\x01 \x01(\x03R\x06roleId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\x03R\x06userId\x12\x1b\n" +
-	"\trole_name\x18\x03 \x01(\tR\broleName\"\x83\x01\n" +
-	"\fMenuResource\x12\x16\n" +
-	"\x06method\x18\x01 \x01(\tR\x06method\x12\x12\n" +
+	"\trole_name\x18\x03 \x01(\tR\broleName\"y\n" +
+	"\fMenuResource\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x0e\n" +
 	"\x02id\x18\x03 \x01(\x03R\x02id\x12\x17\n" +
 	"\amenu_id\x18\x04 \x01(\x03R\x06menuId\x12\x1e\n" +
 	"\n" +
 	"permission\x18\x05 \x01(\tR\n" +
-	"permission\"\xd9\x01\n" +
+	"permissionJ\x04\b\x01\x10\x02R\x06method\"\xd9\x01\n" +
 	"\vRoleSummary\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -5985,15 +5939,13 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\f \x01(\tR\tcreatedAt\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\r \x01(\tR\tupdatedAt\"\xcc\x01\n" +
+	"updated_at\x18\r \x01(\tR\tupdatedAt\"\xb5\x01\n" +
 	"\x10ListRolesRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
-	"\acurrent\x18\x03 \x01(\x05R\acurrent\x12\x1b\n" +
-	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\x12#\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12#\n" +
 	"\x04page\x18\x05 \x01(\v2\x0f.system.v1.PageR\x04page\x124\n" +
 	"\n" +
-	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x8a\x01\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParamJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\acurrentR\tpage_size\"\x8a\x01\n" +
 	"\x11ListRolesResponse\x12,\n" +
 	"\x05items\x18\x01 \x03(\v2\x16.system.v1.RoleSummaryR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x121\n" +
@@ -6099,17 +6051,15 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x81\x01\n" +
 	"\x12DeleteMenuResponse\x128\n" +
 	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\x121\n" +
-	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\xfc\x01\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\xe5\x01\n" +
 	"\x10ListUsersRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
-	"\x06status\x18\x03 \x01(\x05H\x00R\x06status\x88\x01\x01\x12\x18\n" +
-	"\acurrent\x18\x04 \x01(\x05R\acurrent\x12\x1b\n" +
-	"\tpage_size\x18\x05 \x01(\x05R\bpageSize\x12#\n" +
+	"\x06status\x18\x03 \x01(\x05H\x00R\x06status\x88\x01\x01\x12#\n" +
 	"\x04page\x18\x06 \x01(\v2\x0f.system.v1.PageR\x04page\x124\n" +
 	"\n" +
 	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParamB\t\n" +
-	"\a_status\"\x83\x01\n" +
+	"\a_statusJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06R\acurrentR\tpage_size\"\x83\x01\n" +
 	"\x11ListUsersResponse\x12%\n" +
 	"\x05items\x18\x01 \x03(\v2\x0f.system.v1.UserR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x121\n" +
@@ -6367,58 +6317,58 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\n" +
 	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"K\n" +
 	"\x16SaveDictionaryResponse\x121\n" +
-	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp2\xea\x04\n" +
-	"\vRoleService\x12r\n" +
-	"\tListRoles\x12\x1b.system.v1.ListRolesRequest\x1a\x1c.system.v1.ListRolesResponse\"*\xca\xf3\x18&\"\x03GET*\r/api/v1/roles\x1a\x10system.role.list\x12p\n" +
-	"\aGetRole\x12\x19.system.v1.GetRoleRequest\x1a\x1a.system.v1.GetRoleResponse\".\xca\xf3\x18*\"\x03GET*\x11/api/v1/roles/:id\x1a\x10system.role.read\x12x\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp2\xfa\x03\n" +
+	"\vRoleService\x12`\n" +
+	"\tListRoles\x12\x1b.system.v1.ListRolesRequest\x1a\x1c.system.v1.ListRolesResponse\"\x18\xca\xf3\x18\x140\x01\x1a\x10system.role.list\x12Z\n" +
+	"\aGetRole\x12\x19.system.v1.GetRoleRequest\x1a\x1a.system.v1.GetRoleResponse\"\x18\xca\xf3\x18\x140\x01\x1a\x10system.role.read\x12c\n" +
 	"\n" +
-	"CreateRole\x12\x1c.system.v1.CreateRoleRequest\x1a\x1d.system.v1.CreateRoleResponse\"-\xca\xf3\x18)\"\x04POST*\r/api/v1/roles\x1a\x12system.role.create\x12{\n" +
+	"CreateRole\x12\x1c.system.v1.CreateRoleRequest\x1a\x1d.system.v1.CreateRoleResponse\"\x18\xca\xf3\x18\x14\x1a\x12system.role.create\x12c\n" +
 	"\n" +
-	"UpdateRole\x12\x1c.system.v1.UpdateRoleRequest\x1a\x1d.system.v1.UpdateRoleResponse\"0\xca\xf3\x18,\"\x03PUT*\x11/api/v1/roles/:id\x1a\x12system.role.update\x12~\n" +
+	"UpdateRole\x12\x1c.system.v1.UpdateRoleRequest\x1a\x1d.system.v1.UpdateRoleResponse\"\x18\xca\xf3\x18\x14\x1a\x12system.role.update\x12c\n" +
 	"\n" +
-	"DeleteRole\x12\x1c.system.v1.DeleteRoleRequest\x1a\x1d.system.v1.DeleteRoleResponse\"3\xca\xf3\x18/\"\x06DELETE*\x11/api/v1/roles/:id\x1a\x12system.role.delete2\xea\x04\n" +
-	"\vMenuService\x12r\n" +
-	"\tListMenus\x12\x1b.system.v1.ListMenusRequest\x1a\x1c.system.v1.ListMenusResponse\"*\xca\xf3\x18&\"\x03GET*\r/api/v1/menus\x1a\x10system.menu.list\x12p\n" +
-	"\aGetMenu\x12\x19.system.v1.GetMenuRequest\x1a\x1a.system.v1.GetMenuResponse\".\xca\xf3\x18*\"\x03GET*\x11/api/v1/menus/:id\x1a\x10system.menu.read\x12x\n" +
+	"DeleteRole\x12\x1c.system.v1.DeleteRoleRequest\x1a\x1d.system.v1.DeleteRoleResponse\"\x18\xca\xf3\x18\x14\x1a\x12system.role.delete2\xfa\x03\n" +
+	"\vMenuService\x12`\n" +
+	"\tListMenus\x12\x1b.system.v1.ListMenusRequest\x1a\x1c.system.v1.ListMenusResponse\"\x18\xca\xf3\x18\x140\x01\x1a\x10system.menu.list\x12Z\n" +
+	"\aGetMenu\x12\x19.system.v1.GetMenuRequest\x1a\x1a.system.v1.GetMenuResponse\"\x18\xca\xf3\x18\x140\x01\x1a\x10system.menu.read\x12c\n" +
 	"\n" +
-	"CreateMenu\x12\x1c.system.v1.CreateMenuRequest\x1a\x1d.system.v1.CreateMenuResponse\"-\xca\xf3\x18)\"\x04POST*\r/api/v1/menus\x1a\x12system.menu.create\x12{\n" +
+	"CreateMenu\x12\x1c.system.v1.CreateMenuRequest\x1a\x1d.system.v1.CreateMenuResponse\"\x18\xca\xf3\x18\x14\x1a\x12system.menu.create\x12c\n" +
 	"\n" +
-	"UpdateMenu\x12\x1c.system.v1.UpdateMenuRequest\x1a\x1d.system.v1.UpdateMenuResponse\"0\xca\xf3\x18,\"\x03PUT*\x11/api/v1/menus/:id\x1a\x12system.menu.update\x12~\n" +
+	"UpdateMenu\x12\x1c.system.v1.UpdateMenuRequest\x1a\x1d.system.v1.UpdateMenuResponse\"\x18\xca\xf3\x18\x14\x1a\x12system.menu.update\x12c\n" +
 	"\n" +
-	"DeleteMenu\x12\x1c.system.v1.DeleteMenuRequest\x1a\x1d.system.v1.DeleteMenuResponse\"3\xca\xf3\x18/\"\x06DELETE*\x11/api/v1/menus/:id\x1a\x12system.menu.delete2\xea\x04\n" +
-	"\vUserService\x12r\n" +
-	"\tListUsers\x12\x1b.system.v1.ListUsersRequest\x1a\x1c.system.v1.ListUsersResponse\"*\xca\xf3\x18&\"\x03GET*\r/api/v1/users\x1a\x10system.user.list\x12p\n" +
-	"\aGetUser\x12\x19.system.v1.GetUserRequest\x1a\x1a.system.v1.GetUserResponse\".\xca\xf3\x18*\"\x03GET*\x11/api/v1/users/:id\x1a\x10system.user.read\x12x\n" +
+	"DeleteMenu\x12\x1c.system.v1.DeleteMenuRequest\x1a\x1d.system.v1.DeleteMenuResponse\"\x18\xca\xf3\x18\x14\x1a\x12system.menu.delete2\xfa\x03\n" +
+	"\vUserService\x12`\n" +
+	"\tListUsers\x12\x1b.system.v1.ListUsersRequest\x1a\x1c.system.v1.ListUsersResponse\"\x18\xca\xf3\x18\x140\x01\x1a\x10system.user.list\x12Z\n" +
+	"\aGetUser\x12\x19.system.v1.GetUserRequest\x1a\x1a.system.v1.GetUserResponse\"\x18\xca\xf3\x18\x140\x01\x1a\x10system.user.read\x12c\n" +
 	"\n" +
-	"CreateUser\x12\x1c.system.v1.CreateUserRequest\x1a\x1d.system.v1.CreateUserResponse\"-\xca\xf3\x18)\"\x04POST*\r/api/v1/users\x1a\x12system.user.create\x12{\n" +
+	"CreateUser\x12\x1c.system.v1.CreateUserRequest\x1a\x1d.system.v1.CreateUserResponse\"\x18\xca\xf3\x18\x14\x1a\x12system.user.create\x12c\n" +
 	"\n" +
-	"UpdateUser\x12\x1c.system.v1.UpdateUserRequest\x1a\x1d.system.v1.UpdateUserResponse\"0\xca\xf3\x18,\"\x03PUT*\x11/api/v1/users/:id\x1a\x12system.user.update\x12~\n" +
+	"UpdateUser\x12\x1c.system.v1.UpdateUserRequest\x1a\x1d.system.v1.UpdateUserResponse\"\x18\xca\xf3\x18\x14\x1a\x12system.user.update\x12c\n" +
 	"\n" +
-	"DeleteUser\x12\x1c.system.v1.DeleteUserRequest\x1a\x1d.system.v1.DeleteUserResponse\"3\xca\xf3\x18/\"\x06DELETE*\x11/api/v1/users/:id\x1a\x12system.user.delete2\xaf\a\n" +
-	"\x0eAccountService\x12W\n" +
-	"\x05Login\x12\x17.system.v1.LoginRequest\x1a\x18.system.v1.LoginResponse\"\x1b\xca\xf3\x18\x17\"\x04POST*\r/api/v1/login\n" +
-	"\x00\x12v\n" +
-	"\fGetPublicKey\x12\x1e.system.v1.GetPublicKeyRequest\x1a\x1f.system.v1.GetPublicKeyResponse\"%\xca\xf3\x18!\"\x03GET*\x18/api/v1/login/public-key\n" +
-	"\x00\x12j\n" +
+	"DeleteUser\x12\x1c.system.v1.DeleteUserRequest\x1a\x1d.system.v1.DeleteUserResponse\"\x18\xca\xf3\x18\x14\x1a\x12system.user.delete2\xda\x05\n" +
+	"\x0eAccountService\x12B\n" +
+	"\x05Login\x12\x17.system.v1.LoginRequest\x1a\x18.system.v1.LoginResponse\"\x06\xca\xf3\x18\x02\n" +
+	"\x00\x12Y\n" +
+	"\fGetPublicKey\x12\x1e.system.v1.GetPublicKeyRequest\x1a\x1f.system.v1.GetPublicKeyResponse\"\b\xca\xf3\x18\x040\x01\n" +
+	"\x00\x12S\n" +
 	"\n" +
-	"GetCaptcha\x12\x1c.system.v1.GetCaptchaRequest\x1a\x1d.system.v1.GetCaptchaResponse\"\x1f\xca\xf3\x18\x1b\"\x03GET*\x12/api/v1/captcha/id\n" +
-	"\x00\x12x\n" +
-	"\x0eGetCurrentUser\x12 .system.v1.GetCurrentUserRequest\x1a!.system.v1.GetCurrentUserResponse\"!\xca\xf3\x18\x1d\"\x03GET*\x14/api/v1/current/user\x12\x00\x12\x7f\n" +
-	"\x10ListCurrentMenus\x12\".system.v1.ListCurrentMenusRequest\x1a#.system.v1.ListCurrentMenusResponse\"\"\xca\xf3\x18\x1e\"\x03GET*\x15/api/v1/current/menus\x12\x00\x12\x81\x01\n" +
-	"\x11UpdateCurrentUser\x12#.system.v1.UpdateCurrentUserRequest\x1a$.system.v1.UpdateCurrentUserResponse\"!\xca\xf3\x18\x1d\"\x03PUT*\x14/api/v1/current/user\x12\x00\x12|\n" +
-	"\x0eChangePassword\x12 .system.v1.ChangePasswordRequest\x1a!.system.v1.ChangePasswordResponse\"%\xca\xf3\x18!\"\x03PUT*\x18/api/v1/current/password\x12\x00\x12c\n" +
-	"\x06Logout\x12\x18.system.v1.LogoutRequest\x1a\x19.system.v1.LogoutResponse\"$\xca\xf3\x18 \"\x04POST*\x16/api/v1/current/logout\x12\x002\x8a\n" +
+	"GetCaptcha\x12\x1c.system.v1.GetCaptchaRequest\x1a\x1d.system.v1.GetCaptchaResponse\"\b\xca\xf3\x18\x040\x01\n" +
+	"\x00\x12_\n" +
+	"\x0eGetCurrentUser\x12 .system.v1.GetCurrentUserRequest\x1a!.system.v1.GetCurrentUserResponse\"\b\xca\xf3\x18\x040\x01\x12\x00\x12e\n" +
+	"\x10ListCurrentMenus\x12\".system.v1.ListCurrentMenusRequest\x1a#.system.v1.ListCurrentMenusResponse\"\b\xca\xf3\x18\x040\x01\x12\x00\x12f\n" +
+	"\x11UpdateCurrentUser\x12#.system.v1.UpdateCurrentUserRequest\x1a$.system.v1.UpdateCurrentUserResponse\"\x06\xca\xf3\x18\x02\x12\x00\x12]\n" +
+	"\x0eChangePassword\x12 .system.v1.ChangePasswordRequest\x1a!.system.v1.ChangePasswordResponse\"\x06\xca\xf3\x18\x02\x12\x00\x12E\n" +
+	"\x06Logout\x12\x18.system.v1.LogoutRequest\x1a\x19.system.v1.LogoutResponse\"\x06\xca\xf3\x18\x02\x12\x002\x98\n" +
 	"\n" +
-	"\x11OperationsService\x12K\n" +
-	"\bOverview\x12\x1a.system.v1.OverviewRequest\x1a\x1b.system.v1.OverviewResponse\"\x06\xca\xf3\x18\x02\x12\x00\x12c\n" +
+	"\x11OperationsService\x12M\n" +
+	"\bOverview\x12\x1a.system.v1.OverviewRequest\x1a\x1b.system.v1.OverviewResponse\"\b\xca\xf3\x18\x040\x01\x12\x00\x12e\n" +
 	"\n" +
-	"ListLogins\x12\x1c.system.v1.ListLoginsRequest\x1a\x1d.system.v1.ListLoginsResponse\"\x18\xca\xf3\x18\x14\x1a\x12system.logins.list\x12c\n" +
+	"ListLogins\x12\x1c.system.v1.ListLoginsRequest\x1a\x1d.system.v1.ListLoginsResponse\"\x1a\xca\xf3\x18\x160\x01\x1a\x12system.logins.list\x12e\n" +
 	"\n" +
-	"ListAudits\x12\x1c.system.v1.ListAuditsRequest\x1a\x1d.system.v1.ListAuditsResponse\"\x18\xca\xf3\x18\x14\x1a\x12system.audits.list\x12k\n" +
-	"\fListSessions\x12\x1e.system.v1.ListSessionsRequest\x1a\x1f.system.v1.ListSessionsResponse\"\x1a\xca\xf3\x18\x16\x1a\x14system.sessions.list\x12g\n" +
-	"\vListMembers\x12\x1d.system.v1.ListMembersRequest\x1a\x1e.system.v1.ListMembersResponse\"\x19\xca\xf3\x18\x15\x1a\x13system.members.list\x12k\n" +
-	"\fListSettings\x12\x1e.system.v1.ListSettingsRequest\x1a\x1f.system.v1.ListSettingsResponse\"\x1a\xca\xf3\x18\x16\x1a\x14system.settings.list\x12s\n" +
-	"\x0eListDictionary\x12 .system.v1.ListDictionaryRequest\x1a!.system.v1.ListDictionaryResponse\"\x1c\xca\xf3\x18\x18\x1a\x16system.dictionary.list\x12p\n" +
+	"ListAudits\x12\x1c.system.v1.ListAuditsRequest\x1a\x1d.system.v1.ListAuditsResponse\"\x1a\xca\xf3\x18\x160\x01\x1a\x12system.audits.list\x12m\n" +
+	"\fListSessions\x12\x1e.system.v1.ListSessionsRequest\x1a\x1f.system.v1.ListSessionsResponse\"\x1c\xca\xf3\x18\x180\x01\x1a\x14system.sessions.list\x12i\n" +
+	"\vListMembers\x12\x1d.system.v1.ListMembersRequest\x1a\x1e.system.v1.ListMembersResponse\"\x1b\xca\xf3\x18\x170\x01\x1a\x13system.members.list\x12m\n" +
+	"\fListSettings\x12\x1e.system.v1.ListSettingsRequest\x1a\x1f.system.v1.ListSettingsResponse\"\x1c\xca\xf3\x18\x180\x01\x1a\x14system.settings.list\x12u\n" +
+	"\x0eListDictionary\x12 .system.v1.ListDictionaryRequest\x1a!.system.v1.ListDictionaryResponse\"\x1e\xca\xf3\x18\x1a0\x01\x1a\x16system.dictionary.list\x12p\n" +
 	"\rRevokeSession\x12\x1f.system.v1.RevokeSessionRequest\x1a .system.v1.RevokeSessionResponse\"\x1c\xca\xf3\x18\x18\x1a\x16system.sessions.revoke\x12e\n" +
 	"\n" +
 	"SaveMember\x12\x1c.system.v1.SaveMemberRequest\x1a\x1d.system.v1.SaveMemberResponse\"\x1a\xca\xf3\x18\x16\x1a\x14system.members.write\x12l\n" +

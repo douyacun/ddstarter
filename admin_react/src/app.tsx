@@ -1,6 +1,6 @@
-import {LinkOutlined, UserOutlined} from '@ant-design/icons';
+import {UserOutlined} from '@ant-design/icons';
 import type {Settings as LayoutSettings} from '@ant-design/pro-components';
-import type {RequestConfig, RunTimeLayoutConfig} from '@umijs/max';
+import type {RunTimeLayoutConfig} from '@umijs/max';
 import { getToken } from '@/utils/auth';
 import {history, Link} from '@umijs/max';
 import React from 'react';
@@ -9,14 +9,12 @@ import {
   AvatarName,
 } from '@/components';
 import defaultSettings from '../config/defaultSettings';
-import {errorConfig} from './requestErrorConfig';
 import {getFlatMenus, MenuDataItem, transformRoute} from "@umijs/route-utils";
 import {fetchCurrentMenus, getCurrentUser} from "@/services/system/login";
 import routes from "../config/routes";
 import {createStyles} from "antd-style";
 import {Avatar} from "antd";
 
-const isDev = process.env.NODE_ENV === 'development';
 const loginPath = '/user/login';
 
 type InitialStateProps = {
@@ -197,31 +195,7 @@ export const layout: RunTimeLayoutConfig = ({
         history.push(loginPath);
       }
     },
-    links: isDev
-      ? [
-          <a key="scalar" href="/scalar/doc.html" target="_blank">
-            <LinkOutlined />
-            <span>Scalar接口文档</span>
-          </a>,
-        <a key="knife4j" href="/Knife4j/doc.html" target="_blank">
-          <LinkOutlined />
-          <span>Knife4j接口文档</span>
-        </a>,
-        ]
-      : [],
     menuHeaderRender: undefined,
     ...initialState?.settings,
   };
-};
-
-/**
- * @name request 配置，可以配置错误处理
- * 它基于 axios 和 ahooks 的 useRequest 提供了一套统一的网络请求和错误处理方案。
- * @doc https://umijs.org/docs/max/request#配置
- */
-export const request: RequestConfig = {
-// 根据环境自动切换域名
-  // 开发环境由 Umi 代理，生产环境由同源网关转发 /api/。
-  baseURL: '',
-  ...errorConfig,
 };

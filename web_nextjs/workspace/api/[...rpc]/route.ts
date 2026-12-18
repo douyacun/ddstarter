@@ -88,9 +88,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rpc
   };
   if (login && response.ok) {
     const result = await response.json();
-    if (!result.token) return reject(502, '登录响应异常');
+    if (result.baseResp?.code !== '200' || !result.token) return reject(502, '登录响应异常');
     const res = NextResponse.json(
-      { profile: result.profile, expiresAt: result.expiresAt },
+      { profile: result.profile, expiresAt: result.expiresAt, baseResp: result.baseResp },
       { headers: privateHeaders }
     );
     res.cookies.set('member', result.token, {

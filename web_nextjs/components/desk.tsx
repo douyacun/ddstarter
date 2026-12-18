@@ -15,7 +15,10 @@ const transport = createConnectTransport({
   interceptors: [
     (next) => async (req) => {
       req.header.set('X-DDStarter', 'member');
-      return next(req);
+      const res = await next(req);
+      if (!res.stream && (res.message as { baseResp?: { code: bigint } }).baseResp?.code !== BigInt(200))
+        throw new ConnectError('会员响应异常', Code.DataLoss);
+      return res;
     },
   ],
 });
@@ -305,11 +308,12 @@ function Chat() {
             setRun(x);
             if (!['queued', 'running'].includes(x.state)) return;
           }
-          for await (const { event } of agent.streamEvents(
+          for await (const { event, baseResp } of agent.streamEvents(
             { runId: x.runId, afterSequence: x.sequence },
             { signal }
           )) {
             if (signal.aborted) return;
+            if (baseResp?.code !== BigInt(200)) throw new ConnectError('助手响应异常', Code.DataLoss);
             if (!event || event.runId !== x.runId || event.sequence <= x.sequence) continue;
             if (event.sequence !== x.sequence + 1n) break;
             if (event.payload.case === 'snapshot') x = event.payload.value;

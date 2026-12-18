@@ -9,6 +9,5 @@ export default {
   'button.back': '返回',
   'button.save': '保存',
   'button.view': '查看',
-  'button.export': '导出',
   'button.import': '导入',
 };

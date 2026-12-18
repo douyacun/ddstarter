@@ -83,9 +83,6 @@ func models(o options, r *result) error {
 	cmd := exec.Command("go", "run", ".", "gen_model")
 	cmd.Dir = filepath.Join(tmp, "api_go")
 	cmd.Env = append(os.Environ(), "GOWORK=off")
-	if os.Getenv("GOTOOLCHAIN") == "" {
-		cmd.Env = append(cmd.Env, "GOTOOLCHAIN=go1.24.13")
-	}
 	if e = cmd.Run(); e != nil {
 		return fmt.Errorf("隔离生成失败，请检查 Go 工具链、MySQL 配置和基础表，原模型未修改 %w", e)
 	}

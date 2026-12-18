@@ -9,6 +9,5 @@ export default {
   'button.back': 'Back',
   'button.save': 'Save',
   'button.view': 'View',
-  'button.export': 'Export',
   'button.import': 'Import',
 };

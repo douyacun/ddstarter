@@ -22,8 +22,8 @@ func TestDeclarations(t *testing.T) {
 			t.Fatal("重复权限编码")
 		}
 	}
-	c := Catalog{map[string]Operation{}, map[string]Operation{}}
-	a := &common.Access{Method: "POST", Path: "/api/v1/test"}
+	c := Catalog{map[string]Operation{}}
+	a := &common.Access{}
 	if c.register("missing", nil) == nil || c.register("unknown", a) == nil {
 		t.Fatal("无效声明未阻止")
 	}
@@ -32,31 +32,23 @@ func TestDeclarations(t *testing.T) {
 		t.Fatal("空编码未拒绝")
 	}
 	a.Mode = &common.Access_Permission{Permission: "system.test.write"}
-	if c.register("ok", a) != nil || c.register("conflict", a) == nil {
-		t.Fatal("重复路由未拒绝")
+	if c.register("ok", a) != nil || c.register("ok", a) == nil {
+		t.Fatal("重复方法未拒绝")
 	}
 	if (&pb.User{}).ProtoReflect().Descriptor().Fields().ByName("password") != nil {
 		t.Fatal("用户响应出现密码")
 	}
 }
 
-// TestRPCOnly 登录型 RPC 仅进入方法目录，拒绝重复注册、缺少授权和半条兼容映射。
+// TestRPCOnly 只允许精确匹配受控方法，旧路由、公开方法和本人接口都不能用于授权。
 func TestRPCOnly(t *testing.T) {
-	c := Catalog{map[string]Operation{}, map[string]Operation{}}
-	login := &common.Access_Authenticated{}
-	if err := c.register("/test.Query/List", &common.Access{Mode: login}); err != nil {
-		t.Fatal(err)
-	}
-	op, ok := c.Methods["/test.Query/List"]
-	if !ok || op.Public || op.Permission != "" || len(c.Routes) != 0 {
-		t.Fatal("登录型方法意外公开或注册兼容路由")
-	}
-	if c.register("/test.Query/List", &common.Access{Mode: login}) == nil {
-		t.Fatal("重复方法未拒绝")
-	}
-	for _, a := range []*common.Access{{}, {Mode: login, Method: "POST"}, {Mode: login, Path: "/api/v1/query"}, {Mode: &common.Access_Public{}}} {
-		if c.register("/test.Query/Invalid", a) == nil {
-			t.Fatal("错误声明未拒绝")
+	for _, name := range []string{"/api/v1/roles", "/system.v1.RoleService/*", "/system.v1.AccountService/Login", "/system.v1.AccountService/GetCurrentUser"} {
+		if Permission(name) != "" {
+			t.Fatal(name)
 		}
+	}
+	const list = "/system.v1.RoleService/ListRoles"
+	if Permission(list) != "system.role.list" || !System.Methods[list].ReadOnly || System.Methods["/system.v1.RoleService/UpdateRole"].ReadOnly {
+		t.Fatal("角色授权声明异常")
 	}
 }

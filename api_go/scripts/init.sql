@@ -19,8 +19,7 @@ CREATE TABLE `admin_menu` (
 CREATE TABLE `admin_menu_resource` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '菜单资源主键',
   `menu_id` bigint unsigned NOT NULL COMMENT '引用 admin_menu.id',
-  `method` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT '' COMMENT '兼容 HTTP 请求方法',
-  `path` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT '' COMMENT '兼容路由模板，动态编号使用 :id',
+  `path` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT '' COMMENT 'RPC 完整方法名，区分大小写',
   `permission` varchar(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '' COMMENT '区分大小写的操作编码，空串不授予 RBAC 权限',
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间，北京时间，精确到秒',
   `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后更新时间，北京时间，精确到秒',

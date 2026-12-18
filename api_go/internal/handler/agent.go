@@ -86,6 +86,15 @@ func agentError(e error) error {
 	return connect.NewError(connect.CodeUnavailable, errors.New("助手暂时不可用"))
 }
 
+// checkAgentResult 在本地成功响应拦截器之前核验引擎结果，防止缺失字段被补成成功。
+func checkAgentResult(msg any) error {
+	result, ok := msg.(interface{ GetBaseResp() *common.BaseResp })
+	if !ok || result.GetBaseResp() == nil {
+		return connect.NewError(connect.CodeDataLoss, errors.New("助手响应缺少公共结果"))
+	}
+	return nil
+}
+
 // relay 新建内部请求，仅转发契约内容和本次委托。
 func relay[Q, R any](ctx context.Context, q *connect.Request[Q], call func(context.Context, *connect.Request[Q]) (*connect.Response[R], error)) (*connect.Response[R], error) {
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
@@ -99,6 +108,9 @@ func relay[Q, R any](ctx context.Context, q *connect.Request[Q], call func(conte
 	res, e := call(ctx, req)
 	if e != nil {
 		return nil, agentError(e)
+	}
+	if e = checkAgentResult(res.Msg); e != nil {
+		return nil, e
 	}
 	// 已生成的界面可能被重新打开。入口有效不代表仍能查看其业务结果。
 	switch msg := any(res.Msg).(type) {
@@ -135,9 +147,8 @@ func (g gateway) StreamEvents(ctx context.Context, q *connect.Request[pb.StreamE
 		if e = authorizeUIEvent(ctx, q.Header(), stream.Msg().Event); e != nil {
 			return e
 		}
-		// 兼容尚未返回公共结果的旧引擎。
-		if stream.Msg().BaseResp == nil {
-			stream.Msg().BaseResp = &common.BaseResp{Code: 200, RequestId: q.Msg.GetBaseParam().GetRequestId()}
+		if e = checkAgentResult(stream.Msg()); e != nil {
+			return e
 		}
 		if e = out.Send(stream.Msg()); e != nil {
 			return e

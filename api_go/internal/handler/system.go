@@ -1,29 +1,27 @@
-// Package handler 为 Connect 与兼容 REST 提供统一的系统业务入口。
+// Package handler 提供系统服务的 ConnectRPC 入口。
 package handler
 
 import (
 	"context"
-	common "ddstarter/api_go/gen/common/v1"
-
-	"ddstarter/api_go/internal/model"
 	"log/slog"
 	"net"
-	"strings"
+
 	"time"
 
+	common "ddstarter/api_go/gen/common/v1"
 	pb "ddstarter/api_go/gen/system/v1"
 	rpc "ddstarter/api_go/gen/system/v1/systemv1connect"
 	"ddstarter/api_go/internal/access"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/middleware"
+	"ddstarter/api_go/internal/model"
 
 	"connectrpc.com/connect"
-	"github.com/cloudwego/hertz/pkg/route"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // System 串联身份校验、授权和应用逻辑，调用方必须传入原请求头。
-// 各方法由 invoke 按 Proto 声明统一授权，兼容入口约定见 M2 使用与迁移说明。
+// 各方法由 invoke 按 Proto 声明统一授权。
 type System struct{}
 type traceKey struct{}
 type loginActorKey struct{}
@@ -33,19 +31,14 @@ func WithTrace(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, traceKey{}, id)
 }
 
-// invoke 是两种入口共用的授权边界。操作由方法常量指定，不接受客户端提供的权限。
+// invoke 是系统服务的授权边界。操作由方法常量指定，不接受客户端提供的权限。
 func invoke[Q, R any](ctx context.Context, method string, req *connect.Request[Q], fn func(context.Context, *Q) (*R, error)) (resp *connect.Response[R], err error) {
 	op, ok := access.System.Methods[method]
 	if !ok {
 		return nil, forbidden()
 	}
-	source := "rpc"
-	if ctx.Value(peerKey{}) != nil {
-		source = "rest"
-	} else {
-		ip, _, _ := net.SplitHostPort(req.Peer().Addr)
-		ctx = context.WithValue(ctx, peerKey{}, ip)
-	}
+	ip, _, _ := net.SplitHostPort(req.Peer().Addr)
+	ctx = context.WithValue(ctx, peerKey{}, ip)
 	var actor, target int64
 	if method == rpc.AccountServiceLoginProcedure {
 		ctx = context.WithValue(ctx, loginActorKey{}, &actor)
@@ -72,8 +65,7 @@ func invoke[Q, R any](ctx context.Context, method string, req *connect.Request[Q
 		}
 		// 读操作只在失败时审计，避免权限刷新、列表查询不断写入审计表。
 		trace, _ := ctx.Value(traceKey{}).(string)
-		write := op.Method != "GET" && !strings.HasSuffix(op.Permission, ".list") && method != rpc.OperationsServiceOverviewProcedure
-		if method == rpc.AccountServiceLoginProcedure || (!op.Public && actor != 0 && (err != nil || write)) {
+		if method == rpc.AccountServiceLoginProcedure || (!op.Public && actor != 0 && (err != nil || !op.ReadOnly)) {
 			ip, _ := ctx.Value(peerKey{}).(string)
 			auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 			defer cancel()
@@ -81,7 +73,7 @@ func invoke[Q, R any](ctx context.Context, method string, req *connect.Request[Q
 				slog.ErrorContext(ctx, "审计写入失败", "trace", trace, "procedure", method)
 			}
 		}
-		slog.InfoContext(ctx, "系统操作", "request_id", requestID, "trace", ctx.Value(traceKey{}), "entry", source, "actor", actor, "procedure", method, "permission", op.Permission, "target", target, "result", result)
+		slog.InfoContext(ctx, "系统操作", "request_id", requestID, "trace", ctx.Value(traceKey{}), "entry", "rpc", "actor", actor, "procedure", method, "permission", op.Permission, "target", target, "result", result)
 	}()
 	if !op.Public {
 		ctx, err = middleware.Identity(ctx, req.Header().Get("Authorization"))
@@ -198,7 +190,7 @@ func (System) GetPublicKey(ctx context.Context, req *connect.Request[pb.GetPubli
 	return invoke(ctx, rpc.AccountServiceGetPublicKeyProcedure, req, doGetPublicKey)
 }
 
-// GetCaptcha 分配验证码编号，图片通过兼容 HTTP 路由读取。
+// GetCaptcha 分配验证码编号，图片通过专用 HTTP 路由读取。
 func (System) GetCaptcha(ctx context.Context, req *connect.Request[pb.GetCaptchaRequest]) (*connect.Response[pb.GetCaptchaResponse], error) {
 	return invoke(ctx, rpc.AccountServiceGetCaptchaProcedure, req, doGetCaptcha)
 }
@@ -226,32 +218,4 @@ func (System) ChangePassword(ctx context.Context, req *connect.Request[pb.Change
 // Logout 撤销当前会话，客户端清除本地令牌。
 func (System) Logout(ctx context.Context, req *connect.Request[pb.LogoutRequest]) (*connect.Response[pb.LogoutResponse], error) {
 	return invoke(ctx, rpc.AccountServiceLogoutProcedure, req, doLogout)
-}
-
-// RegisterREST 将旧路由绑定到同一组已授权的系统方法，保留历史响应格式。
-func RegisterREST(group *route.RouterGroup) {
-	s := System{}
-	register(group, rpc.RoleServiceListRolesProcedure, s.ListRoles)
-	register(group, rpc.RoleServiceGetRoleProcedure, s.GetRole)
-	register(group, rpc.RoleServiceCreateRoleProcedure, s.CreateRole)
-	register(group, rpc.RoleServiceUpdateRoleProcedure, s.UpdateRole)
-	register(group, rpc.RoleServiceDeleteRoleProcedure, s.DeleteRole)
-	register(group, rpc.MenuServiceListMenusProcedure, s.ListMenus)
-	register(group, rpc.MenuServiceGetMenuProcedure, s.GetMenu)
-	register(group, rpc.MenuServiceCreateMenuProcedure, s.CreateMenu)
-	register(group, rpc.MenuServiceUpdateMenuProcedure, s.UpdateMenu)
-	register(group, rpc.MenuServiceDeleteMenuProcedure, s.DeleteMenu)
-	register(group, rpc.UserServiceListUsersProcedure, s.ListUsers)
-	register(group, rpc.UserServiceGetUserProcedure, s.GetUser)
-	register(group, rpc.UserServiceCreateUserProcedure, s.CreateUser)
-	register(group, rpc.UserServiceUpdateUserProcedure, s.UpdateUser)
-	register(group, rpc.UserServiceDeleteUserProcedure, s.DeleteUser)
-	register(group, rpc.AccountServiceLoginProcedure, s.Login)
-	register(group, rpc.AccountServiceGetPublicKeyProcedure, s.GetPublicKey)
-	register(group, rpc.AccountServiceGetCaptchaProcedure, s.GetCaptcha)
-	register(group, rpc.AccountServiceGetCurrentUserProcedure, s.GetCurrentUser)
-	register(group, rpc.AccountServiceListCurrentMenusProcedure, s.ListCurrentMenus)
-	register(group, rpc.AccountServiceUpdateCurrentUserProcedure, s.UpdateCurrentUser)
-	register(group, rpc.AccountServiceChangePasswordProcedure, s.ChangePassword)
-	register(group, rpc.AccountServiceLogoutProcedure, s.Logout)
 }

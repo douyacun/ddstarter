@@ -32,7 +32,17 @@ func TestBaseFields(t *testing.T) {
 	}
 }
 
-// TestBaseResult 检查旧客户端和带关联标识的请求，禁止覆盖下游结果。
+// TestAgentResult 要求一元和流式响应均携带引擎原始结果。
+func TestAgentResult(t *testing.T) {
+	if connect.CodeOf(checkAgentResult(&agent.ListAgentsResponse{})) != connect.CodeDataLoss || connect.CodeOf(checkAgentResult(&agent.StreamEventsResponse{})) != connect.CodeDataLoss {
+		t.Fatal("缺失公共结果应拒绝")
+	}
+	if err := checkAgentResult(&agent.StreamEventsResponse{BaseResp: &common.BaseResp{Code: 200}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestBaseResult 检查无关联标识和带关联标识的请求，禁止覆盖下游结果。
 func TestBaseResult(t *testing.T) {
 	for _, param := range []*common.BaseParam{nil, {RequestId: "trace"}} {
 		resp := &system.LogoutResponse{}

@@ -4,7 +4,7 @@ package common.v1;
 import "google/protobuf/descriptor.proto";
 import "google/protobuf/empty.proto";
 
-// 方法、旧路由和授权规则同源。未声明的操作不得注册。
+// 方法、菜单资源和授权规则同源。未声明的操作不得注册。
 message Access {
   // 三种模式必须且只能选择一种。
   oneof mode {
@@ -15,10 +15,10 @@ message Access {
     // 按小写分段编码精确授权，禁止为空。
     string permission = 3;
   }
-  // 兼容 HTTP 方法，使用大写。
-  string method = 4;
-  // 兼容完整路径模板，与方法组成唯一映射。
-  string path = 5;
+  reserved 4, 5;
+  reserved "method", "path";
+  // 显式标记只读操作，用于菜单分类和审计。未标记按写操作处理。
+  bool read_only = 6;
 }
 extend google.protobuf.MethodOptions {
   // 服务端方法选项，未声明的操作拒绝注册。

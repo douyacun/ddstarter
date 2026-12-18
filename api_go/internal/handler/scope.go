@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"sort"
-	"strings"
 
 	pb "ddstarter/api_go/gen/system/v1"
 	"ddstarter/api_go/internal/access"
@@ -107,19 +106,13 @@ func guardMenu(ctx context.Context, tx *gorm.DB, id int64, resources []*pb.MenuR
 		}
 	}
 	for _, r := range resources {
-		if r == nil || r.Method == "" || r.Path == "" {
-			return bad()
-		}
-		key := access.Permission(r.Method, r.Path)
-		// 管理端系统路由只能绑定已声明的精确操作，防止未声明的资源获得授权。
-		if strings.ContainsAny(r.Path, "*?") || (strings.HasPrefix(r.Path, "/api/v1/") && key == "") {
+		// 包括管理员在内，只允许绑定声明了精确权限的 RPC。
+		key := access.Permission(r.GetPath())
+		if key == "" {
 			return bad()
 		}
 		if middleware.CtxIsAdmin(ctx) {
 			continue
-		}
-		if key == "" {
-			return forbidden()
 		}
 		ok, err := middleware.Allowed(tx, middleware.CtxUserId(ctx), key, true)
 		if err != nil {
@@ -132,7 +125,7 @@ func guardMenu(ctx context.Context, tx *gorm.DB, id int64, resources []*pb.MenuR
 	return nil
 }
 
-// 写入冲突的机器码和提示由两个入口共享。每次请求新建错误以隔离响应头。
+// 写入冲突通过 RPC 元数据携带机器码。每次请求新建错误以隔离响应头。
 type writeConflict struct {
 	code    string
 	message string

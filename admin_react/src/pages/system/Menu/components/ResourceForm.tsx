@@ -1,13 +1,13 @@
 import React from 'react';
 import {useIntl} from '@umijs/max';
-import {ProFormList, ProFormText, ProFormSelect, ProForm} from '@ant-design/pro-components';
+import {ProFormList, ProFormText, ProForm} from '@ant-design/pro-components';
 import type {ProFormInstance} from '@ant-design/pro-components';
 
 type ResourceFormProps = {
   formRef: React.RefObject<ProFormInstance<API.Menu> | undefined>;
 };
 
-/** 编辑资源的方法和路径，权限编码由服务端推导。 */
+/** 编辑资源的 RPC 全名，权限编码由服务端推导。 */
 const ResourceForm: React.FC<ResourceFormProps> = (props: ResourceFormProps) => {
   const intl = useIntl();
 
@@ -21,30 +21,17 @@ const ResourceForm: React.FC<ResourceFormProps> = (props: ResourceFormProps) => 
             creatorButtonText: intl.formatMessage({id: 'button.add'}),
           }}
           alwaysShowItemLabel={false}
-          initialValue={[{method: 'GET'}]}
-          creatorRecord={{method: 'GET'}}
         >
           <ProForm.Group key="id">
-            <ProFormSelect
-              name="method"
-              label={intl.formatMessage({id: 'pages.system.menu.resource.form.method'})}
-              placeholder={intl.formatMessage({
-                id: 'pages.system.menu.resource.form.method.placeholder',
-              })}
-              allowClear={false}
-              options={['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD']}
-              colProps={{
-                span: 6,
-              }}
-            />
             <ProFormText
               label={intl.formatMessage({id: 'pages.system.menu.resource.form.path'})}
               name="path"
+              rules={[{ required: true, whitespace: true }]}
               placeholder={intl.formatMessage({
                 id: 'pages.system.menu.resource.form.path.placeholder',
               })}
               colProps={{
-                span: 18,
+                span: 24,
               }}
             />
           </ProForm.Group>

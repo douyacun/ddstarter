@@ -29,7 +29,7 @@ export default [
     component: './Welcome',
   },
   {
-    path: '/assistant', name: 'assistant', access: 'showAssistant', icon: 'message', component: './Assistant',
+    path: '/assistant', name: 'assistant', access: 'showAssistant', icon: 'robot', component: './Assistant',
   },
   {
     path: '/system',

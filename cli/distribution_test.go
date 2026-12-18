@@ -90,7 +90,7 @@ func TestDistributionPins(t *testing.T) {
 
 // TestTemplateInputs 用发行包和本地源码交替生成时，固定摘要只能选择对应的清单和说明。
 func TestTemplateInputs(t *testing.T) {
-	for _, sha := range []string{"", legacySHA, previousSHA, layeredSHA, configOnlySHA, officialSHA, strings.Repeat("a", 64), officialSHA} {
+	for _, sha := range []string{"", legacySHA, previousSHA, layeredSHA, configOnlySHA, hertzSHA, officialSHA, strings.Repeat("a", 64), officialSHA} {
 		list, guide := templateInputs(sha)
 		if sha == legacySHA {
 			if list != legacyManifest || guide != legacyGuide {
@@ -99,6 +99,10 @@ func TestTemplateInputs(t *testing.T) {
 		} else if sha == officialSHA {
 			if list != currentManifest || guide != currentGuide {
 				t.Fatal("当前发行快照不匹配")
+			}
+		} else if sha == hertzSHA {
+			if list != hertzManifest || guide != hertzGuide {
+				t.Fatal("1.5.1 快照不匹配")
 			}
 		} else if sha == configOnlySHA {
 			if list != configOnlyManifest || guide != configOnlyGuide {

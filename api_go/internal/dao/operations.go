@@ -37,11 +37,9 @@ const (
 	operationPageLimit = 100
 )
 
-// pageWindow 将页码转为数据库偏移量。显式 Page 整体优先，缺省才使用旧字段。
-func pageWindow(p *pb.Page, number, size, limit int32) (int, int) {
-	if p != nil {
-		number, size = p.Number, p.Size
-	}
+// pageWindow 统一列表默认值，按调用方上限裁剪后计算偏移量。
+func pageWindow(p *pb.Page, limit int32) (int, int) {
+	number, size := p.GetNumber(), p.GetSize()
 	if size < 1 {
 		size = 10
 	}
@@ -51,7 +49,7 @@ func pageWindow(p *pb.Page, number, size, limit int32) (int, int) {
 
 // ReadPage 在同一查询上计数并按稳定主键倒序分页。列名及筛选表达式均由服务端指定。
 func ReadPage(db *gorm.DB, p *pb.Page, keyword, columns, search string, dest any) (int64, error) {
-	offset, limit := pageWindow(p, 0, 0, operationPageLimit)
+	offset, limit := pageWindow(p, operationPageLimit)
 	if k := strings.TrimSpace(keyword); k != "" {
 		db = db.Where("concat_ws(' ',"+search+") COLLATE utf8mb4_unicode_ci LIKE ?", "%"+k+"%")
 	}
