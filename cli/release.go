@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const templateVersion = "1.4.1"
+const templateVersion = "1.4.2"
 const archiveLimit = 64 << 20
 
 func checksum(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
@@ -168,7 +168,7 @@ func resolve(o *options, c *config) (func(), error) {
 		if o.sha != "" || o.release != "" || c.Archive != "" || c.Template.Version != "local" {
 			return noop, invalid("模板版本与本地来源不符")
 		}
-		return noop, nil
+		return noop, localRoot(o.source)
 	}
 	if c.Archive != "" {
 		if o.sha != "" && o.sha != c.Archive || o.release != "" && o.release != c.Template.Version {
@@ -182,10 +182,8 @@ func resolve(o *options, c *config) (func(), error) {
 		if o.release == "" {
 			o.release = templateVersion
 		}
-		pinned := officialSHA
-		if o.release == legacyVersion {
-			pinned = legacySHA
-		} else if o.release != templateVersion {
+		pinned, ok := releaseHashes[o.release]
+		if !ok {
 			return noop, invalid("模板版本不在发行清单中")
 		}
 		if o.sha != "" && o.sha != pinned {
@@ -193,7 +191,15 @@ func resolve(o *options, c *config) (func(), error) {
 		}
 		o.sha = pinned
 	}
-	if (o.release != templateVersion && (o.release != legacyVersion || o.sha != legacySHA)) || (o.release == templateVersion && o.sha == legacySHA) || !regexp.MustCompile("^[a-f0-9]{64}$").MatchString(o.sha) {
+	// 自建模板仅允许当前版本自定义摘要，历史快照必须与版本完全匹配。
+	valid := o.release == templateVersion
+	for v, sum := range releaseHashes {
+		if v != templateVersion && (o.release == v || o.sha == sum) {
+			valid = o.release == v && o.sha == sum
+			break
+		}
+	}
+	if !valid || !regexp.MustCompile("^[a-f0-9]{64}$").MatchString(o.sha) {
 		return noop, invalid("远程模板需要匹配 --template-version 和 --sha256")
 	}
 	b, e := archive(*o)

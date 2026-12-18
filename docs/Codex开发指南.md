@@ -2,21 +2,53 @@
 
 B20 由 CLI 生成与所选端匹配的开发指南，业务代码由 Codex 根据需求和已有实现编写。Proto 负责接口契约，GORM Gen 负责表模型。业务规则、权限和数据范围都要显式设计。
 
-## 使用 CLI 1.3.0
+## 使用本地分层模板
 
-B20 命令位于 CLI 1.3.0。旧版 1.2.2 没有 `verify` 和 `gen model --check`。可按[安装指南](releases/1.3.0/README.md)安装。源码开发时在 DDStarter 仓库根执行以下命令，仅改变当前终端的搜索路径。
+[CLI 和模板 1.4.2](releases/1.4.2/README.md) 默认提供分层指南。已发布的 [1.4.1](releases/1.4.1/README.md) 仍生成单文件指南。以下命令从 DDStarter 仓库根运行，仅改变当前终端的搜索路径。
 
 ~~~sh
 (cd cli && go build -trimpath -o bin/ddstarter .)
 export PATH="$PWD/cli/bin:$PATH"
 ddstarter version
+source_dir="$PWD"
 cd ..
-ddstarter create mall --module example.com/mall --targets api,admin --yes
+ddstarter create mall --source "$source_dir" --module example.com/mall --targets api,admin,agent --yes
 cd mall
 ddstarter verify --dry-run
 ~~~
 
 把生成项目根目录交给 Codex。先看 AGENTS.md、README.md 和 ddstarter.yaml，再按 [CLI 使用说明](CLI使用说明.md)准备 Go、协议工具和所选端的依赖。前端在各自目录执行 `pnpm install --frozen-lockfile`。同版 CLI 补端会更新未改动的指南，保留已定制的文件。既有项目不会自动迁移，按需人工合并新增章节。
+
+## 按职责选择指南
+
+根 [AGENTS.md](../AGENTS.md) 只写跨模块规则。生成项目从根文件的模块链接进入，按选择保留相关章节。下表的链接指向模板源码。
+
+| 需求 | 先读 | 验证重点 |
+|---|---|---|
+| 契约、权限、表或 MCP 工具 | [API](../api_go/AGENTS.md) | 操作授权、资源范围、事务与迁移 |
+| 管理页面和助手卡片 | [管理后台](../admin_react/AGENTS.md) | 角色按钮、Chat 与 Workspace、确认和文本回退 |
+| 助手指令、示例和能力组合 | [项目助手](../agent/AGENTS.md) | 需要 API 和 agent。分别选择管理或会员技能 |
+| 面向用户的页面 | [网站](../web_nextjs/AGENTS.md)、[移动端](../mobile_uniapp/AGENTS.md)、[桌面端](../desktop_tauri/AGENTS.md) | 静态与会员模式、平台包、会话隔离 |
+| 模型接入、预算、恢复 | [独立引擎](../agent_go/AGENTS.md) | 仅模板仓维护，业务项目通过既有协议调用 |
+| 项目创建、补端、发布 | [CLI](../cli/AGENTS.md) | 仅模板仓维护，校验清单、裁剪和旧版兼容 |
+
+只选后台并对接外部 API 时，后台可以生成助手界面，项目内没有助手配置。定制过的指南在补端时整份保留，请对照新增模块核对链接与可选章节。
+
+## 参考任务：调整角色菜单
+
+**只有表达方式变化时**，例如用户说“把刚才那项去掉”，先看 roles 技能对上下文和歧义的约定。目标不明确就追问，禁止用字符串匹配猜测目标。沿用已有工具，不增加服务或表。
+
+**需要新增能力时**，先列出可读字段、操作人和可管理范围。由 API 提供窄范围工具及授权检查，助手按需声明工具，Skill 给出使用方式和反例。引擎处理预算、调用与恢复。只有出现新的可靠结果类型时才评估扩充 A2UI 目录及各端渲染。
+
+| 输入或事件 | 期望行为 |
+|---|---|
+| 查询角色 42 的菜单 | 只调用 read_role，结果按实际读取内容展示 |
+| 明确调整角色 42 的菜单 | 获取当前版本，用完整的新菜单列表生成草案，等待本人确认 |
+| 确认前改口或管理员撤权 | 改口重新生成草案，撤权后拒绝提交。不能复用过期版本 |
+| 确认后网络中断 | 先核对回执，结果未明时不重复写入 |
+| 会员提出同样要求 | 不暴露管理工具和数据，界面只支持会员文本结果 |
+
+按本次改动选择相关用例进行编码和评审。
 
 ## 参考任务：修改角色名称
 

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -17,13 +18,18 @@ func TestProjectWorkflow(t *testing.T) {
 		omit    []string
 	}{
 		{"backend", "api", []string{"操作", "guardRole", "gen model --check", "go vet ./...", "proto --check --targets api"}, []string{"admin_react/", "agent_go", "pnpm build"}},
-		{"panel", "api,admin,agent", []string{"SaveForm.tsx", "doUpdateRole", "agent/config.yaml", "pnpm test --runInBand"}, []string{"web_nextjs/", "cli/bin/"}},
+		{"panel", "api,admin,agent", []string{"SaveForm.tsx", "doUpdateRole", "agent/config.yaml", "pnpm test --runInBand"}, []string{"web_nextjs/", "cli/bin/", "会员助手"}},
+		{"external", "admin,agent", []string{"管理助手", "MenuDiff"}, []string{"api_go/", "agent/config.yaml", "会员助手"}},
 		{"static", "web", []string{"静态导出", "pnpm build"}, []string{"api_go/", "admin_react/", "数据库设计与迁移", "gen proto", "agent_go"}},
-		{"members", "api,web,mobile,member", []string{"web_nextjs/lib/backend.ts", "mobile_uniapp/src/account/index.vue", "proto --check --targets api,web,mobile"}, []string{"在一个仓库中", "admin_react/"}},
+		{"members", "api,web,mobile,member", []string{"web_nextjs/lib/backend.ts", "mobile_uniapp/src/account/index.vue", "proto --check --targets api,web,mobile"}, []string{"在一个仓库中", "admin_react/", "## Android", "## iOS", "会员助手", "静态导出"}},
+		{"personal", "api,web,mobile,desktop,member,agent", []string{"agent/skills/member.md", "TextResult", "## 微信小程序"}, []string{"管理助手", "roles.md", "## iOS"}},
 		{"desktopapp", "desktop", []string{"cargo test --locked", "desktop_tauri/src-tauri/src/main.rs"}, []string{"api_go/", "pnpm tsc", "gen proto"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			args := []string{"create", tc.name, "--source", root, "--targets", tc.targets, "--module", "example.org/" + tc.name, "--git", "none", "--yes"}
+			if tc.name == "external" {
+				args = append(args, "--api-url", "https://api.example.org")
+			}
 			if strings.Contains(tc.targets, "mobile") {
 				args = append(args, "--platforms", "weixin")
 			}
@@ -31,6 +37,21 @@ func TestProjectWorkflow(t *testing.T) {
 			t.Chdir(tc.name)
 			b, err := read(".", "AGENTS.md")
 			must(t, err)
+			selected := strings.Split(tc.targets, ",")
+			links := string(b)
+			for target, dir := range map[string]string{
+				"api": "api_go", "admin": "admin_react", "agent": "agent",
+				"web": "web_nextjs", "desktop": "desktop_tauri", "mobile": "mobile_uniapp",
+				"engine": "agent_go", "cli": "cli",
+			} {
+				path := dir + "/AGENTS.md"
+				want := slices.Contains(selected, target) && (target != "agent" || slices.Contains(selected, "api"))
+				guide, err := os.ReadFile(path)
+				if strings.Contains(links, "("+path+")") != want || (want && err != nil) || (!want && !os.IsNotExist(err)) {
+					t.Fatalf("指南与所选应用不一致 %s %v", path, err)
+				}
+				b = append(b, guide...)
+			}
 			var r result
 			must(t, run([]string{"verify", "--dry-run", "--json"}, &r))
 			text := string(b) + strings.Join(r.Changes, "\n")
@@ -81,9 +102,23 @@ func TestWorkflowAdd(t *testing.T) {
 	must(t, run([]string{"add", "admin", "--source", src, "--yes"}, &result{}))
 	b, err := read(".", "AGENTS.md")
 	must(t, err)
-	if !bytes.Contains(b, []byte("SaveForm.tsx")) {
+	panel, err := read(".", "admin_react/AGENTS.md")
+	must(t, err)
+	if !bytes.Contains(b, []byte("admin_react/AGENTS.md")) || !bytes.Contains(panel, []byte("SaveForm.tsx")) || bytes.Contains(panel, []byte("管理助手")) {
 		t.Fatal("未补入后台说明")
 	}
+	panel = append(panel, []byte("后台自定义规则\n")...)
+	must(t, os.WriteFile("admin_react/AGENTS.md", panel, 0644))
+	must(t, run([]string{"add", "agent", "--source", src, "--yes"}, &result{}))
+	current, err := read(".", "admin_react/AGENTS.md")
+	must(t, err)
+	api, err := read(".", "api_go/AGENTS.md")
+	must(t, err)
+	if !bytes.Equal(current, panel) || !bytes.Contains(api, []byte("管理助手")) {
+		t.Fatal("补助手时未保留定制指南或未刷新 API 指南")
+	}
+	b, err = read(".", "AGENTS.md")
+	must(t, err)
 	b = append(b, []byte("\n项目专用规则\n")...)
 	must(t, os.WriteFile("AGENTS.md", b, 0644))
 	must(t, run([]string{"add", "web", "--source", src, "--yes"}, &result{}))
@@ -162,5 +197,15 @@ func TestVerifyIntegrationReport(t *testing.T) {
 	r.recordIntegration()
 	if strings.Join(r.MissingIntegration, ",") != "DDSTARTER_INIT_TEST_DSN,PRIME_ROLE_TEST_DSN" {
 		t.Fatal(r)
+	}
+}
+
+// TestLegacyGuide 确保旧版单文件模板无需模块指南也能得到完整示例。
+func TestLegacyGuide(t *testing.T) {
+	source := []byte("# DDStarter 开发约定\n\n## 模板仓库专用\n")
+	b, err := projectGuide(source, config{Targets: []string{"api", "admin"}})
+	must(t, err)
+	if !bytes.Contains(b, []byte("guardRole")) || !bytes.Contains(b, []byte("SaveForm.tsx")) || bytes.Contains(b, []byte("/AGENTS.md")) {
+		t.Fatal("旧模板缺少内嵌示例或引用了不存在的模块指南")
 	}
 }

@@ -121,3 +121,38 @@ func TestAddMenu(t *testing.T) {
 	}
 	must(t, run([]string{"check"}, &result{}))
 }
+
+// TestLocalTemplateParent 复现父目录有其他 api_go 项目，选择本地模板并沿用默认 Docker 的情况。
+func TestLocalTemplateParent(t *testing.T) {
+	src := testRoot(t)
+	must(t, os.Mkdir("api_go", 0700))
+	must(t, os.WriteFile("api_go/go.mod", []byte("module example.org/other"), 0600))
+	must(t, os.Symlink(src, "ddstarter"))
+	if defaultSource(options{}, config{}) != codeupSource {
+		t.Fatal("子目录不应改变官方默认来源")
+	}
+	var out bytes.Buffer
+	menu := choiceMenu{bufio.NewReader(strings.NewReader("local\n.\n\n")), &out, false}
+	var o options
+	must(t, menu.source(&o, config{}))
+	if o.source != "./ddstarter" || !strings.Contains(out.String(), "AGENTS.md") {
+		t.Fatal(o.source, out.String())
+	}
+	args := []string{"create", "demo", "--module", "example.org/demo", "--targets", "api,admin", "--deploy", "docker", "--git", "none", "--yes", "--source", "."}
+	err := run(args, &result{})
+	expectCode(t, err, 2)
+	if !strings.Contains(err.Error(), "模板根目录") || strings.Contains(err.Error(), "lstat") {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"demo", "AGENTS.md"} {
+		if _, e := os.Lstat(p); !os.IsNotExist(e) {
+			t.Fatal("来源错误不应写入", p)
+		}
+	}
+	args[len(args)-1] = o.source
+	must(t, run(args, &result{}))
+	for _, p := range []string{"demo/AGENTS.md", "demo/deploy/compose.yml"} {
+		_, e := os.Stat(p)
+		must(t, e)
+	}
+}

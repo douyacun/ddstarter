@@ -1,20 +1,20 @@
 # DDStarter CLI 使用说明
 
-日常使用先按 [CLI 安装指南](releases/1.4.1/README.md) 安装 CLI。无需克隆仓库，在项目父目录直接运行 `ddstarter create mall --module example.com/mall --yes`。下文保留从本地源码开发和测试模板的操作。
+日常使用先按 [CLI 安装指南](releases/1.4.2/README.md) 安装 CLI。无需克隆仓库，在项目父目录直接运行 `ddstarter create mall --module example.com/mall --yes`。下文保留从本地源码开发和测试模板的操作。
 
 容器构建与初始化见[Docker 打包与部署方案](Docker打包与部署方案.md)。创建时可选 `--deploy docker|none`。镜像、环境、状态、流水线和回退命令见 [M5 发布与回滚](M5发布与回滚.md)。
 
-[1.4.1 发布清单](releases/1.4.1/README.md)提供固定标签、源码构建方式及 SHA-256。CLI 1.4.1 保留对正式模板 1.2.1 的支持，补端使用原始版本和摘要。
+[1.4.2 发布清单](releases/1.4.2/README.md)提供固定标签、源码构建方式及 SHA-256。CLI 1.4.2 保留对正式模板 1.4.1 和 1.2.1 的支持，补端使用原始版本和摘要。
 
-CLI 1.4.1 支持 api、admin、web、mobile、desktop 以及可选的 member、agent。Git 布局支持 mono、none 和 separate。多端组合、add、dev、build、pack 及远程校验见 [M4 多端模板使用说明](M4多端模板使用说明.md)。
+CLI 1.4.2 支持 api、admin、web、mobile、desktop 以及可选的 member、agent。Git 布局支持 mono、none 和 separate。多端组合、add、dev、build、pack 及远程校验见 [M4 多端模板使用说明](M4多端模板使用说明.md)。
 
 选择 api 和 agent 时生成对应身份的项目配置与部署清单，不复制引擎源码。统一维护仓库生成 API 协议时同步更新 agent_go/gen。生成项目会按目标裁剪开发指南。
 
-CLI 1.4.1 增加项目内 `info`、`doctor`、`setup`、`self upgrade|rollback` 和 Shell 补全。示例及参数说明统一见 [README 初始化](../README.md#一键初始化)和[升级、回退与补全](../README.md#cli-升级回退和补全)。
+CLI 1.4.2 支持项目内 `info`、`doctor`、`setup`、`self upgrade|rollback` 和 Shell 补全。示例及参数说明统一见 [README 初始化](../README.md#一键初始化)和[升级、回退与补全](../README.md#cli-升级回退和补全)。
 
 ## Codex 开发和验证
 
-[Codex 开发指南](Codex开发指南.md)说明如何使用 CLI 1.4.1。生成项目根目录运行 `ddstarter verify --dry-run` 预览，`ddstarter verify --json` 执行，按需指定 `--targets api,admin`。旧版 1.2.2 仍按原生命令验证。
+[Codex 开发指南](Codex开发指南.md)说明如何使用 CLI 1.4.2。生成项目根目录运行 `ddstarter verify --dry-run` 预览，`ddstarter verify --json` 执行，按需指定 `--targets api,admin`。旧版 1.2.2 仍按原生命令验证。
 
 ## 1. 生成项目
 
@@ -39,7 +39,7 @@ cd mall
 
 ### B24 和 B25 交互功能
 
-[交互菜单](../README.md#交互菜单)、[项目预设](../README.md#项目预设)和[个人配置](../README.md#个人配置)使用 CLI 1.4.1。用 `ddstarter config --help` 查看白名单。脚本可用 `ddstarter config list --json` 查询个人配置。个人默认值会影响未明确指定选项的创建命令，自动化环境建议使用固定项目声明或隔离 HOME。
+[交互菜单](../README.md#交互菜单)、[项目预设](../README.md#项目预设)和[个人配置](../README.md#个人配置)使用 CLI 1.4.2。用 `ddstarter config --help` 查看白名单。脚本可用 `ddstarter config list --json` 查询个人配置。个人默认值会影响未明确指定选项的创建命令，自动化环境建议使用固定项目声明或隔离 HOME。
 
 `ddstarter add` 无目标时仅在交互终端打开菜单。脚本继续使用 `ddstarter add web --dry-run` 等显式参数，确认后用 `--yes` 写入。遇到手写文件冲突时先检查文件差异，增补不会自动覆盖业务内容。
 
@@ -71,17 +71,17 @@ cd mall
 在可信的生成项目根目录执行。模型来源和字段规则沿用该项目的 `api_go/command/gen_model.go`。
 
 1. `"$starter" gen model --dry-run` 只列出已有模型路径，不访问数据库。
-2. `"$starter" gen model` 在临时副本运行生成器，读取本地配置与环境变量指定的数据库，比较模型。1.2.2 仅比对内置的 13 个模型，1.4.1 还会识别加入生成清单的新模型。存在差异时输出变更和确认摘要。未安装系统 diff 时仅列文件名，应自行核对后再确认。
+2. `"$starter" gen model` 在临时副本运行生成器，读取本地配置与环境变量指定的数据库，比较模型。1.2.2 仅比对内置的 13 个模型，1.4.2 还会识别加入生成清单的新模型。存在差异时输出变更和确认摘要。未安装系统 diff 时仅列文件名，应自行核对后再确认。
 3. 按输出运行 `"$starter" gen model --apply <摘要>`。重新生成并核对前后文件摘要，过期确认失败。仅更新确认范围内的生成文件，遇到冲突回滚本次已写入的文件。完成后再执行一次比较和后端测试。
-4. 1.4.1 可用 `"$starter" gen model --check` 连接配置的开发库，只比较不写回项目。有差异返回 3。检查不会主动删除旧文件。
+4. 1.4.2 可用 `"$starter" gen model --check` 连接配置的开发库，只比较不写回项目。有差异返回 3。检查不会主动删除旧文件。
 
 ## 5. 维护模板
 
-[文件清单](../cli/files.txt)随二进制嵌入。新增模板文件时更新清单并重新构建 CLI。不要加入本地配置、私有凭据、构建目录、依赖缓存、仓库历史或其他可选端。清单内的配置示例须保持无密钥。测试在 `cli/` 执行 `go test -count=1 ./...`、`go vet ./...`。涉及模板内容改动时，分别在仓库外生成两套项目并按[批次规划](执行批次规划.md)复验。
+[文件清单](../cli/files.txt)随二进制嵌入。新增模板文件时更新清单并重新构建 CLI。不要加入本地配置、私有凭据、构建目录、依赖缓存、仓库历史或其他可选端。清单内的配置示例须保持无密钥。测试在 `cli/` 执行 `go test -count=1 ./...`、`go vet ./...`。涉及模板内容改动时，在仓库外分别生成纯 API 和 API 加管理端项目，按改动范围验证构建和功能。
 
 ## 协议生成
 
-CLI 1.4.1 从项目根目录调用 Buf，仓库已包含生成源码，普通编译无需重新安装插件。重生成前将以下工具安装在 CLI 同目录或放入 PATH。使用管理端时先在 `admin_react/` 执行 `pnpm install --frozen-lockfile`，CLI 会使用本地 protoc-gen-es 2.5.1。
+CLI 1.4.2 从项目根目录调用 Buf，仓库已包含生成源码，普通编译无需重新安装插件。重生成前将以下工具安装在 CLI 同目录或放入 PATH。使用管理端时先在 `admin_react/` 执行 `pnpm install --frozen-lockfile`，CLI 会使用本地 protoc-gen-es 2.5.1。
 
 ~~~sh
 export GOBIN="$(dirname "$starter")"

@@ -51,6 +51,29 @@ func (m choiceMenu) input(label, def string, check func(string) error) (string, 
 	}
 }
 
+// localRoot 在输入来源时检查所有模板共用的项目指南，不能仅凭同名 api_go 目录识别模板。
+// 显式输入的路径始终由用户决定。缺文件时不切换来源、不在工作区补建文件。
+func localRoot(root string) error {
+	info, err := os.Lstat(filepath.Join(root, "AGENTS.md"))
+	if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("无法检查本地模板目录 %s：%w", root, err)
+	}
+	if err != nil || !info.Mode().IsRegular() {
+		return invalid(fmt.Sprintf("本地模板目录 %q 缺少有效的 AGENTS.md，请指定 DDStarter 模板根目录，或选择官方模板 codeup", root))
+	}
+	return nil
+}
+
+// localDefault 仅在用户主动选择本地来源后推荐子目录，避免把项目父目录当成模板。
+func localDefault() string {
+	if localRoot(".") != nil && localRoot("./ddstarter") == nil {
+		if info, err := os.Stat("ddstarter/cli/files.txt"); err == nil && info.Mode().IsRegular() {
+			return "./ddstarter"
+		}
+	}
+	return "."
+}
+
 // source 在切换模板类型时清除其他来源的版本和摘要，远程自建包必须绑定完整的校验值。
 func (m choiceMenu) source(o *options, c config) error {
 	raw := defaultSource(*o, c)
@@ -72,10 +95,13 @@ func (m choiceMenu) source(o *options, c config) error {
 		}
 	case "local":
 		if current != "local" {
-			raw = "."
+			raw = localDefault()
 		}
 		path, e := m.input("本地模板目录", raw, func(v string) error {
-			if _, err := os.Stat(filepath.Join(v, "api_go", "go.mod")); err != nil {
+			if err := localRoot(v); err != nil {
+				return err
+			}
+			if info, err := os.Stat(filepath.Join(v, "api_go", "go.mod")); err != nil || !info.Mode().IsRegular() {
 				return invalid("请指定含 api_go/go.mod 的完整模板目录")
 			}
 			return nil

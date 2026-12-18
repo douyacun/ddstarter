@@ -17,7 +17,12 @@ const codeupSource = "codeup://ddstarter"
 const codeupRepo = "git@codeup.aliyun.com:601282d657a5c7b95a42b958/douyacun/ddstarter.git"
 const legacyVersion = "1.2.1"
 const legacySHA = "f8ad3bb680504b1b40ec2cccaf794ee63c48c4394278e42492f63e0ad021f273"
-const officialSHA = "0ead0bf4f72b43e069da90846a399b4ec4a5ef999a08ccd44409f918f071b69d"
+const previousVersion = "1.4.1"
+const officialSHA = "3877d1b93ce10553483cf9630e3718bbb3d2bd3cec79a284264c5a6dfaa70d3b"
+
+var releaseHashes = map[string]string{templateVersion: officialSHA, previousVersion: previousSHA, legacyVersion: legacySHA}
+
+const previousSHA = "0ead0bf4f72b43e069da90846a399b4ec4a5ef999a08ccd44409f918f071b69d"
 
 // defaultSource 保持维护仓内的本地开发习惯。显式版本和已发布项目优先使用固定来源。
 func defaultSource(o options, c config) string {

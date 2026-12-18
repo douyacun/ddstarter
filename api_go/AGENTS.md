@@ -1,0 +1,48 @@
+# API 开发约定
+
+- API 的 main.go 注册命令，command 负责装配和生命周期，internal/handler 下的入口适配协议，共用应用函数编排业务，internal/dao 负责持久化，internal/middleware 处理身份与授权。业务规则不得依赖 Hertz 或端侧界面。
+- 新业务优先使用 ConnectRPC。保留已有 REST 合同，只有明确兼容需求才扩展旧路由。验证码图片、文件及 Webhook 等专用 HTTP 入口按各自协议维护。禁止用内部 HTTP 回退绕过授权或重复执行写操作。
+- 在关键判断处说明原因和必须保持的条件，尤其是权限边界、锁顺序、事务快照、并发冲突、幂等、兼容转换及异步结果失效。不要逐行翻译代码。改行为时同步修订注释、示例和测试。
+- Proto 服务和 RPC 说明业务用途、调用身份、写入副作用及调用方需处理的错误。字段说明含义、单位、取值、是否可省略及缺省行为。枚举、状态、时间、金额、版本号和跨表 ID 要能从契约判断如何使用。
+- 按业务模块定义稳定的大写业务码和中文提示，业务错误不依赖 HTTP 框架。使用 %w 包装错误，用 errors.Is / errors.As 识别，禁止依赖错误文本分支或直接返回内部 err.Error()。已发布错误定义保持只读，字段错误保留定位信息。
+- 在统一适配层转换 Connect 状态、兼容 HTTP 状态和响应字段，不在各入口重复拼装。保留旧接口 HTTP 200 业务码和冲突 409 等既有行为。未知错误使用安全的通用提示。验证业务错误、包装错误、未知错误、实际状态和完整响应。
+- RPC 与兼容入口共用业务逻辑和鉴权。客户端提供的账号、权限或菜单可见性不能作为授权依据。敏感写入在事务内复核账号状态、操作权限和可管理范围，校验失败不得写入。
+- 不直接编辑 `api_go/gen/` 或 `api_go/internal/model/*.gen.go`。修改协议、表结构或生成配置后重新生成并检查差异。
+
+## 角色管理示例
+
+1. 从 `proto/system/v1/system.proto` 的 RoleService 查找 ListRoles、GetRole、CreateRole、UpdateRole、DeleteRole。字段编号由契约维护，响应显式选字段。兼容 REST 是历史入口，不是新模块必须复制的接口。
+2. 对照 `api_go/internal/http.go` 的服务注册、`api_go/internal/access/catalog.go` 的方法声明和 `api_go/internal/middleware/permission.go` 的鉴权。当前系统目录读取 system.v1 描述符并校验兼容路由。独立业务包要显式接入描述符、服务及生成目标，不能只写 Proto 或为了过检查伪造路由。新操作默认不授权。
+3. 沿 `api_go/internal/handler/system.go` 的 UpdateRole 进入 `api_go/internal/handler/rbac.go` 的 doUpdateRole 和 applyRoleUpdate，对照 `api_go/internal/handler/scope.go` 的 guardRole 与 `api_go/internal/handler/role_version.go` 的版本计算。事务内重新核对操作者、目标、可分配范围及版本。不要照搬角色特有的菜单同步逻辑。
+4. 查询参考 `api_go/internal/dao/admin_role.go`，检查列表和总数使用相同条件。新表同步维护 `api_go/scripts/init.sql`、独立升级脚本和 `api_go/command/gen_model.go` 的表清单。新菜单与操作绑定另核对 `api_go/scripts/seed.sql`，既有角色授权须显式决定。
+5. 回归参考 `api_go/command/connect_test.go` 与 `api_go/internal/handler/role_permissions_test.go`。至少覆盖成功、重复值、无权或越范围、撤权、过期版本和失败后数据保持。权限或并发改动另在 api_go 执行 `go test -race ./...`。
+
+模型比较只连接已明确选择的开发库。先执行 `ddstarter gen model`，检查差异后用同次返回的摘要执行 `ddstarter gen model --apply 摘要`，最后执行 `ddstarter gen model --check`。表结构和生成器输入变化后重新预览。只读检查不执行迁移，不自动删除旧模型。
+
+## 数据库设计与迁移
+
+- 新表使用 MySQL 8+、InnoDB、snake_case 命名。表和字段写中文 COMMENT，说明业务含义。状态列列全取值，关联列注明引用表和列，金额注明单位与精度，时间注明时区约定和精度，特殊默认值注明含义。
+- 明确主键或联合唯一键、可空性、默认值和取值范围。关联 ID 的类型、位宽及符号与目标列一致。普通文本使用 utf8mb4，参与比较或连接的列核对排序规则。权限编码沿用 ascii_bin 精确匹配，空编码不授权。
+- 业务唯一性由数据库约束保障，写入端处理并发冲突。关联表按业务关系防重复。普通索引不能当作唯一约束。软删除先明确唯一值能否复用，例如角色的启用与停用记录都占用编码，删除后才释放。
+- 明确关联数据删除、停用和恢复的行为。没有物理外键时，在事务内验证关联目标及状态，处理并发删除和孤立绑定。按真实查询、排序和锁定条件设计索引，重要查询用 EXPLAIN 验证。
+- 涉及多表的业务写入共用事务和连接，明确锁顺序、提交点、回滚及提交后副作用。用参数绑定传值。GORM 写入零值时检查默认值和更新列，测试显式停用不会意外变为启用。
+- 结构变更同步维护 `api_go/scripts/init.sql`、必要的 `seed.sql`、存量库迁移和生成模型。不得修改已发布迁移来替代后续升级。新增约束前检查重复、空值、孤立记录和排序规则冲突，报告冲突并提供处理方案，不静默删改历史数据。
+- 迁移提供执行前检查、可重跑或中断恢复方式、验收查询和回退步骤。MySQL DDL 可能隐式提交，须单独评估锁表和备份恢复。禁止在服务启动时自动执行破坏性变更，禁止用空库初始化代替升级。
+- 存量库每项变更在 api_go/scripts/ 单独交付一个 YYYYMMDD_中文用途.sql。同日多项按顺序加序号。中文文件头注明用途、环境、版本前提、备份、核验、失败恢复和回退。新库基线与一次性升级脚本分开，发布和启动不得自动执行升级，已有运维命令保留兼容。
+- 业务时间统一按北京时间（UTC+08:00）解释，显式设置数据库会话和驱动时区。时间戳协议保持既有单位，存量数据先核对原时区。MySQL 语义须在真实 MySQL 验证，不能用 SQLite 替代。
+- 业务 DDL 的表、列中文 COMMENT 覆盖率必须为 100%。说明枚举、单位、时区、引用、JSON 结构、摘要算法及哨兵值。索引、外键、CHECK 和触发器名称体现目的。交付前扫描 CREATE TABLE、ADD/MODIFY COLUMN，核验实际库及模型，并执行 git diff --check。
+
+## 按改动范围验证
+
+- 后端在 `api_go/` 执行 `go test ./...`、`go vet ./...` 和 `go build ./...`。并发或权限改动补充竞态、撤权、越权和失败回归。数据库集成测试必须使用独立测试库，未配置连接时标明跳过项。
+- 协议变更在仓库根目录执行 `ddstarter gen proto` 和 `ddstarter gen proto --check`。有上一发布版时用 `--against` 检查兼容性。数据库变更分别验证新库初始化、旧库升级、重复执行和模型一致性。
+
+## 管理助手
+
+- 从 `api_go/internal/handler/agent_registry.go` 的 businessTools 和 roleTools 跟到 `api_go/internal/handler/agent_tools.go`。自定义工具用小写动词加对象的 snake_case，说明使用条件、必填字段、返回值、错误与副作用。外部 MCP 名称保持原样，改名兼容旧调用。
+- 用强类型 Schema 和 toolHandler 校验参数。列举和调用均按当前身份及 procedures 授权，工具可见性不代替执行授权。操作者来自可信委托。仅返回必要字段，复用手工操作的范围检查和事务。
+- 查询与草案分开。写入先冻结目标、版本和变更摘要，由用户显式确认。沿 `api_go/internal/handler/agent.go` 核对 ConfirmRun 与签名回调，提交前复核权限、版本及幂等回执。测试撤权、跨用户、过期、重复确认及回执丢失。
+
+## 会员助手
+
+会员入口独立校验身份和会话归属，禁止转发后台工具或管理上下文。覆盖换号、旧会话回放和越权调用。

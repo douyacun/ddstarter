@@ -69,7 +69,7 @@ func TestDistributionPins(t *testing.T) {
 	if defaultSource(options{}, c) != "." || defaultSource(options{release: templateVersion}, c) != codeupSource {
 		t.Fatal("本地来源选择错误")
 	}
-	for _, o := range []options{{release: "0.0.1"}, {release: legacyVersion, sha: officialSHA}, {release: templateVersion, sha: legacySHA}, {sha: strings.Repeat("0", 64)}} {
+	for _, o := range []options{{release: "0.0.1"}, {release: previousVersion, sha: officialSHA}, {release: templateVersion, sha: previousSHA}, {release: legacyVersion, sha: officialSHA}, {release: templateVersion, sha: legacySHA}, {sha: strings.Repeat("0", 64)}} {
 		_, err := resolve(&o, &c)
 		expectCode(t, err, 2)
 	}
@@ -90,13 +90,17 @@ func TestDistributionPins(t *testing.T) {
 
 // TestTemplateInputs 用发行包和本地源码交替生成时，固定摘要只能选择对应的清单和说明。
 func TestTemplateInputs(t *testing.T) {
-	for _, sha := range []string{"", legacySHA, officialSHA, strings.Repeat("a", 64), officialSHA} {
+	for _, sha := range []string{"", legacySHA, previousSHA, officialSHA, strings.Repeat("a", 64), officialSHA} {
 		list, guide := templateInputs(sha)
 		if sha == legacySHA {
 			if list != legacyManifest || guide != legacyGuide {
 				t.Fatal("旧版模板未使用原始快照")
 			}
 		} else if sha == officialSHA {
+			if list != currentManifest || guide != currentGuide {
+				t.Fatal("当前发行快照不匹配")
+			}
+		} else if sha == previousSHA {
 			if list != publishedManifest || guide != publishedGuide {
 				t.Fatal("发行快照与已发布项目摘要不一致")
 			}

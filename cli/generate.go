@@ -40,12 +40,21 @@ var publishedManifest string
 //go:embed snapshots/1.4.1/project.md.tmpl
 var publishedGuide string
 
+//go:embed snapshots/1.4.2/files.txt
+var currentManifest string
+
+//go:embed snapshots/1.4.2/project.md.tmpl
+var currentGuide string
+
 // templateInputs 仅对摘要匹配的正式归档选用发行清单，本地源码和开发包使用当前清单。
 func templateInputs(sha string) (string, string) {
 	if sha == legacySHA {
 		return legacyManifest, legacyGuide
 	}
 	if sha == officialSHA {
+		return currentManifest, currentGuide
+	}
+	if sha == previousSHA {
 		return publishedManifest, publishedGuide
 	}
 	return manifest, startGuide
@@ -120,6 +129,9 @@ func imports(path string, b []byte, module string) ([]byte, error) {
 
 // render 仅替换受管理字段和模块引用，模板结构不符时终止生成。
 func render(path string, b []byte, c config) ([]byte, error) {
+	if strings.HasSuffix(path, "/AGENTS.md") {
+		return moduleGuide(b, c), nil
+	}
 	id, module := c.Project.ID, c.Project.Module+"/api_go"
 	replace := func(from, to string) error {
 		if bytes.Count(b, []byte(from)) != 1 {
@@ -282,7 +294,11 @@ func prepare(root string, c *config) (files, error) {
 	if f["deploy/.env.example"] != nil {
 		guide += "\n容器部署请复制 deploy/.env.example 为 deploy/.env，独立设置密码、项目名与域名。进入 deploy 目录执行 docker compose config -q 校验。新库要先显式初始化。项目根目录可执行 ddstarter docker build --version v1 和 ddstarter deploy --env local --version v1 --dry-run。云效模板 deploy/flow.yml 在替换占位符和配置审批前不可启用。\n"
 	}
-	guide += "\n开发前阅读 [AGENTS.md](AGENTS.md) 的业务示例与验证流程。用 ddstarter verify --dry-run 核对本项目检查项。\n"
+	reading := "的业务示例与验证流程"
+	if bytes.Contains(f["AGENTS.md"], []byte(layeredMarker)) {
+		reading = "及对应模块的开发约定与验证流程"
+	}
+	guide += "\n开发前阅读 [AGENTS.md](AGENTS.md) " + reading + "。用 ddstarter verify --dry-run 核对本项目检查项。\n"
 	f["README.md"] = []byte(guide)
 	return f, nil
 }

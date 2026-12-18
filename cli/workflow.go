@@ -3,12 +3,15 @@ package main
 import (
 	"bytes"
 	_ "embed"
+	"slices"
 	"strings"
 	"text/template"
 )
 
 //go:embed workflow.md.tmpl
 var workflowText string
+
+const layeredMarker = "\n## 分层开发约定\n"
 
 // projectGuide 仅裁剪不适用的仓库章节，沿用原有编码约束。项目指引由 CLI 渲染，
 // 不改动已发布的模板归档，也不把模板仓私有维护命令带进业务项目。
@@ -72,16 +75,53 @@ func projectGuide(source []byte, c config) ([]byte, error) {
 	if len(apps) == 0 {
 		return nil, invalid("缺少可验证应用")
 	}
-	tmpl, err := template.New("workflow").Option("missingkey=error").Parse(workflowText)
+	// 旧版归档只有根指南，继续内嵌完整示例。
+	workflow := workflowText
+	if strings.Contains(common, layeredMarker) {
+		workflow = layeredWorkflow
+	}
+	tmpl, err := template.New("workflow").Option("missingkey=error").Parse(workflow)
 	if err != nil {
 		return nil, err
 	}
 	var out bytes.Buffer
 	out.WriteString(strings.Replace(strings.TrimSpace(strings.Join(kept, "\n## ")), "# DDStarter 开发约定", "# "+c.Project.ID+" 开发约定", 1) + "\n\n")
 	err = tmpl.Execute(&out, map[string]any{
-		"API": api, "Admin": admin, "Member": member, "Proto": proto, "AgentConfig": api && has(c, "agent"),
+		"Apps": apps, "Dirs": directories, "API": api, "Admin": admin, "Member": member, "Proto": proto, "AgentConfig": api && has(c, "agent"),
 		"Web": has(c, "web"), "Mobile": has(c, "mobile"), "Desktop": has(c, "desktop"),
 		"Platforms": strings.Join(c.Platforms, "、"), "Targets": strings.Join(c.Targets, "、"), "Example": apps[0],
 	})
 	return out.Bytes(), err
+}
+
+//go:embed layered.md.tmpl
+var layeredWorkflow string
+
+// moduleGuide 按二级标题筛选随模块交付的可选能力，普通章节原样保留。
+func moduleGuide(source []byte, c config) []byte {
+	var kept []string
+	for _, section := range strings.Split(string(source), "\n## ") {
+		title, _, _ := strings.Cut(section, "\n")
+		enabled := true
+		switch title {
+		case "管理助手":
+			enabled = has(c, "admin") && has(c, "agent")
+		case "会员助手":
+			enabled = has(c, "member") && has(c, "agent")
+		case "会员空间":
+			enabled = has(c, "member")
+		case "静态站点":
+			enabled = !has(c, "member")
+		case "微信小程序":
+			enabled = slices.Contains(c.Platforms, "weixin")
+		case "Android":
+			enabled = slices.Contains(c.Platforms, "android")
+		case "iOS":
+			enabled = slices.Contains(c.Platforms, "ios")
+		}
+		if enabled {
+			kept = append(kept, section)
+		}
+	}
+	return []byte(strings.TrimSpace(strings.Join(kept, "\n## ")) + "\n")
 }

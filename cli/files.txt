@@ -4,6 +4,7 @@ admin_react/.dockerignore
 admin_react/.editorconfig
 admin_react/.gitignore
 admin_react/.lintstagedrc
+admin_react/AGENTS.md
 admin_react/Dockerfile
 admin_react/biome.json
 admin_react/config/config.ts
@@ -99,12 +100,14 @@ admin_react/src/utils/util.ts
 admin_react/tests/setupTests.jsx
 admin_react/tsconfig.json
 admin_react/types/index.d.ts
+agent/AGENTS.md
 agent/config.yaml
 agent/skills/common.md
 agent/skills/member.md
 agent/skills/roles.md
 api_go/.dockerignore
 api_go/.gitignore
+api_go/AGENTS.md
 api_go/Dockerfile
 api_go/command/before.go
 api_go/command/connect_test.go
@@ -302,6 +305,7 @@ deploy/nginx/web.conf
 deploy/scripts/flow.sh
 deploy/scripts/release.sh
 desktop_tauri/.gitignore
+desktop_tauri/AGENTS.md
 desktop_tauri/index.html
 desktop_tauri/package.json
 desktop_tauri/pnpm-lock.yaml
@@ -325,6 +329,7 @@ desktop_tauri/src/style.css
 desktop_tauri/tsconfig.json
 desktop_tauri/vite.config.ts
 mobile_uniapp/.gitignore
+mobile_uniapp/AGENTS.md
 mobile_uniapp/budget.mjs
 mobile_uniapp/package.json
 mobile_uniapp/pnpm-lock.yaml
@@ -353,6 +358,7 @@ proto/member/v1/member.proto
 proto/system/v1/system.proto
 web_nextjs/.dockerignore
 web_nextjs/.gitignore
+web_nextjs/AGENTS.md
 web_nextjs/Dockerfile
 web_nextjs/app/globals.css
 web_nextjs/app/layout.tsx

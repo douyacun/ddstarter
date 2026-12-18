@@ -132,7 +132,7 @@ func planAdd(initial []byte, old config, id string, o options, r *result, menu *
 				return conflict("声明已变更")
 			}
 			if !bytes.Equal(current, base[p]) {
-				if p == "README.md" || p == "AGENTS.md" {
+				if p == "README.md" || p == "AGENTS.md" || strings.HasSuffix(p, "/AGENTS.md") {
 					continue
 				}
 				if strings.HasSuffix(p, ".json") {
@@ -291,7 +291,7 @@ func (m choiceMenu) add(initial []byte, old config, o options, r *result) error 
 		fmt.Fprintln(m.out, "已有平台", strings.Join(old.Platforms, ", "), "· 选择 mobile 仅补平台")
 	}
 	if old.Archive == "" && o.source == "" {
-		path, e := m.input("原模板目录", ".", nil)
+		path, e := m.input("原模板目录", localDefault(), localRoot)
 		if e != nil {
 			return e
 		}

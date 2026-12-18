@@ -54,7 +54,7 @@ func TestCreateProjects(t *testing.T) {
 		c, e := load(filepath.Join(id, declaration))
 		must(t, e)
 		must(t, check(id, c))
-		guide, err := read(id, "AGENTS.md")
+		guide, err := read(id, "admin_react/AGENTS.md")
 		must(t, err)
 		if !bytes.Contains(guide, []byte("pnpm tsc")) || bytes.Contains(guide, []byte("cli/bin/")) {
 			t.Fatal("管理端指南范围错误")
@@ -98,7 +98,7 @@ func TestConfigAndModelPreview(t *testing.T) {
 		t.Fatal("不应生成后台")
 	}
 	t.Chdir("mini")
-	guide, err := read(".", "AGENTS.md")
+	guide, err := read(".", "api_go/AGENTS.md")
 	must(t, err)
 	if bytes.Contains(guide, []byte("admin_react/")) || bytes.Contains(guide, []byte("cli/bin/")) || !bytes.Contains(guide, []byte("数据库设计与迁移")) {
 		t.Fatal("纯 API 指南范围错误")

@@ -1,0 +1,8 @@
+## 本项目开发入口
+
+先核对 `ddstarter.yaml`。已选 {{.Targets}}。{{if .Mobile}}移动平台为 {{.Platforms}}。{{end}}从调用方追踪到实际实现，明确操作范围、可写字段和失败后的重试条件。
+{{range .Apps}}
+- [{{.}}]({{index $.Dirs .}}/AGENTS.md){{end}}{{if .AgentConfig}}
+- [项目助手与 Skill](agent/AGENTS.md){{end}}
+
+在项目根执行 `ddstarter verify --dry-run` 预览，再用 `ddstarter verify --targets {{.Example}} --json` 验证指定应用，省略 --targets 检查全部应用。{{if .Proto}}协议变更执行 `ddstarter gen proto` 和 `ddstarter gen proto --check`，有基线时增加 --against 参数。{{end}}

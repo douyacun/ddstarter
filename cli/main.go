@@ -18,7 +18,7 @@ import (
 	"unicode"
 )
 
-const version = "1.4.1"
+const version = "1.4.2"
 const declaration = "ddstarter.yaml"
 
 // config 描述项目身份、模板版本、生成目标和 Git 布局。
@@ -107,7 +107,7 @@ func load(path string) (config, error) {
 	if e = dec.Decode(&c); e != nil || dec.Decode(new(any)) != io.EOF {
 		return c, invalid("配置格式无效或有未知字段，请使用 JSON 形式的 YAML")
 	}
-	if c.Schema != 1 || (c.Template.Version != "local" && c.Template.Version != templateVersion && c.Template.Version != legacyVersion) {
+	if c.Schema != 1 || (c.Template.Version != "local" && releaseHashes[c.Template.Version] == "") {
 		return c, invalid("仅支持 schemaVersion 1 及本地或匹配的发布模板")
 	}
 	return c, nil
