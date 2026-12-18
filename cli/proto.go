@@ -156,6 +156,10 @@ func protoGen(o options, r *result) error {
 		if template == engineTemplate {
 			args = append(args, "--path", "proto/agent")
 		}
+		// 会员站点及引擎只生成公共消息，避免引入后台权限描述符。旧模板没有该文件。
+		if (template == "proto/buf.site.yaml" || template == engineTemplate) && before["proto/common/v1/base.proto"] != nil {
+			args = append(args, "--path", "proto/common/v1/base.proto")
+		}
 		if e = runBuf(args...); e != nil {
 			return e
 		}

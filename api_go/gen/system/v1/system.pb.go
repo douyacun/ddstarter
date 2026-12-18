@@ -7,7 +7,7 @@
 package systemv1
 
 import (
-	_ "ddstarter/api_go/gen/common/v1"
+	v1 "ddstarter/api_go/gen/common/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -795,7 +795,11 @@ type ListRolesRequest struct {
 	// 页码，从 1 开始，小于 1 按首页处理。
 	Current int32 `protobuf:"varint,3,opt,name=current,proto3" json:"current,omitempty"`
 	// 每页记录数，小于 1 取 10，上限 10000。
-	PageSize      int32 `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageSize int32 `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// 统一分页，提供时优先于旧字段 current 和 page_size，角色与账号选项上限仍为 10000。
+	Page *Page `protobuf:"bytes,5,opt,name=page,proto3" json:"page,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -858,13 +862,29 @@ func (x *ListRolesRequest) GetPageSize() int32 {
 	return 0
 }
 
+func (x *ListRolesRequest) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+func (x *ListRolesRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // ListRoles 响应。
 type ListRolesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 本次查询结果，无匹配项时为空列表。
 	Items []*RoleSummary `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
 	// 符合查询条件的记录总数，单位为条。
-	Total         int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	Total int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -913,11 +933,20 @@ func (x *ListRolesResponse) GetTotal() int64 {
 	return 0
 }
 
+func (x *ListRolesResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // GetRole 请求。
 type GetRoleRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 对应 admin_role.id，取正整数。
-	Id            int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -959,11 +988,20 @@ func (x *GetRoleRequest) GetId() int64 {
 	return 0
 }
 
+func (x *GetRoleRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // GetRole 响应。
 type GetRoleResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 成功时返回的详情。
-	Item          *Role `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	Item *Role `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1005,6 +1043,13 @@ func (x *GetRoleResponse) GetItem() *Role {
 	return nil
 }
 
+func (x *GetRoleResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // CreateRole 请求。
 type CreateRoleRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1019,7 +1064,9 @@ type CreateRoleRequest struct {
 	// 1 启用，0 停用，-1 表示已删除，删除请使用专用接口。
 	Status int32 `protobuf:"varint,5,opt,name=status,proto3" json:"status,omitempty"`
 	// 角色的完整菜单集合，写入时缺省或空列表清空绑定。
-	Menus         []*RoleMenu `protobuf:"bytes,6,rep,name=menus,proto3" json:"menus,omitempty"`
+	Menus []*RoleMenu `protobuf:"bytes,6,rep,name=menus,proto3" json:"menus,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1096,6 +1143,13 @@ func (x *CreateRoleRequest) GetMenus() []*RoleMenu {
 	return nil
 }
 
+func (x *CreateRoleRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // CreateRole 响应。
 type CreateRoleResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1103,8 +1157,10 @@ type CreateRoleResponse struct {
 	//
 	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateRoleResponse) Reset() {
@@ -1145,6 +1201,13 @@ func (x *CreateRoleResponse) GetPolicyRefreshPending() bool {
 	return false
 }
 
+func (x *CreateRoleResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // UpdateRole 请求。
 type UpdateRoleRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1163,7 +1226,9 @@ type UpdateRoleRequest struct {
 	// 对应 admin_role.id，取正整数。
 	Id int64 `protobuf:"varint,11,opt,name=id,proto3" json:"id,omitempty"`
 	// 详情返回的编辑版本，更新时必须原样提交，冲突后重新读取。
-	Version       string `protobuf:"bytes,14,opt,name=version,proto3" json:"version,omitempty"`
+	Version string `protobuf:"bytes,14,opt,name=version,proto3" json:"version,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1254,6 +1319,13 @@ func (x *UpdateRoleRequest) GetVersion() string {
 	return ""
 }
 
+func (x *UpdateRoleRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // UpdateRole 响应。
 type UpdateRoleResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1261,8 +1333,10 @@ type UpdateRoleResponse struct {
 	//
 	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateRoleResponse) Reset() {
@@ -1303,11 +1377,20 @@ func (x *UpdateRoleResponse) GetPolicyRefreshPending() bool {
 	return false
 }
 
+func (x *UpdateRoleResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // DeleteRole 请求。
 type DeleteRoleRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 对应 admin_role.id，取正整数。
-	Id            int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1349,6 +1432,13 @@ func (x *DeleteRoleRequest) GetId() int64 {
 	return 0
 }
 
+func (x *DeleteRoleRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // DeleteRole 响应。
 type DeleteRoleResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1356,8 +1446,10 @@ type DeleteRoleResponse struct {
 	//
 	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DeleteRoleResponse) Reset() {
@@ -1398,6 +1490,13 @@ func (x *DeleteRoleResponse) GetPolicyRefreshPending() bool {
 	return false
 }
 
+func (x *DeleteRoleResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // ListMenus 请求。
 type ListMenusRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1406,7 +1505,9 @@ type ListMenusRequest struct {
 	// 限定菜单编号集合，空列表不按编号筛选。
 	Ids []int64 `protobuf:"varint,2,rep,packed,name=ids,proto3" json:"ids,omitempty"`
 	// 角色编辑时传 true 以返回写操作分类，默认 false。
-	ForRole       bool `protobuf:"varint,3,opt,name=for_role,json=forRole,proto3" json:"for_role,omitempty"`
+	ForRole bool `protobuf:"varint,3,opt,name=for_role,json=forRole,proto3" json:"for_role,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1462,13 +1563,22 @@ func (x *ListMenusRequest) GetForRole() bool {
 	return false
 }
 
+func (x *ListMenusRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // ListMenus 响应。
 type ListMenusResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 本次查询结果，无匹配项时为空列表。
 	Items []*Menu `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
 	// 预留分页字段，当前整树返回，默认 0 不表示空树。
-	Total         int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	Total int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1517,11 +1627,20 @@ func (x *ListMenusResponse) GetTotal() int64 {
 	return 0
 }
 
+func (x *ListMenusResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // GetMenu 请求。
 type GetMenuRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 对应 admin_menu.id，取正整数。
-	Id            int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1563,11 +1682,20 @@ func (x *GetMenuRequest) GetId() int64 {
 	return 0
 }
 
+func (x *GetMenuRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // GetMenu 响应。
 type GetMenuResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 成功时返回的详情。
-	Item          *Menu `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	Item *Menu `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1609,6 +1737,13 @@ func (x *GetMenuResponse) GetItem() *Menu {
 	return nil
 }
 
+func (x *GetMenuResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // CreateMenu 请求。
 type CreateMenuRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1631,7 +1766,9 @@ type CreateMenuRequest struct {
 	// 上级路由，根节点可为空。
 	ParentPath string `protobuf:"bytes,9,opt,name=parent_path,json=parentPath,proto3" json:"parent_path,omitempty"`
 	// 菜单详情的资源集合，写入时缺省或空列表清空绑定。
-	Resources     []*MenuResource `protobuf:"bytes,10,rep,name=resources,proto3" json:"resources,omitempty"`
+	Resources []*MenuResource `protobuf:"bytes,10,rep,name=resources,proto3" json:"resources,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1736,6 +1873,13 @@ func (x *CreateMenuRequest) GetResources() []*MenuResource {
 	return nil
 }
 
+func (x *CreateMenuRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // CreateMenu 响应。
 type CreateMenuResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1743,8 +1887,10 @@ type CreateMenuResponse struct {
 	//
 	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateMenuResponse) Reset() {
@@ -1785,6 +1931,13 @@ func (x *CreateMenuResponse) GetPolicyRefreshPending() bool {
 	return false
 }
 
+func (x *CreateMenuResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // UpdateMenu 请求。
 type UpdateMenuRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1809,7 +1962,9 @@ type UpdateMenuRequest struct {
 	// 菜单详情的资源集合，写入时缺省或空列表清空绑定。
 	Resources []*MenuResource `protobuf:"bytes,10,rep,name=resources,proto3" json:"resources,omitempty"`
 	// 对应 admin_menu.id，取正整数。
-	Id            int64 `protobuf:"varint,11,opt,name=id,proto3" json:"id,omitempty"`
+	Id int64 `protobuf:"varint,11,opt,name=id,proto3" json:"id,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1921,6 +2076,13 @@ func (x *UpdateMenuRequest) GetId() int64 {
 	return 0
 }
 
+func (x *UpdateMenuRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // UpdateMenu 响应。
 type UpdateMenuResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1928,8 +2090,10 @@ type UpdateMenuResponse struct {
 	//
 	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateMenuResponse) Reset() {
@@ -1970,11 +2134,20 @@ func (x *UpdateMenuResponse) GetPolicyRefreshPending() bool {
 	return false
 }
 
+func (x *UpdateMenuResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // DeleteMenu 请求。
 type DeleteMenuRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 对应 admin_menu.id，取正整数。
-	Id            int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2016,6 +2189,13 @@ func (x *DeleteMenuRequest) GetId() int64 {
 	return 0
 }
 
+func (x *DeleteMenuRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // DeleteMenu 响应。
 type DeleteMenuResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2023,8 +2203,10 @@ type DeleteMenuResponse struct {
 	//
 	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DeleteMenuResponse) Reset() {
@@ -2065,6 +2247,13 @@ func (x *DeleteMenuResponse) GetPolicyRefreshPending() bool {
 	return false
 }
 
+func (x *DeleteMenuResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // ListUsers 请求。
 type ListUsersRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2077,7 +2266,11 @@ type ListUsersRequest struct {
 	// 页码，从 1 开始，小于 1 按首页处理。
 	Current int32 `protobuf:"varint,4,opt,name=current,proto3" json:"current,omitempty"`
 	// 每页记录数，小于 1 取 10，上限 10000。
-	PageSize      int32 `protobuf:"varint,5,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageSize int32 `protobuf:"varint,5,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// 统一分页，提供时优先于旧字段 current 和 page_size，角色与账号选项上限仍为 10000。
+	Page *Page `protobuf:"bytes,6,opt,name=page,proto3" json:"page,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2147,13 +2340,29 @@ func (x *ListUsersRequest) GetPageSize() int32 {
 	return 0
 }
 
+func (x *ListUsersRequest) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+func (x *ListUsersRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // ListUsers 响应。
 type ListUsersResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 本次查询结果，无匹配项时为空列表。
 	Items []*User `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
 	// 符合查询条件的记录总数，单位为条。
-	Total         int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	Total int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2202,11 +2411,20 @@ func (x *ListUsersResponse) GetTotal() int64 {
 	return 0
 }
 
+func (x *ListUsersResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // GetUser 请求。
 type GetUserRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 对应 admin_user.id，取正整数。
-	Id            int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2248,11 +2466,20 @@ func (x *GetUserRequest) GetId() int64 {
 	return 0
 }
 
+func (x *GetUserRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // GetUser 响应。
 type GetUserResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 成功时返回的详情。
-	Item          *User `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	Item *User `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2294,6 +2521,13 @@ func (x *GetUserResponse) GetItem() *User {
 	return nil
 }
 
+func (x *GetUserResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // CreateUser 请求。
 type CreateUserRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2312,7 +2546,9 @@ type CreateUserRequest struct {
 	// 账号的角色绑定集合，写入时缺省或空列表清空绑定。
 	Roles []*UserRole `protobuf:"bytes,7,rep,name=roles,proto3" json:"roles,omitempty"`
 	// 使用登录公钥加密的密码，RSA-OAEP/SHA-256 密文的 Base64 编码。
-	Password      string `protobuf:"bytes,8,opt,name=password,proto3" json:"password,omitempty"`
+	Password string `protobuf:"bytes,8,opt,name=password,proto3" json:"password,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2403,6 +2639,13 @@ func (x *CreateUserRequest) GetPassword() string {
 	return ""
 }
 
+func (x *CreateUserRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // CreateUser 响应。
 type CreateUserResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2410,8 +2653,10 @@ type CreateUserResponse struct {
 	//
 	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateUserResponse) Reset() {
@@ -2452,6 +2697,13 @@ func (x *CreateUserResponse) GetPolicyRefreshPending() bool {
 	return false
 }
 
+func (x *CreateUserResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // UpdateUser 请求。
 type UpdateUserRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2472,7 +2724,9 @@ type UpdateUserRequest struct {
 	// 使用登录公钥加密的密码，RSA-OAEP/SHA-256 密文的 Base64 编码，留空保留原密码。
 	Password string `protobuf:"bytes,8,opt,name=password,proto3" json:"password,omitempty"`
 	// 对应 admin_user.id，取正整数。
-	Id            int64 `protobuf:"varint,11,opt,name=id,proto3" json:"id,omitempty"`
+	Id int64 `protobuf:"varint,11,opt,name=id,proto3" json:"id,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2570,6 +2824,13 @@ func (x *UpdateUserRequest) GetId() int64 {
 	return 0
 }
 
+func (x *UpdateUserRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // UpdateUser 响应。
 type UpdateUserResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2577,8 +2838,10 @@ type UpdateUserResponse struct {
 	//
 	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateUserResponse) Reset() {
@@ -2619,11 +2882,20 @@ func (x *UpdateUserResponse) GetPolicyRefreshPending() bool {
 	return false
 }
 
+func (x *UpdateUserResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // DeleteUser 请求。
 type DeleteUserRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 对应 admin_user.id，取正整数。
-	Id            int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2665,6 +2937,13 @@ func (x *DeleteUserRequest) GetId() int64 {
 	return 0
 }
 
+func (x *DeleteUserRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // DeleteUser 响应。
 type DeleteUserResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2672,8 +2951,10 @@ type DeleteUserResponse struct {
 	//
 	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DeleteUserResponse) Reset() {
@@ -2714,6 +2995,13 @@ func (x *DeleteUserResponse) GetPolicyRefreshPending() bool {
 	return false
 }
 
+func (x *DeleteUserResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // Login 请求。
 type LoginRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2724,7 +3012,9 @@ type LoginRequest struct {
 	// 验证码编号，与图片及本次登录绑定。
 	CaptchaId string `protobuf:"bytes,3,opt,name=captcha_id,json=captchaId,proto3" json:"captcha_id,omitempty"`
 	// 图片中的验证码，按字符串保留前导零。
-	CaptchaCode   string `protobuf:"bytes,4,opt,name=captcha_code,json=captchaCode,proto3" json:"captcha_code,omitempty"`
+	CaptchaCode string `protobuf:"bytes,4,opt,name=captcha_code,json=captchaCode,proto3" json:"captcha_code,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2787,6 +3077,13 @@ func (x *LoginRequest) GetCaptchaCode() string {
 	return ""
 }
 
+func (x *LoginRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // Login 响应。
 type LoginResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2795,7 +3092,9 @@ type LoginResponse struct {
 	// 授权方案，当前值为 Bearer。
 	TokenType string `protobuf:"bytes,2,opt,name=token_type,json=tokenType,proto3" json:"token_type,omitempty"`
 	// 令牌过期时刻，Unix 秒。
-	ExpiresAt     int64 `protobuf:"varint,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	ExpiresAt int64 `protobuf:"varint,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2851,9 +3150,18 @@ func (x *LoginResponse) GetExpiresAt() int64 {
 	return 0
 }
 
+func (x *LoginResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // GetPublicKey 请求，参数由登录身份确定或无需业务参数。
 type GetPublicKeyRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2888,11 +3196,20 @@ func (*GetPublicKeyRequest) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{39}
 }
 
+func (x *GetPublicKeyRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // GetPublicKey 响应。
 type GetPublicKeyResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// PEM 格式的 RSA 公钥，供密码加密使用。
-	PublicKey     string `protobuf:"bytes,1,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
+	PublicKey string `protobuf:"bytes,1,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2934,9 +3251,18 @@ func (x *GetPublicKeyResponse) GetPublicKey() string {
 	return ""
 }
 
+func (x *GetPublicKeyResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // GetCaptcha 请求，参数由登录身份确定或无需业务参数。
 type GetCaptchaRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2971,11 +3297,20 @@ func (*GetCaptchaRequest) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{41}
 }
 
+func (x *GetCaptchaRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // GetCaptcha 响应。
 type GetCaptchaResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 验证码编号，与图片及本次登录绑定。
-	CaptchaId     string `protobuf:"bytes,1,opt,name=captcha_id,json=captchaId,proto3" json:"captcha_id,omitempty"`
+	CaptchaId string `protobuf:"bytes,1,opt,name=captcha_id,json=captchaId,proto3" json:"captcha_id,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3017,9 +3352,18 @@ func (x *GetCaptchaResponse) GetCaptchaId() string {
 	return ""
 }
 
+func (x *GetCaptchaResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // GetCurrentUser 请求，参数由登录身份确定或无需业务参数。
 type GetCurrentUserRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3054,13 +3398,22 @@ func (*GetCurrentUserRequest) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{43}
 }
 
+func (x *GetCurrentUserRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // GetCurrentUser 响应。
 type GetCurrentUserResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 成功时返回的详情。
 	Item *User `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
 	// 当前允许的操作编码集合，仅用于展示，服务端逐次授权。
-	Permissions   []string `protobuf:"bytes,2,rep,name=permissions,proto3" json:"permissions,omitempty"`
+	Permissions []string `protobuf:"bytes,2,rep,name=permissions,proto3" json:"permissions,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3109,9 +3462,18 @@ func (x *GetCurrentUserResponse) GetPermissions() []string {
 	return nil
 }
 
+func (x *GetCurrentUserResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // ListCurrentMenus 请求，参数由登录身份确定或无需业务参数。
 type ListCurrentMenusRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3146,11 +3508,20 @@ func (*ListCurrentMenusRequest) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{45}
 }
 
+func (x *ListCurrentMenusRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // ListCurrentMenus 响应。
 type ListCurrentMenusResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 本次查询结果，无匹配项时为空列表。
-	Items         []*Menu `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	Items []*Menu `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3192,6 +3563,13 @@ func (x *ListCurrentMenusResponse) GetItems() []*Menu {
 	return nil
 }
 
+func (x *ListCurrentMenusResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // UpdateCurrentUser 请求。
 type UpdateCurrentUserRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -3202,7 +3580,9 @@ type UpdateCurrentUserRequest struct {
 	// 联系邮箱，空串表示未填写。
 	Email string `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
 	// 账号备注，允许空串。
-	Remark        string `protobuf:"bytes,4,opt,name=remark,proto3" json:"remark,omitempty"`
+	Remark string `protobuf:"bytes,4,opt,name=remark,proto3" json:"remark,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3265,9 +3645,18 @@ func (x *UpdateCurrentUserRequest) GetRemark() string {
 	return ""
 }
 
+func (x *UpdateCurrentUserRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // UpdateCurrentUser 响应，成功时无附加数据。
 type UpdateCurrentUserResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3302,13 +3691,22 @@ func (*UpdateCurrentUserResponse) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{48}
 }
 
+func (x *UpdateCurrentUserResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // ChangePassword 请求。
 type ChangePasswordRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 加密后的原密码，格式同登录密码。
 	OldPassword string `protobuf:"bytes,1,opt,name=old_password,json=oldPassword,proto3" json:"old_password,omitempty"`
 	// 加密后的新密码，格式同登录密码。
-	NewPassword   string `protobuf:"bytes,2,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
+	NewPassword string `protobuf:"bytes,2,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3357,9 +3755,18 @@ func (x *ChangePasswordRequest) GetNewPassword() string {
 	return ""
 }
 
+func (x *ChangePasswordRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // ChangePassword 响应，成功时无附加数据。
 type ChangePasswordResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3394,9 +3801,18 @@ func (*ChangePasswordResponse) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{50}
 }
 
+func (x *ChangePasswordResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // Logout 请求，参数由登录身份确定或无需业务参数。
 type LogoutRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3431,9 +3847,18 @@ func (*LogoutRequest) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{51}
 }
 
+func (x *LogoutRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // Logout 响应，成功时无附加数据。
 type LogoutResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3468,11 +3893,2019 @@ func (*LogoutResponse) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{52}
 }
 
+func (x *LogoutResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
+// Page 后台管理消息。
+type Page struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 页码从 1 开始，默认 1。
+	Number int32 `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
+	// 每页默认 10，运营列表最大 100，账号与角色兼容原上限。
+	Size          int32 `protobuf:"varint,2,opt,name=size,proto3" json:"size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Page) Reset() {
+	*x = Page{}
+	mi := &file_system_v1_system_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Page) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Page) ProtoMessage() {}
+
+func (x *Page) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Page.ProtoReflect.Descriptor instead.
+func (*Page) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *Page) GetNumber() int32 {
+	if x != nil {
+		return x.Number
+	}
+	return 0
+}
+
+func (x *Page) GetSize() int32 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+// LoginEntry 后台管理消息。
+type LoginEntry struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 流水号。
+	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 登录账号。
+	Username string `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	// 来源地址。
+	Ip string `protobuf:"bytes,3,opt,name=ip,proto3" json:"ip,omitempty"`
+	// 北京时间。
+	Time          string `protobuf:"bytes,4,opt,name=time,proto3" json:"time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LoginEntry) Reset() {
+	*x = LoginEntry{}
+	mi := &file_system_v1_system_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LoginEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LoginEntry) ProtoMessage() {}
+
+func (x *LoginEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LoginEntry.ProtoReflect.Descriptor instead.
+func (*LoginEntry) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *LoginEntry) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *LoginEntry) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *LoginEntry) GetIp() string {
+	if x != nil {
+		return x.Ip
+	}
+	return ""
+}
+
+func (x *LoginEntry) GetTime() string {
+	if x != nil {
+		return x.Time
+	}
+	return ""
+}
+
+// AuditEntry 后台管理消息。
+type AuditEntry struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 流水号。
+	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 后台账号，未登录时为空。
+	Username string `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	// 方法名。
+	Operation string `protobuf:"bytes,3,opt,name=operation,proto3" json:"operation,omitempty"`
+	// 目标编号，0 表示无单一目标。
+	Target int64 `protobuf:"varint,4,opt,name=target,proto3" json:"target,omitempty"`
+	// 执行结果。
+	Result string `protobuf:"bytes,5,opt,name=result,proto3" json:"result,omitempty"`
+	// 服务端追踪号。
+	Trace string `protobuf:"bytes,6,opt,name=trace,proto3" json:"trace,omitempty"`
+	// 客户端关联号。
+	RequestId string `protobuf:"bytes,7,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// 来源地址。
+	Ip string `protobuf:"bytes,8,opt,name=ip,proto3" json:"ip,omitempty"`
+	// 北京时间。
+	Time          string `protobuf:"bytes,9,opt,name=time,proto3" json:"time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuditEntry) Reset() {
+	*x = AuditEntry{}
+	mi := &file_system_v1_system_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuditEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuditEntry) ProtoMessage() {}
+
+func (x *AuditEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuditEntry.ProtoReflect.Descriptor instead.
+func (*AuditEntry) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *AuditEntry) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *AuditEntry) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *AuditEntry) GetOperation() string {
+	if x != nil {
+		return x.Operation
+	}
+	return ""
+}
+
+func (x *AuditEntry) GetTarget() int64 {
+	if x != nil {
+		return x.Target
+	}
+	return 0
+}
+
+func (x *AuditEntry) GetResult() string {
+	if x != nil {
+		return x.Result
+	}
+	return ""
+}
+
+func (x *AuditEntry) GetTrace() string {
+	if x != nil {
+		return x.Trace
+	}
+	return ""
+}
+
+func (x *AuditEntry) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *AuditEntry) GetIp() string {
+	if x != nil {
+		return x.Ip
+	}
+	return ""
+}
+
+func (x *AuditEntry) GetTime() string {
+	if x != nil {
+		return x.Time
+	}
+	return ""
+}
+
+// OnlineSession 后台管理消息。
+type OnlineSession struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 会话编号。
+	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 账号。
+	Username string `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	// 来源地址。
+	Ip string `protobuf:"bytes,3,opt,name=ip,proto3" json:"ip,omitempty"`
+	// 登录时间，北京时间。
+	Time string `protobuf:"bytes,4,opt,name=time,proto3" json:"time,omitempty"`
+	// 过期 Unix 秒。
+	ExpiresAt int64 `protobuf:"varint,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// 是否本人当前会话。
+	Current       bool `protobuf:"varint,6,opt,name=current,proto3" json:"current,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OnlineSession) Reset() {
+	*x = OnlineSession{}
+	mi := &file_system_v1_system_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OnlineSession) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OnlineSession) ProtoMessage() {}
+
+func (x *OnlineSession) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OnlineSession.ProtoReflect.Descriptor instead.
+func (*OnlineSession) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *OnlineSession) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *OnlineSession) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *OnlineSession) GetIp() string {
+	if x != nil {
+		return x.Ip
+	}
+	return ""
+}
+
+func (x *OnlineSession) GetTime() string {
+	if x != nil {
+		return x.Time
+	}
+	return ""
+}
+
+func (x *OnlineSession) GetExpiresAt() int64 {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return 0
+}
+
+func (x *OnlineSession) GetCurrent() bool {
+	if x != nil {
+		return x.Current
+	}
+	return false
+}
+
+// ManagedMember 后台管理消息。
+type ManagedMember struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 会员编号。
+	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 登录名。
+	Account string `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	// 显示名称。
+	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// 是否启用。
+	Enabled bool `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// 是否开放助手。
+	Assistant bool `protobuf:"varint,5,opt,name=assistant,proto3" json:"assistant,omitempty"`
+	// 是否绑定微信。
+	Wechat bool `protobuf:"varint,6,opt,name=wechat,proto3" json:"wechat,omitempty"`
+	// 注册时间，北京时间。
+	Time string `protobuf:"bytes,7,opt,name=time,proto3" json:"time,omitempty"`
+	// 编辑时原样提交的版本。
+	Version       string `protobuf:"bytes,8,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ManagedMember) Reset() {
+	*x = ManagedMember{}
+	mi := &file_system_v1_system_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ManagedMember) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ManagedMember) ProtoMessage() {}
+
+func (x *ManagedMember) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ManagedMember.ProtoReflect.Descriptor instead.
+func (*ManagedMember) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *ManagedMember) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *ManagedMember) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *ManagedMember) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ManagedMember) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *ManagedMember) GetAssistant() bool {
+	if x != nil {
+		return x.Assistant
+	}
+	return false
+}
+
+func (x *ManagedMember) GetWechat() bool {
+	if x != nil {
+		return x.Wechat
+	}
+	return false
+}
+
+func (x *ManagedMember) GetTime() string {
+	if x != nil {
+		return x.Time
+	}
+	return ""
+}
+
+func (x *ManagedMember) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+// OptionItem 后台管理消息。
+type OptionItem struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 记录编号，0 表示新建。
+	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// system 为系统配置，其他为字典组。
+	Category string `protobuf:"bytes,2,opt,name=category,proto3" json:"category,omitempty"`
+	// 组内唯一键。
+	Code string `protobuf:"bytes,3,opt,name=code,proto3" json:"code,omitempty"`
+	// 显示名。
+	Label string `protobuf:"bytes,4,opt,name=label,proto3" json:"label,omitempty"`
+	// 公开值。
+	Content string `protobuf:"bytes,5,opt,name=content,proto3" json:"content,omitempty"`
+	// 是否启用。
+	Enabled bool `protobuf:"varint,6,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// 原始版本，新增为 0。
+	Revision      int64 `protobuf:"varint,7,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OptionItem) Reset() {
+	*x = OptionItem{}
+	mi := &file_system_v1_system_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OptionItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OptionItem) ProtoMessage() {}
+
+func (x *OptionItem) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OptionItem.ProtoReflect.Descriptor instead.
+func (*OptionItem) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *OptionItem) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *OptionItem) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *OptionItem) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *OptionItem) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *OptionItem) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *OptionItem) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *OptionItem) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+// OverviewRequest 读取本人可见的工作台。
+type OverviewRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 公共关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OverviewRequest) Reset() {
+	*x = OverviewRequest{}
+	mi := &file_system_v1_system_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OverviewRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OverviewRequest) ProtoMessage() {}
+
+func (x *OverviewRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OverviewRequest.ProtoReflect.Descriptor instead.
+func (*OverviewRequest) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *OverviewRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
+// OverviewResponse 读取本人可见的工作台。
+type OverviewResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 工作台标题。
+	Title string `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	// 公告。
+	Notice string `protobuf:"bytes,2,opt,name=notice,proto3" json:"notice,omitempty"`
+	// 可见账号数。
+	Users int64 `protobuf:"varint,3,opt,name=users,proto3" json:"users,omitempty"`
+	// 会员数。
+	Members int64 `protobuf:"varint,4,opt,name=members,proto3" json:"members,omitempty"`
+	// 在线会话数。
+	Sessions int64 `protobuf:"varint,5,opt,name=sessions,proto3" json:"sessions,omitempty"`
+	// 今日操作数。
+	Operations int64 `protobuf:"varint,6,opt,name=operations,proto3" json:"operations,omitempty"`
+	// 公共关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OverviewResponse) Reset() {
+	*x = OverviewResponse{}
+	mi := &file_system_v1_system_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OverviewResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OverviewResponse) ProtoMessage() {}
+
+func (x *OverviewResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OverviewResponse.ProtoReflect.Descriptor instead.
+func (*OverviewResponse) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *OverviewResponse) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *OverviewResponse) GetNotice() string {
+	if x != nil {
+		return x.Notice
+	}
+	return ""
+}
+
+func (x *OverviewResponse) GetUsers() int64 {
+	if x != nil {
+		return x.Users
+	}
+	return 0
+}
+
+func (x *OverviewResponse) GetMembers() int64 {
+	if x != nil {
+		return x.Members
+	}
+	return 0
+}
+
+func (x *OverviewResponse) GetSessions() int64 {
+	if x != nil {
+		return x.Sessions
+	}
+	return 0
+}
+
+func (x *OverviewResponse) GetOperations() int64 {
+	if x != nil {
+		return x.Operations
+	}
+	return 0
+}
+
+func (x *OverviewResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
+// ListLoginsRequest 分页查询登录日志。
+type ListLoginsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 分页选项，可省略。
+	Page *Page `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	// 模糊搜索词，可省略。
+	Keyword string `protobuf:"bytes,2,opt,name=keyword,proto3" json:"keyword,omitempty"`
+	// 公共关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLoginsRequest) Reset() {
+	*x = ListLoginsRequest{}
+	mi := &file_system_v1_system_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLoginsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLoginsRequest) ProtoMessage() {}
+
+func (x *ListLoginsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLoginsRequest.ProtoReflect.Descriptor instead.
+func (*ListLoginsRequest) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *ListLoginsRequest) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+func (x *ListLoginsRequest) GetKeyword() string {
+	if x != nil {
+		return x.Keyword
+	}
+	return ""
+}
+
+func (x *ListLoginsRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
+// ListLoginsResponse 分页查询登录日志。
+type ListLoginsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 当前页明细。
+	Items []*LoginEntry `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// 匹配总数。
+	Total int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// 公共关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLoginsResponse) Reset() {
+	*x = ListLoginsResponse{}
+	mi := &file_system_v1_system_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLoginsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLoginsResponse) ProtoMessage() {}
+
+func (x *ListLoginsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLoginsResponse.ProtoReflect.Descriptor instead.
+func (*ListLoginsResponse) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *ListLoginsResponse) GetItems() []*LoginEntry {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListLoginsResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListLoginsResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
+// ListAuditsRequest 分页查询操作审计。
+type ListAuditsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 分页选项，可省略。
+	Page *Page `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	// 模糊搜索词，可省略。
+	Keyword string `protobuf:"bytes,2,opt,name=keyword,proto3" json:"keyword,omitempty"`
+	// 公共关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAuditsRequest) Reset() {
+	*x = ListAuditsRequest{}
+	mi := &file_system_v1_system_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAuditsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAuditsRequest) ProtoMessage() {}
+
+func (x *ListAuditsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAuditsRequest.ProtoReflect.Descriptor instead.
+func (*ListAuditsRequest) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *ListAuditsRequest) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+func (x *ListAuditsRequest) GetKeyword() string {
+	if x != nil {
+		return x.Keyword
+	}
+	return ""
+}
+
+func (x *ListAuditsRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
+// ListAuditsResponse 分页查询操作审计。
+type ListAuditsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 当前页明细。
+	Items []*AuditEntry `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// 匹配总数。
+	Total int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// 公共关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAuditsResponse) Reset() {
+	*x = ListAuditsResponse{}
+	mi := &file_system_v1_system_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAuditsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAuditsResponse) ProtoMessage() {}
+
+func (x *ListAuditsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAuditsResponse.ProtoReflect.Descriptor instead.
+func (*ListAuditsResponse) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *ListAuditsResponse) GetItems() []*AuditEntry {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListAuditsResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListAuditsResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
+// ListSessionsRequest 分页查询在线会话。
+type ListSessionsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 分页选项，可省略。
+	Page *Page `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	// 模糊搜索词，可省略。
+	Keyword string `protobuf:"bytes,2,opt,name=keyword,proto3" json:"keyword,omitempty"`
+	// 公共关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSessionsRequest) Reset() {
+	*x = ListSessionsRequest{}
+	mi := &file_system_v1_system_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSessionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSessionsRequest) ProtoMessage() {}
+
+func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSessionsRequest.ProtoReflect.Descriptor instead.
+func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *ListSessionsRequest) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+func (x *ListSessionsRequest) GetKeyword() string {
+	if x != nil {
+		return x.Keyword
+	}
+	return ""
+}
+
+func (x *ListSessionsRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
+// ListSessionsResponse 分页查询在线会话。
+type ListSessionsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 当前页明细。
+	Items []*OnlineSession `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// 匹配总数。
+	Total int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// 公共关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSessionsResponse) Reset() {
+	*x = ListSessionsResponse{}
+	mi := &file_system_v1_system_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSessionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSessionsResponse) ProtoMessage() {}
+
+func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSessionsResponse.ProtoReflect.Descriptor instead.
+func (*ListSessionsResponse) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *ListSessionsResponse) GetItems() []*OnlineSession {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListSessionsResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListSessionsResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
+// ListMembersRequest 分页查询会员管理。
+type ListMembersRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 分页选项，可省略。
+	Page *Page `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	// 模糊搜索词，可省略。
+	Keyword string `protobuf:"bytes,2,opt,name=keyword,proto3" json:"keyword,omitempty"`
+	// 公共关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMembersRequest) Reset() {
+	*x = ListMembersRequest{}
+	mi := &file_system_v1_system_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMembersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMembersRequest) ProtoMessage() {}
+
+func (x *ListMembersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMembersRequest.ProtoReflect.Descriptor instead.
+func (*ListMembersRequest) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *ListMembersRequest) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+func (x *ListMembersRequest) GetKeyword() string {
+	if x != nil {
+		return x.Keyword
+	}
+	return ""
+}
+
+func (x *ListMembersRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
+// ListMembersResponse 分页查询会员管理。
+type ListMembersResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 当前页明细。
+	Items []*ManagedMember `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// 匹配总数。
+	Total int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// 公共关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMembersResponse) Reset() {
+	*x = ListMembersResponse{}
+	mi := &file_system_v1_system_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMembersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMembersResponse) ProtoMessage() {}
+
+func (x *ListMembersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMembersResponse.ProtoReflect.Descriptor instead.
+func (*ListMembersResponse) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *ListMembersResponse) GetItems() []*ManagedMember {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListMembersResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListMembersResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
+// ListSettingsRequest 分页查询系统配置。
+type ListSettingsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 分页选项，可省略。
+	Page *Page `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	// 模糊搜索词，可省略。
+	Keyword string `protobuf:"bytes,2,opt,name=keyword,proto3" json:"keyword,omitempty"`
+	// 公共关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSettingsRequest) Reset() {
+	*x = ListSettingsRequest{}
+	mi := &file_system_v1_system_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSettingsRequest) ProtoMessage() {}
+
+func (x *ListSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSettingsRequest.ProtoReflect.Descriptor instead.
+func (*ListSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *ListSettingsRequest) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+func (x *ListSettingsRequest) GetKeyword() string {
+	if x != nil {
+		return x.Keyword
+	}
+	return ""
+}
+
+func (x *ListSettingsRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
+// ListSettingsResponse 分页查询系统配置。
+type ListSettingsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 当前页明细。
+	Items []*OptionItem `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// 匹配总数。
+	Total int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// 公共关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSettingsResponse) Reset() {
+	*x = ListSettingsResponse{}
+	mi := &file_system_v1_system_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSettingsResponse) ProtoMessage() {}
+
+func (x *ListSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSettingsResponse.ProtoReflect.Descriptor instead.
+func (*ListSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{70}
+}
+
+func (x *ListSettingsResponse) GetItems() []*OptionItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListSettingsResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListSettingsResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
+// ListDictionaryRequest 分页查询数据字典。
+type ListDictionaryRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 分页选项，可省略。
+	Page *Page `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	// 模糊搜索词，可省略。
+	Keyword string `protobuf:"bytes,2,opt,name=keyword,proto3" json:"keyword,omitempty"`
+	// 公共关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDictionaryRequest) Reset() {
+	*x = ListDictionaryRequest{}
+	mi := &file_system_v1_system_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDictionaryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDictionaryRequest) ProtoMessage() {}
+
+func (x *ListDictionaryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDictionaryRequest.ProtoReflect.Descriptor instead.
+func (*ListDictionaryRequest) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *ListDictionaryRequest) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+func (x *ListDictionaryRequest) GetKeyword() string {
+	if x != nil {
+		return x.Keyword
+	}
+	return ""
+}
+
+func (x *ListDictionaryRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
+// ListDictionaryResponse 分页查询数据字典。
+type ListDictionaryResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 当前页明细。
+	Items []*OptionItem `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// 匹配总数。
+	Total int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// 公共关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDictionaryResponse) Reset() {
+	*x = ListDictionaryResponse{}
+	mi := &file_system_v1_system_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDictionaryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDictionaryResponse) ProtoMessage() {}
+
+func (x *ListDictionaryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDictionaryResponse.ProtoReflect.Descriptor instead.
+func (*ListDictionaryResponse) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{72}
+}
+
+func (x *ListDictionaryResponse) GetItems() []*OptionItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListDictionaryResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListDictionaryResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
+// RevokeSessionRequest 撤销指定会话。
+type RevokeSessionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 会话编号。
+	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 公共关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeSessionRequest) Reset() {
+	*x = RevokeSessionRequest{}
+	mi := &file_system_v1_system_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeSessionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeSessionRequest) ProtoMessage() {}
+
+func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeSessionRequest.ProtoReflect.Descriptor instead.
+func (*RevokeSessionRequest) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *RevokeSessionRequest) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *RevokeSessionRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
+// RevokeSessionResponse 撤销指定会话。
+type RevokeSessionResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 公共关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeSessionResponse) Reset() {
+	*x = RevokeSessionResponse{}
+	mi := &file_system_v1_system_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeSessionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeSessionResponse) ProtoMessage() {}
+
+func (x *RevokeSessionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeSessionResponse.ProtoReflect.Descriptor instead.
+func (*RevokeSessionResponse) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{74}
+}
+
+func (x *RevokeSessionResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
+// SaveMemberRequest 创建或修改会员，停用撤销所有设备。
+type SaveMemberRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 会员资料。
+	Item *ManagedMember `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	// 加密口令，编辑留空保留。
+	Password string `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
+	// 公共关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveMemberRequest) Reset() {
+	*x = SaveMemberRequest{}
+	mi := &file_system_v1_system_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveMemberRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveMemberRequest) ProtoMessage() {}
+
+func (x *SaveMemberRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveMemberRequest.ProtoReflect.Descriptor instead.
+func (*SaveMemberRequest) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *SaveMemberRequest) GetItem() *ManagedMember {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+func (x *SaveMemberRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+func (x *SaveMemberRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
+// SaveMemberResponse 创建或修改会员，停用撤销所有设备。
+type SaveMemberResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 公共关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveMemberResponse) Reset() {
+	*x = SaveMemberResponse{}
+	mi := &file_system_v1_system_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveMemberResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveMemberResponse) ProtoMessage() {}
+
+func (x *SaveMemberResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveMemberResponse.ProtoReflect.Descriptor instead.
+func (*SaveMemberResponse) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{76}
+}
+
+func (x *SaveMemberResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
+// DeleteMemberRequest 注销会员并撤销所有设备。
+type DeleteMemberRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 会员编号。
+	Id int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 原始版本。
+	Version string `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	// 公共关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteMemberRequest) Reset() {
+	*x = DeleteMemberRequest{}
+	mi := &file_system_v1_system_proto_msgTypes[77]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteMemberRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteMemberRequest) ProtoMessage() {}
+
+func (x *DeleteMemberRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[77]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteMemberRequest.ProtoReflect.Descriptor instead.
+func (*DeleteMemberRequest) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{77}
+}
+
+func (x *DeleteMemberRequest) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *DeleteMemberRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *DeleteMemberRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
+// DeleteMemberResponse 注销会员并撤销所有设备。
+type DeleteMemberResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 公共关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteMemberResponse) Reset() {
+	*x = DeleteMemberResponse{}
+	mi := &file_system_v1_system_proto_msgTypes[78]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteMemberResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteMemberResponse) ProtoMessage() {}
+
+func (x *DeleteMemberResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[78]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteMemberResponse.ProtoReflect.Descriptor instead.
+func (*DeleteMemberResponse) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{78}
+}
+
+func (x *DeleteMemberResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
+// SaveSettingRequest 保存或移除配置项，版本冲突时刷新。
+type SaveSettingRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 配置内容及原始版本。
+	Item *OptionItem `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	// 是否移除。
+	Remove bool `protobuf:"varint,2,opt,name=remove,proto3" json:"remove,omitempty"`
+	// 公共关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveSettingRequest) Reset() {
+	*x = SaveSettingRequest{}
+	mi := &file_system_v1_system_proto_msgTypes[79]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveSettingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveSettingRequest) ProtoMessage() {}
+
+func (x *SaveSettingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[79]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveSettingRequest.ProtoReflect.Descriptor instead.
+func (*SaveSettingRequest) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{79}
+}
+
+func (x *SaveSettingRequest) GetItem() *OptionItem {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+func (x *SaveSettingRequest) GetRemove() bool {
+	if x != nil {
+		return x.Remove
+	}
+	return false
+}
+
+func (x *SaveSettingRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
+// SaveSettingResponse 保存或移除配置项，版本冲突时刷新。
+type SaveSettingResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 公共关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveSettingResponse) Reset() {
+	*x = SaveSettingResponse{}
+	mi := &file_system_v1_system_proto_msgTypes[80]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveSettingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveSettingResponse) ProtoMessage() {}
+
+func (x *SaveSettingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[80]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveSettingResponse.ProtoReflect.Descriptor instead.
+func (*SaveSettingResponse) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{80}
+}
+
+func (x *SaveSettingResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
+// SaveDictionaryRequest 保存或移除配置项，版本冲突时刷新。
+type SaveDictionaryRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 配置内容及原始版本。
+	Item *OptionItem `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	// 是否移除。
+	Remove bool `protobuf:"varint,2,opt,name=remove,proto3" json:"remove,omitempty"`
+	// 公共关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveDictionaryRequest) Reset() {
+	*x = SaveDictionaryRequest{}
+	mi := &file_system_v1_system_proto_msgTypes[81]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveDictionaryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveDictionaryRequest) ProtoMessage() {}
+
+func (x *SaveDictionaryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[81]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveDictionaryRequest.ProtoReflect.Descriptor instead.
+func (*SaveDictionaryRequest) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{81}
+}
+
+func (x *SaveDictionaryRequest) GetItem() *OptionItem {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+func (x *SaveDictionaryRequest) GetRemove() bool {
+	if x != nil {
+		return x.Remove
+	}
+	return false
+}
+
+func (x *SaveDictionaryRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
+// SaveDictionaryResponse 保存或移除配置项，版本冲突时刷新。
+type SaveDictionaryResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 公共关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveDictionaryResponse) Reset() {
+	*x = SaveDictionaryResponse{}
+	mi := &file_system_v1_system_proto_msgTypes[82]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveDictionaryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveDictionaryResponse) ProtoMessage() {}
+
+func (x *SaveDictionaryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_system_v1_system_proto_msgTypes[82]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveDictionaryResponse.ProtoReflect.Descriptor instead.
+func (*SaveDictionaryResponse) Descriptor() ([]byte, []int) {
+	return file_system_v1_system_proto_rawDescGZIP(), []int{82}
+}
+
+func (x *SaveDictionaryResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 var File_system_v1_system_proto protoreflect.FileDescriptor
 
 const file_system_v1_system_proto_rawDesc = "" +
 	"\n" +
-	"\x16system/v1/system.proto\x12\tsystem.v1\x1a\x16common/v1/access.proto\"z\n" +
+	"\x16system/v1/system.proto\x12\tsystem.v1\x1a\x14common/v1/base.proto\x1a\x16common/v1/access.proto\"z\n" +
 	"\bRoleMenu\x12\x17\n" +
 	"\amenu_id\x18\x01 \x01(\x03R\x06menuId\x12\x17\n" +
 	"\arole_id\x18\x02 \x01(\x03R\x06roleId\x12\x1d\n" +
@@ -3552,28 +5985,38 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\f \x01(\tR\tcreatedAt\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\r \x01(\tR\tupdatedAt\"q\n" +
+	"updated_at\x18\r \x01(\tR\tupdatedAt\"\xcc\x01\n" +
 	"\x10ListRolesRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
 	"\acurrent\x18\x03 \x01(\x05R\acurrent\x12\x1b\n" +
-	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"W\n" +
+	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\x12#\n" +
+	"\x04page\x18\x05 \x01(\v2\x0f.system.v1.PageR\x04page\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x8a\x01\n" +
 	"\x11ListRolesResponse\x12,\n" +
 	"\x05items\x18\x01 \x03(\v2\x16.system.v1.RoleSummaryR\x05items\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\x03R\x05total\" \n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"V\n" +
 	"\x0eGetRoleRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"6\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"i\n" +
 	"\x0fGetRoleResponse\x12#\n" +
-	"\x04item\x18\x01 \x01(\v2\x0f.system.v1.RoleR\x04item\"\xbc\x01\n" +
+	"\x04item\x18\x01 \x01(\v2\x0f.system.v1.RoleR\x04item\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\xf2\x01\n" +
 	"\x11CreateRoleRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x1a\n" +
 	"\bsequence\x18\x04 \x01(\x03R\bsequence\x12\x16\n" +
 	"\x06status\x18\x05 \x01(\x05R\x06status\x12)\n" +
-	"\x05menus\x18\x06 \x03(\v2\x13.system.v1.RoleMenuR\x05menus\"N\n" +
+	"\x05menus\x18\x06 \x03(\v2\x13.system.v1.RoleMenuR\x05menus\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x81\x01\n" +
 	"\x12CreateRoleResponse\x128\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"\xe6\x01\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x9c\x02\n" +
 	"\x11UpdateRoleRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -3582,25 +6025,37 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\x06status\x18\x05 \x01(\x05R\x06status\x12)\n" +
 	"\x05menus\x18\x06 \x03(\v2\x13.system.v1.RoleMenuR\x05menus\x12\x0e\n" +
 	"\x02id\x18\v \x01(\x03R\x02id\x12\x18\n" +
-	"\aversion\x18\x0e \x01(\tR\aversion\"N\n" +
+	"\aversion\x18\x0e \x01(\tR\aversion\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x81\x01\n" +
 	"\x12UpdateRoleResponse\x128\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"#\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"Y\n" +
 	"\x11DeleteRoleRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"N\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x81\x01\n" +
 	"\x12DeleteRoleResponse\x128\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"g\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x9d\x01\n" +
 	"\x10ListMenusRequest\x12\x1b\n" +
 	"\x06status\x18\x01 \x01(\x05H\x00R\x06status\x88\x01\x01\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\x03R\x03ids\x12\x19\n" +
-	"\bfor_role\x18\x03 \x01(\bR\aforRoleB\t\n" +
-	"\a_status\"P\n" +
+	"\bfor_role\x18\x03 \x01(\bR\aforRole\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParamB\t\n" +
+	"\a_status\"\x83\x01\n" +
 	"\x11ListMenusResponse\x12%\n" +
 	"\x05items\x18\x01 \x03(\v2\x0f.system.v1.MenuR\x05items\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\x03R\x05total\" \n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"V\n" +
 	"\x0eGetMenuRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"6\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"i\n" +
 	"\x0fGetMenuResponse\x12#\n" +
-	"\x04item\x18\x01 \x01(\v2\x0f.system.v1.MenuR\x04item\"\xae\x02\n" +
+	"\x04item\x18\x01 \x01(\v2\x0f.system.v1.MenuR\x04item\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\xe4\x02\n" +
 	"\x11CreateMenuRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -3613,9 +6068,12 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\vparent_path\x18\t \x01(\tR\n" +
 	"parentPath\x125\n" +
 	"\tresources\x18\n" +
-	" \x03(\v2\x17.system.v1.MenuResourceR\tresources\"N\n" +
+	" \x03(\v2\x17.system.v1.MenuResourceR\tresources\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x81\x01\n" +
 	"\x12CreateMenuResponse\x128\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"\xbe\x02\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\xf4\x02\n" +
 	"\x11UpdateMenuRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -3629,27 +6087,40 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"parentPath\x125\n" +
 	"\tresources\x18\n" +
 	" \x03(\v2\x17.system.v1.MenuResourceR\tresources\x12\x0e\n" +
-	"\x02id\x18\v \x01(\x03R\x02id\"N\n" +
+	"\x02id\x18\v \x01(\x03R\x02id\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x81\x01\n" +
 	"\x12UpdateMenuResponse\x128\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"#\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"Y\n" +
 	"\x11DeleteMenuRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"N\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x81\x01\n" +
 	"\x12DeleteMenuResponse\x128\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"\xa1\x01\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\xfc\x01\n" +
 	"\x10ListUsersRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
 	"\x06status\x18\x03 \x01(\x05H\x00R\x06status\x88\x01\x01\x12\x18\n" +
 	"\acurrent\x18\x04 \x01(\x05R\acurrent\x12\x1b\n" +
-	"\tpage_size\x18\x05 \x01(\x05R\bpageSizeB\t\n" +
-	"\a_status\"P\n" +
+	"\tpage_size\x18\x05 \x01(\x05R\bpageSize\x12#\n" +
+	"\x04page\x18\x06 \x01(\v2\x0f.system.v1.PageR\x04page\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParamB\t\n" +
+	"\a_status\"\x83\x01\n" +
 	"\x11ListUsersResponse\x12%\n" +
 	"\x05items\x18\x01 \x03(\v2\x0f.system.v1.UserR\x05items\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\x03R\x05total\" \n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"V\n" +
 	"\x0eGetUserRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"6\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"i\n" +
 	"\x0fGetUserResponse\x12#\n" +
-	"\x04item\x18\x01 \x01(\v2\x0f.system.v1.UserR\x04item\"\xe6\x01\n" +
+	"\x04item\x18\x01 \x01(\v2\x0f.system.v1.UserR\x04item\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x9c\x02\n" +
 	"\x11CreateUserRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -3658,9 +6129,12 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\x06remark\x18\x05 \x01(\tR\x06remark\x12\x16\n" +
 	"\x06status\x18\x06 \x01(\x05R\x06status\x12)\n" +
 	"\x05roles\x18\a \x03(\v2\x13.system.v1.UserRoleR\x05roles\x12\x1a\n" +
-	"\bpassword\x18\b \x01(\tR\bpassword\"N\n" +
+	"\bpassword\x18\b \x01(\tR\bpassword\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x81\x01\n" +
 	"\x12CreateUserResponse\x128\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"\xf6\x01\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\xac\x02\n" +
 	"\x11UpdateUserRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -3670,52 +6144,230 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\x06status\x18\x06 \x01(\x05R\x06status\x12)\n" +
 	"\x05roles\x18\a \x03(\v2\x13.system.v1.UserRoleR\x05roles\x12\x1a\n" +
 	"\bpassword\x18\b \x01(\tR\bpassword\x12\x0e\n" +
-	"\x02id\x18\v \x01(\x03R\x02id\"N\n" +
+	"\x02id\x18\v \x01(\x03R\x02id\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x81\x01\n" +
 	"\x12UpdateUserResponse\x128\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"#\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"Y\n" +
 	"\x11DeleteUserRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"N\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x81\x01\n" +
 	"\x12DeleteUserResponse\x128\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"\x88\x01\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\xbe\x01\n" +
 	"\fLoginRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x1d\n" +
 	"\n" +
 	"captcha_id\x18\x03 \x01(\tR\tcaptchaId\x12!\n" +
-	"\fcaptcha_code\x18\x04 \x01(\tR\vcaptchaCode\"p\n" +
+	"\fcaptcha_code\x18\x04 \x01(\tR\vcaptchaCode\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\xa3\x01\n" +
 	"\rLoginResponse\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x1d\n" +
 	"\n" +
 	"token_type\x18\x02 \x01(\tR\ttokenType\x12\x1d\n" +
 	"\n" +
-	"expires_at\x18\x03 \x01(\x03R\texpiresAt\"\x15\n" +
-	"\x13GetPublicKeyRequest\"5\n" +
+	"expires_at\x18\x03 \x01(\x03R\texpiresAt\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"K\n" +
+	"\x13GetPublicKeyRequest\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"h\n" +
 	"\x14GetPublicKeyResponse\x12\x1d\n" +
 	"\n" +
-	"public_key\x18\x01 \x01(\tR\tpublicKey\"\x13\n" +
-	"\x11GetCaptchaRequest\"3\n" +
+	"public_key\x18\x01 \x01(\tR\tpublicKey\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"I\n" +
+	"\x11GetCaptchaRequest\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"f\n" +
 	"\x12GetCaptchaResponse\x12\x1d\n" +
 	"\n" +
-	"captcha_id\x18\x01 \x01(\tR\tcaptchaId\"\x17\n" +
-	"\x15GetCurrentUserRequest\"_\n" +
+	"captcha_id\x18\x01 \x01(\tR\tcaptchaId\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"M\n" +
+	"\x15GetCurrentUserRequest\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x92\x01\n" +
 	"\x16GetCurrentUserResponse\x12#\n" +
 	"\x04item\x18\x01 \x01(\v2\x0f.system.v1.UserR\x04item\x12 \n" +
-	"\vpermissions\x18\x02 \x03(\tR\vpermissions\"\x19\n" +
-	"\x17ListCurrentMenusRequest\"A\n" +
+	"\vpermissions\x18\x02 \x03(\tR\vpermissions\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"O\n" +
+	"\x17ListCurrentMenusRequest\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"t\n" +
 	"\x18ListCurrentMenusResponse\x12%\n" +
-	"\x05items\x18\x01 \x03(\v2\x0f.system.v1.MenuR\x05items\"r\n" +
+	"\x05items\x18\x01 \x03(\v2\x0f.system.v1.MenuR\x05items\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\xa8\x01\n" +
 	"\x18UpdateCurrentUserRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05phone\x18\x02 \x01(\tR\x05phone\x12\x14\n" +
 	"\x05email\x18\x03 \x01(\tR\x05email\x12\x16\n" +
-	"\x06remark\x18\x04 \x01(\tR\x06remark\"\x1b\n" +
-	"\x19UpdateCurrentUserResponse\"]\n" +
+	"\x06remark\x18\x04 \x01(\tR\x06remark\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"N\n" +
+	"\x19UpdateCurrentUserResponse\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x93\x01\n" +
 	"\x15ChangePasswordRequest\x12!\n" +
 	"\fold_password\x18\x01 \x01(\tR\voldPassword\x12!\n" +
-	"\fnew_password\x18\x02 \x01(\tR\vnewPassword\"\x18\n" +
-	"\x16ChangePasswordResponse\"\x0f\n" +
-	"\rLogoutRequest\"\x10\n" +
-	"\x0eLogoutResponse2\xea\x04\n" +
+	"\fnew_password\x18\x02 \x01(\tR\vnewPassword\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"K\n" +
+	"\x16ChangePasswordResponse\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"E\n" +
+	"\rLogoutRequest\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"C\n" +
+	"\x0eLogoutResponse\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"2\n" +
+	"\x04Page\x12\x16\n" +
+	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x12\n" +
+	"\x04size\x18\x02 \x01(\x05R\x04size\"\\\n" +
+	"\n" +
+	"LoginEntry\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1a\n" +
+	"\busername\x18\x02 \x01(\tR\busername\x12\x0e\n" +
+	"\x02ip\x18\x03 \x01(\tR\x02ip\x12\x12\n" +
+	"\x04time\x18\x04 \x01(\tR\x04time\"\xdf\x01\n" +
+	"\n" +
+	"AuditEntry\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1a\n" +
+	"\busername\x18\x02 \x01(\tR\busername\x12\x1c\n" +
+	"\toperation\x18\x03 \x01(\tR\toperation\x12\x16\n" +
+	"\x06target\x18\x04 \x01(\x03R\x06target\x12\x16\n" +
+	"\x06result\x18\x05 \x01(\tR\x06result\x12\x14\n" +
+	"\x05trace\x18\x06 \x01(\tR\x05trace\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\a \x01(\tR\trequestId\x12\x0e\n" +
+	"\x02ip\x18\b \x01(\tR\x02ip\x12\x12\n" +
+	"\x04time\x18\t \x01(\tR\x04time\"\x98\x01\n" +
+	"\rOnlineSession\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1a\n" +
+	"\busername\x18\x02 \x01(\tR\busername\x12\x0e\n" +
+	"\x02ip\x18\x03 \x01(\tR\x02ip\x12\x12\n" +
+	"\x04time\x18\x04 \x01(\tR\x04time\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\x05 \x01(\x03R\texpiresAt\x12\x18\n" +
+	"\acurrent\x18\x06 \x01(\bR\acurrent\"\xcb\x01\n" +
+	"\rManagedMember\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x18\n" +
+	"\aaccount\x18\x02 \x01(\tR\aaccount\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x18\n" +
+	"\aenabled\x18\x04 \x01(\bR\aenabled\x12\x1c\n" +
+	"\tassistant\x18\x05 \x01(\bR\tassistant\x12\x16\n" +
+	"\x06wechat\x18\x06 \x01(\bR\x06wechat\x12\x12\n" +
+	"\x04time\x18\a \x01(\tR\x04time\x12\x18\n" +
+	"\aversion\x18\b \x01(\tR\aversion\"\xb2\x01\n" +
+	"\n" +
+	"OptionItem\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1a\n" +
+	"\bcategory\x18\x02 \x01(\tR\bcategory\x12\x12\n" +
+	"\x04code\x18\x03 \x01(\tR\x04code\x12\x14\n" +
+	"\x05label\x18\x04 \x01(\tR\x05label\x12\x18\n" +
+	"\acontent\x18\x05 \x01(\tR\acontent\x12\x18\n" +
+	"\aenabled\x18\x06 \x01(\bR\aenabled\x12\x1a\n" +
+	"\brevision\x18\a \x01(\x03R\brevision\"G\n" +
+	"\x0fOverviewRequest\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\xdf\x01\n" +
+	"\x10OverviewResponse\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x16\n" +
+	"\x06notice\x18\x02 \x01(\tR\x06notice\x12\x14\n" +
+	"\x05users\x18\x03 \x01(\x03R\x05users\x12\x18\n" +
+	"\amembers\x18\x04 \x01(\x03R\amembers\x12\x1a\n" +
+	"\bsessions\x18\x05 \x01(\x03R\bsessions\x12\x1e\n" +
+	"\n" +
+	"operations\x18\x06 \x01(\x03R\n" +
+	"operations\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x88\x01\n" +
+	"\x11ListLoginsRequest\x12#\n" +
+	"\x04page\x18\x01 \x01(\v2\x0f.system.v1.PageR\x04page\x12\x18\n" +
+	"\akeyword\x18\x02 \x01(\tR\akeyword\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x8a\x01\n" +
+	"\x12ListLoginsResponse\x12+\n" +
+	"\x05items\x18\x01 \x03(\v2\x15.system.v1.LoginEntryR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x88\x01\n" +
+	"\x11ListAuditsRequest\x12#\n" +
+	"\x04page\x18\x01 \x01(\v2\x0f.system.v1.PageR\x04page\x12\x18\n" +
+	"\akeyword\x18\x02 \x01(\tR\akeyword\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x8a\x01\n" +
+	"\x12ListAuditsResponse\x12+\n" +
+	"\x05items\x18\x01 \x03(\v2\x15.system.v1.AuditEntryR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x8a\x01\n" +
+	"\x13ListSessionsRequest\x12#\n" +
+	"\x04page\x18\x01 \x01(\v2\x0f.system.v1.PageR\x04page\x12\x18\n" +
+	"\akeyword\x18\x02 \x01(\tR\akeyword\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x8f\x01\n" +
+	"\x14ListSessionsResponse\x12.\n" +
+	"\x05items\x18\x01 \x03(\v2\x18.system.v1.OnlineSessionR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x89\x01\n" +
+	"\x12ListMembersRequest\x12#\n" +
+	"\x04page\x18\x01 \x01(\v2\x0f.system.v1.PageR\x04page\x12\x18\n" +
+	"\akeyword\x18\x02 \x01(\tR\akeyword\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x8e\x01\n" +
+	"\x13ListMembersResponse\x12.\n" +
+	"\x05items\x18\x01 \x03(\v2\x18.system.v1.ManagedMemberR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x8a\x01\n" +
+	"\x13ListSettingsRequest\x12#\n" +
+	"\x04page\x18\x01 \x01(\v2\x0f.system.v1.PageR\x04page\x12\x18\n" +
+	"\akeyword\x18\x02 \x01(\tR\akeyword\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x8c\x01\n" +
+	"\x14ListSettingsResponse\x12+\n" +
+	"\x05items\x18\x01 \x03(\v2\x15.system.v1.OptionItemR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x8c\x01\n" +
+	"\x15ListDictionaryRequest\x12#\n" +
+	"\x04page\x18\x01 \x01(\v2\x0f.system.v1.PageR\x04page\x12\x18\n" +
+	"\akeyword\x18\x02 \x01(\tR\akeyword\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x8e\x01\n" +
+	"\x16ListDictionaryResponse\x12+\n" +
+	"\x05items\x18\x01 \x03(\v2\x15.system.v1.OptionItemR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\\\n" +
+	"\x14RevokeSessionRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"J\n" +
+	"\x15RevokeSessionResponse\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x93\x01\n" +
+	"\x11SaveMemberRequest\x12,\n" +
+	"\x04item\x18\x01 \x01(\v2\x18.system.v1.ManagedMemberR\x04item\x12\x1a\n" +
+	"\bpassword\x18\x02 \x01(\tR\bpassword\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"G\n" +
+	"\x12SaveMemberResponse\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"u\n" +
+	"\x13DeleteMemberRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\tR\aversion\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"I\n" +
+	"\x14DeleteMemberResponse\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x8d\x01\n" +
+	"\x12SaveSettingRequest\x12)\n" +
+	"\x04item\x18\x01 \x01(\v2\x15.system.v1.OptionItemR\x04item\x12\x16\n" +
+	"\x06remove\x18\x02 \x01(\bR\x06remove\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"H\n" +
+	"\x13SaveSettingResponse\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x90\x01\n" +
+	"\x15SaveDictionaryRequest\x12)\n" +
+	"\x04item\x18\x01 \x01(\v2\x15.system.v1.OptionItemR\x04item\x12\x16\n" +
+	"\x06remove\x18\x02 \x01(\bR\x06remove\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"K\n" +
+	"\x16SaveDictionaryResponse\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp2\xea\x04\n" +
 	"\vRoleService\x12r\n" +
 	"\tListRoles\x12\x1b.system.v1.ListRolesRequest\x1a\x1c.system.v1.ListRolesResponse\"*\xca\xf3\x18&\"\x03GET*\r/api/v1/roles\x1a\x10system.role.list\x12p\n" +
 	"\aGetRole\x12\x19.system.v1.GetRoleRequest\x1a\x1a.system.v1.GetRoleResponse\".\xca\xf3\x18*\"\x03GET*\x11/api/v1/roles/:id\x1a\x10system.role.read\x12x\n" +
@@ -3755,7 +6407,24 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\x10ListCurrentMenus\x12\".system.v1.ListCurrentMenusRequest\x1a#.system.v1.ListCurrentMenusResponse\"\"\xca\xf3\x18\x1e\"\x03GET*\x15/api/v1/current/menus\x12\x00\x12\x81\x01\n" +
 	"\x11UpdateCurrentUser\x12#.system.v1.UpdateCurrentUserRequest\x1a$.system.v1.UpdateCurrentUserResponse\"!\xca\xf3\x18\x1d\"\x03PUT*\x14/api/v1/current/user\x12\x00\x12|\n" +
 	"\x0eChangePassword\x12 .system.v1.ChangePasswordRequest\x1a!.system.v1.ChangePasswordResponse\"%\xca\xf3\x18!\"\x03PUT*\x18/api/v1/current/password\x12\x00\x12c\n" +
-	"\x06Logout\x12\x18.system.v1.LogoutRequest\x1a\x19.system.v1.LogoutResponse\"$\xca\xf3\x18 \"\x04POST*\x16/api/v1/current/logout\x12\x00b\x06proto3"
+	"\x06Logout\x12\x18.system.v1.LogoutRequest\x1a\x19.system.v1.LogoutResponse\"$\xca\xf3\x18 \"\x04POST*\x16/api/v1/current/logout\x12\x002\x8a\n" +
+	"\n" +
+	"\x11OperationsService\x12K\n" +
+	"\bOverview\x12\x1a.system.v1.OverviewRequest\x1a\x1b.system.v1.OverviewResponse\"\x06\xca\xf3\x18\x02\x12\x00\x12c\n" +
+	"\n" +
+	"ListLogins\x12\x1c.system.v1.ListLoginsRequest\x1a\x1d.system.v1.ListLoginsResponse\"\x18\xca\xf3\x18\x14\x1a\x12system.logins.list\x12c\n" +
+	"\n" +
+	"ListAudits\x12\x1c.system.v1.ListAuditsRequest\x1a\x1d.system.v1.ListAuditsResponse\"\x18\xca\xf3\x18\x14\x1a\x12system.audits.list\x12k\n" +
+	"\fListSessions\x12\x1e.system.v1.ListSessionsRequest\x1a\x1f.system.v1.ListSessionsResponse\"\x1a\xca\xf3\x18\x16\x1a\x14system.sessions.list\x12g\n" +
+	"\vListMembers\x12\x1d.system.v1.ListMembersRequest\x1a\x1e.system.v1.ListMembersResponse\"\x19\xca\xf3\x18\x15\x1a\x13system.members.list\x12k\n" +
+	"\fListSettings\x12\x1e.system.v1.ListSettingsRequest\x1a\x1f.system.v1.ListSettingsResponse\"\x1a\xca\xf3\x18\x16\x1a\x14system.settings.list\x12s\n" +
+	"\x0eListDictionary\x12 .system.v1.ListDictionaryRequest\x1a!.system.v1.ListDictionaryResponse\"\x1c\xca\xf3\x18\x18\x1a\x16system.dictionary.list\x12p\n" +
+	"\rRevokeSession\x12\x1f.system.v1.RevokeSessionRequest\x1a .system.v1.RevokeSessionResponse\"\x1c\xca\xf3\x18\x18\x1a\x16system.sessions.revoke\x12e\n" +
+	"\n" +
+	"SaveMember\x12\x1c.system.v1.SaveMemberRequest\x1a\x1d.system.v1.SaveMemberResponse\"\x1a\xca\xf3\x18\x16\x1a\x14system.members.write\x12l\n" +
+	"\fDeleteMember\x12\x1e.system.v1.DeleteMemberRequest\x1a\x1f.system.v1.DeleteMemberResponse\"\x1b\xca\xf3\x18\x17\x1a\x15system.members.delete\x12i\n" +
+	"\vSaveSetting\x12\x1d.system.v1.SaveSettingRequest\x1a\x1e.system.v1.SaveSettingResponse\"\x1b\xca\xf3\x18\x17\x1a\x15system.settings.write\x12t\n" +
+	"\x0eSaveDictionary\x12 .system.v1.SaveDictionaryRequest\x1a!.system.v1.SaveDictionaryResponse\"\x1d\xca\xf3\x18\x19\x1a\x17system.dictionary.writeb\x06proto3"
 
 var (
 	file_system_v1_system_proto_rawDescOnce sync.Once
@@ -3769,7 +6438,7 @@ func file_system_v1_system_proto_rawDescGZIP() []byte {
 	return file_system_v1_system_proto_rawDescData
 }
 
-var file_system_v1_system_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
+var file_system_v1_system_proto_msgTypes = make([]protoimpl.MessageInfo, 83)
 var file_system_v1_system_proto_goTypes = []any{
 	(*RoleMenu)(nil),                  // 0: system.v1.RoleMenu
 	(*UserRole)(nil),                  // 1: system.v1.UserRole
@@ -3824,77 +6493,220 @@ var file_system_v1_system_proto_goTypes = []any{
 	(*ChangePasswordResponse)(nil),    // 50: system.v1.ChangePasswordResponse
 	(*LogoutRequest)(nil),             // 51: system.v1.LogoutRequest
 	(*LogoutResponse)(nil),            // 52: system.v1.LogoutResponse
+	(*Page)(nil),                      // 53: system.v1.Page
+	(*LoginEntry)(nil),                // 54: system.v1.LoginEntry
+	(*AuditEntry)(nil),                // 55: system.v1.AuditEntry
+	(*OnlineSession)(nil),             // 56: system.v1.OnlineSession
+	(*ManagedMember)(nil),             // 57: system.v1.ManagedMember
+	(*OptionItem)(nil),                // 58: system.v1.OptionItem
+	(*OverviewRequest)(nil),           // 59: system.v1.OverviewRequest
+	(*OverviewResponse)(nil),          // 60: system.v1.OverviewResponse
+	(*ListLoginsRequest)(nil),         // 61: system.v1.ListLoginsRequest
+	(*ListLoginsResponse)(nil),        // 62: system.v1.ListLoginsResponse
+	(*ListAuditsRequest)(nil),         // 63: system.v1.ListAuditsRequest
+	(*ListAuditsResponse)(nil),        // 64: system.v1.ListAuditsResponse
+	(*ListSessionsRequest)(nil),       // 65: system.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),      // 66: system.v1.ListSessionsResponse
+	(*ListMembersRequest)(nil),        // 67: system.v1.ListMembersRequest
+	(*ListMembersResponse)(nil),       // 68: system.v1.ListMembersResponse
+	(*ListSettingsRequest)(nil),       // 69: system.v1.ListSettingsRequest
+	(*ListSettingsResponse)(nil),      // 70: system.v1.ListSettingsResponse
+	(*ListDictionaryRequest)(nil),     // 71: system.v1.ListDictionaryRequest
+	(*ListDictionaryResponse)(nil),    // 72: system.v1.ListDictionaryResponse
+	(*RevokeSessionRequest)(nil),      // 73: system.v1.RevokeSessionRequest
+	(*RevokeSessionResponse)(nil),     // 74: system.v1.RevokeSessionResponse
+	(*SaveMemberRequest)(nil),         // 75: system.v1.SaveMemberRequest
+	(*SaveMemberResponse)(nil),        // 76: system.v1.SaveMemberResponse
+	(*DeleteMemberRequest)(nil),       // 77: system.v1.DeleteMemberRequest
+	(*DeleteMemberResponse)(nil),      // 78: system.v1.DeleteMemberResponse
+	(*SaveSettingRequest)(nil),        // 79: system.v1.SaveSettingRequest
+	(*SaveSettingResponse)(nil),       // 80: system.v1.SaveSettingResponse
+	(*SaveDictionaryRequest)(nil),     // 81: system.v1.SaveDictionaryRequest
+	(*SaveDictionaryResponse)(nil),    // 82: system.v1.SaveDictionaryResponse
+	(*v1.BaseParam)(nil),              // 83: common.v1.BaseParam
+	(*v1.BaseResp)(nil),               // 84: common.v1.BaseResp
 }
 var file_system_v1_system_proto_depIdxs = []int32{
-	0,  // 0: system.v1.Role.menus:type_name -> system.v1.RoleMenu
-	2,  // 1: system.v1.Menu.resources:type_name -> system.v1.MenuResource
-	5,  // 2: system.v1.Menu.children:type_name -> system.v1.Menu
-	1,  // 3: system.v1.User.roles:type_name -> system.v1.UserRole
-	3,  // 4: system.v1.ListRolesResponse.items:type_name -> system.v1.RoleSummary
-	4,  // 5: system.v1.GetRoleResponse.item:type_name -> system.v1.Role
-	0,  // 6: system.v1.CreateRoleRequest.menus:type_name -> system.v1.RoleMenu
-	0,  // 7: system.v1.UpdateRoleRequest.menus:type_name -> system.v1.RoleMenu
-	5,  // 8: system.v1.ListMenusResponse.items:type_name -> system.v1.Menu
-	5,  // 9: system.v1.GetMenuResponse.item:type_name -> system.v1.Menu
-	2,  // 10: system.v1.CreateMenuRequest.resources:type_name -> system.v1.MenuResource
-	2,  // 11: system.v1.UpdateMenuRequest.resources:type_name -> system.v1.MenuResource
-	6,  // 12: system.v1.ListUsersResponse.items:type_name -> system.v1.User
-	6,  // 13: system.v1.GetUserResponse.item:type_name -> system.v1.User
-	1,  // 14: system.v1.CreateUserRequest.roles:type_name -> system.v1.UserRole
-	1,  // 15: system.v1.UpdateUserRequest.roles:type_name -> system.v1.UserRole
-	6,  // 16: system.v1.GetCurrentUserResponse.item:type_name -> system.v1.User
-	5,  // 17: system.v1.ListCurrentMenusResponse.items:type_name -> system.v1.Menu
-	7,  // 18: system.v1.RoleService.ListRoles:input_type -> system.v1.ListRolesRequest
-	9,  // 19: system.v1.RoleService.GetRole:input_type -> system.v1.GetRoleRequest
-	11, // 20: system.v1.RoleService.CreateRole:input_type -> system.v1.CreateRoleRequest
-	13, // 21: system.v1.RoleService.UpdateRole:input_type -> system.v1.UpdateRoleRequest
-	15, // 22: system.v1.RoleService.DeleteRole:input_type -> system.v1.DeleteRoleRequest
-	17, // 23: system.v1.MenuService.ListMenus:input_type -> system.v1.ListMenusRequest
-	19, // 24: system.v1.MenuService.GetMenu:input_type -> system.v1.GetMenuRequest
-	21, // 25: system.v1.MenuService.CreateMenu:input_type -> system.v1.CreateMenuRequest
-	23, // 26: system.v1.MenuService.UpdateMenu:input_type -> system.v1.UpdateMenuRequest
-	25, // 27: system.v1.MenuService.DeleteMenu:input_type -> system.v1.DeleteMenuRequest
-	27, // 28: system.v1.UserService.ListUsers:input_type -> system.v1.ListUsersRequest
-	29, // 29: system.v1.UserService.GetUser:input_type -> system.v1.GetUserRequest
-	31, // 30: system.v1.UserService.CreateUser:input_type -> system.v1.CreateUserRequest
-	33, // 31: system.v1.UserService.UpdateUser:input_type -> system.v1.UpdateUserRequest
-	35, // 32: system.v1.UserService.DeleteUser:input_type -> system.v1.DeleteUserRequest
-	37, // 33: system.v1.AccountService.Login:input_type -> system.v1.LoginRequest
-	39, // 34: system.v1.AccountService.GetPublicKey:input_type -> system.v1.GetPublicKeyRequest
-	41, // 35: system.v1.AccountService.GetCaptcha:input_type -> system.v1.GetCaptchaRequest
-	43, // 36: system.v1.AccountService.GetCurrentUser:input_type -> system.v1.GetCurrentUserRequest
-	45, // 37: system.v1.AccountService.ListCurrentMenus:input_type -> system.v1.ListCurrentMenusRequest
-	47, // 38: system.v1.AccountService.UpdateCurrentUser:input_type -> system.v1.UpdateCurrentUserRequest
-	49, // 39: system.v1.AccountService.ChangePassword:input_type -> system.v1.ChangePasswordRequest
-	51, // 40: system.v1.AccountService.Logout:input_type -> system.v1.LogoutRequest
-	8,  // 41: system.v1.RoleService.ListRoles:output_type -> system.v1.ListRolesResponse
-	10, // 42: system.v1.RoleService.GetRole:output_type -> system.v1.GetRoleResponse
-	12, // 43: system.v1.RoleService.CreateRole:output_type -> system.v1.CreateRoleResponse
-	14, // 44: system.v1.RoleService.UpdateRole:output_type -> system.v1.UpdateRoleResponse
-	16, // 45: system.v1.RoleService.DeleteRole:output_type -> system.v1.DeleteRoleResponse
-	18, // 46: system.v1.MenuService.ListMenus:output_type -> system.v1.ListMenusResponse
-	20, // 47: system.v1.MenuService.GetMenu:output_type -> system.v1.GetMenuResponse
-	22, // 48: system.v1.MenuService.CreateMenu:output_type -> system.v1.CreateMenuResponse
-	24, // 49: system.v1.MenuService.UpdateMenu:output_type -> system.v1.UpdateMenuResponse
-	26, // 50: system.v1.MenuService.DeleteMenu:output_type -> system.v1.DeleteMenuResponse
-	28, // 51: system.v1.UserService.ListUsers:output_type -> system.v1.ListUsersResponse
-	30, // 52: system.v1.UserService.GetUser:output_type -> system.v1.GetUserResponse
-	32, // 53: system.v1.UserService.CreateUser:output_type -> system.v1.CreateUserResponse
-	34, // 54: system.v1.UserService.UpdateUser:output_type -> system.v1.UpdateUserResponse
-	36, // 55: system.v1.UserService.DeleteUser:output_type -> system.v1.DeleteUserResponse
-	38, // 56: system.v1.AccountService.Login:output_type -> system.v1.LoginResponse
-	40, // 57: system.v1.AccountService.GetPublicKey:output_type -> system.v1.GetPublicKeyResponse
-	42, // 58: system.v1.AccountService.GetCaptcha:output_type -> system.v1.GetCaptchaResponse
-	44, // 59: system.v1.AccountService.GetCurrentUser:output_type -> system.v1.GetCurrentUserResponse
-	46, // 60: system.v1.AccountService.ListCurrentMenus:output_type -> system.v1.ListCurrentMenusResponse
-	48, // 61: system.v1.AccountService.UpdateCurrentUser:output_type -> system.v1.UpdateCurrentUserResponse
-	50, // 62: system.v1.AccountService.ChangePassword:output_type -> system.v1.ChangePasswordResponse
-	52, // 63: system.v1.AccountService.Logout:output_type -> system.v1.LogoutResponse
-	41, // [41:64] is the sub-list for method output_type
-	18, // [18:41] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	0,   // 0: system.v1.Role.menus:type_name -> system.v1.RoleMenu
+	2,   // 1: system.v1.Menu.resources:type_name -> system.v1.MenuResource
+	5,   // 2: system.v1.Menu.children:type_name -> system.v1.Menu
+	1,   // 3: system.v1.User.roles:type_name -> system.v1.UserRole
+	53,  // 4: system.v1.ListRolesRequest.page:type_name -> system.v1.Page
+	83,  // 5: system.v1.ListRolesRequest.base_param:type_name -> common.v1.BaseParam
+	3,   // 6: system.v1.ListRolesResponse.items:type_name -> system.v1.RoleSummary
+	84,  // 7: system.v1.ListRolesResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 8: system.v1.GetRoleRequest.base_param:type_name -> common.v1.BaseParam
+	4,   // 9: system.v1.GetRoleResponse.item:type_name -> system.v1.Role
+	84,  // 10: system.v1.GetRoleResponse.base_resp:type_name -> common.v1.BaseResp
+	0,   // 11: system.v1.CreateRoleRequest.menus:type_name -> system.v1.RoleMenu
+	83,  // 12: system.v1.CreateRoleRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 13: system.v1.CreateRoleResponse.base_resp:type_name -> common.v1.BaseResp
+	0,   // 14: system.v1.UpdateRoleRequest.menus:type_name -> system.v1.RoleMenu
+	83,  // 15: system.v1.UpdateRoleRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 16: system.v1.UpdateRoleResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 17: system.v1.DeleteRoleRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 18: system.v1.DeleteRoleResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 19: system.v1.ListMenusRequest.base_param:type_name -> common.v1.BaseParam
+	5,   // 20: system.v1.ListMenusResponse.items:type_name -> system.v1.Menu
+	84,  // 21: system.v1.ListMenusResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 22: system.v1.GetMenuRequest.base_param:type_name -> common.v1.BaseParam
+	5,   // 23: system.v1.GetMenuResponse.item:type_name -> system.v1.Menu
+	84,  // 24: system.v1.GetMenuResponse.base_resp:type_name -> common.v1.BaseResp
+	2,   // 25: system.v1.CreateMenuRequest.resources:type_name -> system.v1.MenuResource
+	83,  // 26: system.v1.CreateMenuRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 27: system.v1.CreateMenuResponse.base_resp:type_name -> common.v1.BaseResp
+	2,   // 28: system.v1.UpdateMenuRequest.resources:type_name -> system.v1.MenuResource
+	83,  // 29: system.v1.UpdateMenuRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 30: system.v1.UpdateMenuResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 31: system.v1.DeleteMenuRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 32: system.v1.DeleteMenuResponse.base_resp:type_name -> common.v1.BaseResp
+	53,  // 33: system.v1.ListUsersRequest.page:type_name -> system.v1.Page
+	83,  // 34: system.v1.ListUsersRequest.base_param:type_name -> common.v1.BaseParam
+	6,   // 35: system.v1.ListUsersResponse.items:type_name -> system.v1.User
+	84,  // 36: system.v1.ListUsersResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 37: system.v1.GetUserRequest.base_param:type_name -> common.v1.BaseParam
+	6,   // 38: system.v1.GetUserResponse.item:type_name -> system.v1.User
+	84,  // 39: system.v1.GetUserResponse.base_resp:type_name -> common.v1.BaseResp
+	1,   // 40: system.v1.CreateUserRequest.roles:type_name -> system.v1.UserRole
+	83,  // 41: system.v1.CreateUserRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 42: system.v1.CreateUserResponse.base_resp:type_name -> common.v1.BaseResp
+	1,   // 43: system.v1.UpdateUserRequest.roles:type_name -> system.v1.UserRole
+	83,  // 44: system.v1.UpdateUserRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 45: system.v1.UpdateUserResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 46: system.v1.DeleteUserRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 47: system.v1.DeleteUserResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 48: system.v1.LoginRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 49: system.v1.LoginResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 50: system.v1.GetPublicKeyRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 51: system.v1.GetPublicKeyResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 52: system.v1.GetCaptchaRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 53: system.v1.GetCaptchaResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 54: system.v1.GetCurrentUserRequest.base_param:type_name -> common.v1.BaseParam
+	6,   // 55: system.v1.GetCurrentUserResponse.item:type_name -> system.v1.User
+	84,  // 56: system.v1.GetCurrentUserResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 57: system.v1.ListCurrentMenusRequest.base_param:type_name -> common.v1.BaseParam
+	5,   // 58: system.v1.ListCurrentMenusResponse.items:type_name -> system.v1.Menu
+	84,  // 59: system.v1.ListCurrentMenusResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 60: system.v1.UpdateCurrentUserRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 61: system.v1.UpdateCurrentUserResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 62: system.v1.ChangePasswordRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 63: system.v1.ChangePasswordResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 64: system.v1.LogoutRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 65: system.v1.LogoutResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 66: system.v1.OverviewRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 67: system.v1.OverviewResponse.base_resp:type_name -> common.v1.BaseResp
+	53,  // 68: system.v1.ListLoginsRequest.page:type_name -> system.v1.Page
+	83,  // 69: system.v1.ListLoginsRequest.base_param:type_name -> common.v1.BaseParam
+	54,  // 70: system.v1.ListLoginsResponse.items:type_name -> system.v1.LoginEntry
+	84,  // 71: system.v1.ListLoginsResponse.base_resp:type_name -> common.v1.BaseResp
+	53,  // 72: system.v1.ListAuditsRequest.page:type_name -> system.v1.Page
+	83,  // 73: system.v1.ListAuditsRequest.base_param:type_name -> common.v1.BaseParam
+	55,  // 74: system.v1.ListAuditsResponse.items:type_name -> system.v1.AuditEntry
+	84,  // 75: system.v1.ListAuditsResponse.base_resp:type_name -> common.v1.BaseResp
+	53,  // 76: system.v1.ListSessionsRequest.page:type_name -> system.v1.Page
+	83,  // 77: system.v1.ListSessionsRequest.base_param:type_name -> common.v1.BaseParam
+	56,  // 78: system.v1.ListSessionsResponse.items:type_name -> system.v1.OnlineSession
+	84,  // 79: system.v1.ListSessionsResponse.base_resp:type_name -> common.v1.BaseResp
+	53,  // 80: system.v1.ListMembersRequest.page:type_name -> system.v1.Page
+	83,  // 81: system.v1.ListMembersRequest.base_param:type_name -> common.v1.BaseParam
+	57,  // 82: system.v1.ListMembersResponse.items:type_name -> system.v1.ManagedMember
+	84,  // 83: system.v1.ListMembersResponse.base_resp:type_name -> common.v1.BaseResp
+	53,  // 84: system.v1.ListSettingsRequest.page:type_name -> system.v1.Page
+	83,  // 85: system.v1.ListSettingsRequest.base_param:type_name -> common.v1.BaseParam
+	58,  // 86: system.v1.ListSettingsResponse.items:type_name -> system.v1.OptionItem
+	84,  // 87: system.v1.ListSettingsResponse.base_resp:type_name -> common.v1.BaseResp
+	53,  // 88: system.v1.ListDictionaryRequest.page:type_name -> system.v1.Page
+	83,  // 89: system.v1.ListDictionaryRequest.base_param:type_name -> common.v1.BaseParam
+	58,  // 90: system.v1.ListDictionaryResponse.items:type_name -> system.v1.OptionItem
+	84,  // 91: system.v1.ListDictionaryResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 92: system.v1.RevokeSessionRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 93: system.v1.RevokeSessionResponse.base_resp:type_name -> common.v1.BaseResp
+	57,  // 94: system.v1.SaveMemberRequest.item:type_name -> system.v1.ManagedMember
+	83,  // 95: system.v1.SaveMemberRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 96: system.v1.SaveMemberResponse.base_resp:type_name -> common.v1.BaseResp
+	83,  // 97: system.v1.DeleteMemberRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 98: system.v1.DeleteMemberResponse.base_resp:type_name -> common.v1.BaseResp
+	58,  // 99: system.v1.SaveSettingRequest.item:type_name -> system.v1.OptionItem
+	83,  // 100: system.v1.SaveSettingRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 101: system.v1.SaveSettingResponse.base_resp:type_name -> common.v1.BaseResp
+	58,  // 102: system.v1.SaveDictionaryRequest.item:type_name -> system.v1.OptionItem
+	83,  // 103: system.v1.SaveDictionaryRequest.base_param:type_name -> common.v1.BaseParam
+	84,  // 104: system.v1.SaveDictionaryResponse.base_resp:type_name -> common.v1.BaseResp
+	7,   // 105: system.v1.RoleService.ListRoles:input_type -> system.v1.ListRolesRequest
+	9,   // 106: system.v1.RoleService.GetRole:input_type -> system.v1.GetRoleRequest
+	11,  // 107: system.v1.RoleService.CreateRole:input_type -> system.v1.CreateRoleRequest
+	13,  // 108: system.v1.RoleService.UpdateRole:input_type -> system.v1.UpdateRoleRequest
+	15,  // 109: system.v1.RoleService.DeleteRole:input_type -> system.v1.DeleteRoleRequest
+	17,  // 110: system.v1.MenuService.ListMenus:input_type -> system.v1.ListMenusRequest
+	19,  // 111: system.v1.MenuService.GetMenu:input_type -> system.v1.GetMenuRequest
+	21,  // 112: system.v1.MenuService.CreateMenu:input_type -> system.v1.CreateMenuRequest
+	23,  // 113: system.v1.MenuService.UpdateMenu:input_type -> system.v1.UpdateMenuRequest
+	25,  // 114: system.v1.MenuService.DeleteMenu:input_type -> system.v1.DeleteMenuRequest
+	27,  // 115: system.v1.UserService.ListUsers:input_type -> system.v1.ListUsersRequest
+	29,  // 116: system.v1.UserService.GetUser:input_type -> system.v1.GetUserRequest
+	31,  // 117: system.v1.UserService.CreateUser:input_type -> system.v1.CreateUserRequest
+	33,  // 118: system.v1.UserService.UpdateUser:input_type -> system.v1.UpdateUserRequest
+	35,  // 119: system.v1.UserService.DeleteUser:input_type -> system.v1.DeleteUserRequest
+	37,  // 120: system.v1.AccountService.Login:input_type -> system.v1.LoginRequest
+	39,  // 121: system.v1.AccountService.GetPublicKey:input_type -> system.v1.GetPublicKeyRequest
+	41,  // 122: system.v1.AccountService.GetCaptcha:input_type -> system.v1.GetCaptchaRequest
+	43,  // 123: system.v1.AccountService.GetCurrentUser:input_type -> system.v1.GetCurrentUserRequest
+	45,  // 124: system.v1.AccountService.ListCurrentMenus:input_type -> system.v1.ListCurrentMenusRequest
+	47,  // 125: system.v1.AccountService.UpdateCurrentUser:input_type -> system.v1.UpdateCurrentUserRequest
+	49,  // 126: system.v1.AccountService.ChangePassword:input_type -> system.v1.ChangePasswordRequest
+	51,  // 127: system.v1.AccountService.Logout:input_type -> system.v1.LogoutRequest
+	59,  // 128: system.v1.OperationsService.Overview:input_type -> system.v1.OverviewRequest
+	61,  // 129: system.v1.OperationsService.ListLogins:input_type -> system.v1.ListLoginsRequest
+	63,  // 130: system.v1.OperationsService.ListAudits:input_type -> system.v1.ListAuditsRequest
+	65,  // 131: system.v1.OperationsService.ListSessions:input_type -> system.v1.ListSessionsRequest
+	67,  // 132: system.v1.OperationsService.ListMembers:input_type -> system.v1.ListMembersRequest
+	69,  // 133: system.v1.OperationsService.ListSettings:input_type -> system.v1.ListSettingsRequest
+	71,  // 134: system.v1.OperationsService.ListDictionary:input_type -> system.v1.ListDictionaryRequest
+	73,  // 135: system.v1.OperationsService.RevokeSession:input_type -> system.v1.RevokeSessionRequest
+	75,  // 136: system.v1.OperationsService.SaveMember:input_type -> system.v1.SaveMemberRequest
+	77,  // 137: system.v1.OperationsService.DeleteMember:input_type -> system.v1.DeleteMemberRequest
+	79,  // 138: system.v1.OperationsService.SaveSetting:input_type -> system.v1.SaveSettingRequest
+	81,  // 139: system.v1.OperationsService.SaveDictionary:input_type -> system.v1.SaveDictionaryRequest
+	8,   // 140: system.v1.RoleService.ListRoles:output_type -> system.v1.ListRolesResponse
+	10,  // 141: system.v1.RoleService.GetRole:output_type -> system.v1.GetRoleResponse
+	12,  // 142: system.v1.RoleService.CreateRole:output_type -> system.v1.CreateRoleResponse
+	14,  // 143: system.v1.RoleService.UpdateRole:output_type -> system.v1.UpdateRoleResponse
+	16,  // 144: system.v1.RoleService.DeleteRole:output_type -> system.v1.DeleteRoleResponse
+	18,  // 145: system.v1.MenuService.ListMenus:output_type -> system.v1.ListMenusResponse
+	20,  // 146: system.v1.MenuService.GetMenu:output_type -> system.v1.GetMenuResponse
+	22,  // 147: system.v1.MenuService.CreateMenu:output_type -> system.v1.CreateMenuResponse
+	24,  // 148: system.v1.MenuService.UpdateMenu:output_type -> system.v1.UpdateMenuResponse
+	26,  // 149: system.v1.MenuService.DeleteMenu:output_type -> system.v1.DeleteMenuResponse
+	28,  // 150: system.v1.UserService.ListUsers:output_type -> system.v1.ListUsersResponse
+	30,  // 151: system.v1.UserService.GetUser:output_type -> system.v1.GetUserResponse
+	32,  // 152: system.v1.UserService.CreateUser:output_type -> system.v1.CreateUserResponse
+	34,  // 153: system.v1.UserService.UpdateUser:output_type -> system.v1.UpdateUserResponse
+	36,  // 154: system.v1.UserService.DeleteUser:output_type -> system.v1.DeleteUserResponse
+	38,  // 155: system.v1.AccountService.Login:output_type -> system.v1.LoginResponse
+	40,  // 156: system.v1.AccountService.GetPublicKey:output_type -> system.v1.GetPublicKeyResponse
+	42,  // 157: system.v1.AccountService.GetCaptcha:output_type -> system.v1.GetCaptchaResponse
+	44,  // 158: system.v1.AccountService.GetCurrentUser:output_type -> system.v1.GetCurrentUserResponse
+	46,  // 159: system.v1.AccountService.ListCurrentMenus:output_type -> system.v1.ListCurrentMenusResponse
+	48,  // 160: system.v1.AccountService.UpdateCurrentUser:output_type -> system.v1.UpdateCurrentUserResponse
+	50,  // 161: system.v1.AccountService.ChangePassword:output_type -> system.v1.ChangePasswordResponse
+	52,  // 162: system.v1.AccountService.Logout:output_type -> system.v1.LogoutResponse
+	60,  // 163: system.v1.OperationsService.Overview:output_type -> system.v1.OverviewResponse
+	62,  // 164: system.v1.OperationsService.ListLogins:output_type -> system.v1.ListLoginsResponse
+	64,  // 165: system.v1.OperationsService.ListAudits:output_type -> system.v1.ListAuditsResponse
+	66,  // 166: system.v1.OperationsService.ListSessions:output_type -> system.v1.ListSessionsResponse
+	68,  // 167: system.v1.OperationsService.ListMembers:output_type -> system.v1.ListMembersResponse
+	70,  // 168: system.v1.OperationsService.ListSettings:output_type -> system.v1.ListSettingsResponse
+	72,  // 169: system.v1.OperationsService.ListDictionary:output_type -> system.v1.ListDictionaryResponse
+	74,  // 170: system.v1.OperationsService.RevokeSession:output_type -> system.v1.RevokeSessionResponse
+	76,  // 171: system.v1.OperationsService.SaveMember:output_type -> system.v1.SaveMemberResponse
+	78,  // 172: system.v1.OperationsService.DeleteMember:output_type -> system.v1.DeleteMemberResponse
+	80,  // 173: system.v1.OperationsService.SaveSetting:output_type -> system.v1.SaveSettingResponse
+	82,  // 174: system.v1.OperationsService.SaveDictionary:output_type -> system.v1.SaveDictionaryResponse
+	140, // [140:175] is the sub-list for method output_type
+	105, // [105:140] is the sub-list for method input_type
+	105, // [105:105] is the sub-list for extension type_name
+	105, // [105:105] is the sub-list for extension extendee
+	0,   // [0:105] is the sub-list for field type_name
 }
 
 func init() { file_system_v1_system_proto_init() }
@@ -3912,9 +6724,9 @@ func file_system_v1_system_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_system_v1_system_proto_rawDesc), len(file_system_v1_system_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   53,
+			NumMessages:   83,
 			NumExtensions: 0,
-			NumServices:   4,
+			NumServices:   5,
 		},
 		GoTypes:           file_system_v1_system_proto_goTypes,
 		DependencyIndexes: file_system_v1_system_proto_depIdxs,

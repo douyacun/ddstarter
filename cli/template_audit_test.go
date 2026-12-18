@@ -22,7 +22,11 @@ func TestTemplateBoundary(t *testing.T) {
 		}
 		for _, part := range strings.Split(p, "/") {
 			switch part {
-			case ".git", "dist", "target", "node_modules", ".next", ".umi", "agent_go":
+			case "agent_go":
+				if !bundleFile(p) && p != "agent_go/AGENTS.md" {
+					t.Errorf("引擎文件越界 %s", p)
+				}
+			case ".git", "dist", "target", "node_modules", ".next", ".umi":
 				t.Errorf("非模板目录 %s", p)
 			}
 		}

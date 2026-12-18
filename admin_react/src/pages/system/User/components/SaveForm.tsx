@@ -69,6 +69,7 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
         },
       }}
       onFinish={async (values: API.User) => {
+        if(props.id && !window.confirm(values.password?'重置密码会让该账号的全部会话下线。确认保存？':'账号状态和角色权限将立即生效。确认保存？')) return false;
         values.status = values.statusChecked ? 1 : 0;
         delete values.statusChecked;
         values.password = values.password

@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 	pb "ddstarter/api_go/gen/agent/v1"
 	rpc "ddstarter/api_go/gen/agent/v1/agentv1connect"
+	common "ddstarter/api_go/gen/common/v1"
 	system "ddstarter/api_go/gen/system/v1/systemv1connect"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
@@ -34,7 +35,7 @@ func RegisterAgent(mux *http.ServeMux) {
 	protocols.SetHTTP2(true)
 	client := &http.Client{Transport: &http.Transport{Protocols: protocols, ResponseHeaderTimeout: 125 * time.Second}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	g := gateway{rpc.NewAgentServiceClient(client, os.Getenv("DDSTARTER_AGENT_URL"), connect.WithGRPC())}
-	path, h := rpc.NewAgentServiceHandler(g, connect.WithReadMaxBytes(128<<10))
+	path, h := rpc.NewAgentServiceHandler(g, connect.WithInterceptors(connect.UnaryInterceptorFunc(BaseResult)), connect.WithReadMaxBytes(128<<10))
 	mux.Handle(path, h)
 	if os.Getenv("DDSTARTER_MEMBER_ENABLED") == "1" && os.Getenv("DDSTARTER_MEMBER_AI") == "1" {
 		mux.Handle("/api/member"+path, http.StripPrefix("/api/member", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -133,6 +134,10 @@ func (g gateway) StreamEvents(ctx context.Context, q *connect.Request[pb.StreamE
 		}
 		if e = authorizeUIEvent(ctx, q.Header(), stream.Msg().Event); e != nil {
 			return e
+		}
+		// 兼容尚未返回公共结果的旧引擎。
+		if stream.Msg().BaseResp == nil {
+			stream.Msg().BaseResp = &common.BaseResp{Code: 200, RequestId: q.Msg.GetBaseParam().GetRequestId()}
 		}
 		if e = out.Send(stream.Msg()); e != nil {
 			return e

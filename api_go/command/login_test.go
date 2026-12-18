@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"ddstarter/api_go/config"
+	pb "ddstarter/api_go/gen/system/v1"
 	"ddstarter/api_go/internal"
 	"ddstarter/api_go/internal/cli"
 
@@ -136,4 +137,21 @@ func checkLogin(t *testing.T, db *gorm.DB, password, port string) {
 	}
 	store.Set("rpc", []byte{1, 0, 8, 2})
 	checkConnect(t, db, base64.StdEncoding.EncodeToString(encrypted), pk.(*rsa.PublicKey))
+	// 用不存在的合成账号触发失败计数，核对 Redis 自动过期，不锁定管理员。
+	for i := 0; i < 6; i++ {
+		store.Set("limit", []byte{1, 2, 3, 4})
+		_, err := middleware.Authenticate(t.Context(), &pb.LoginRequest{Username: "missing", Password: base64.StdEncoding.EncodeToString(encrypted), CaptchaId: "limit", CaptchaCode: "1234"}, "127.0.0.8")
+		if err == nil {
+			t.Fatal("无效账号通过登录")
+		}
+	}
+	key := config.App.Redis.Key("login:account:missing")
+	n, err := cli.RedisClient.Get(t.Context(), key).Int64()
+	must(err)
+	ttl, err := cli.RedisClient.TTL(t.Context(), key).Result()
+	must(err)
+	if n != 5 || ttl <= 0 || ttl > 30*time.Minute {
+		t.Fatal("失败次数或过期异常", n, ttl)
+	}
+
 }

@@ -14,7 +14,7 @@ func TestDeclarations(t *testing.T) {
 			counts[op.Permission]++
 		}
 	}
-	if len(System.Methods) != 23 || len(counts) != 15 {
+	if len(System.Methods) != 35 || len(counts) != 26 {
 		t.Fatal("方法或编码数量变化，请核对权限映射")
 	}
 	for _, n := range counts {
@@ -40,7 +40,7 @@ func TestDeclarations(t *testing.T) {
 	}
 }
 
-// TestRPCOnly 登录型 RPC 仅进入方法目录，拒绝重复注册、缺少授权、半条兼容映射和无路由的权限码操作。
+// TestRPCOnly 登录型 RPC 仅进入方法目录，拒绝重复注册、缺少授权和半条兼容映射。
 func TestRPCOnly(t *testing.T) {
 	c := Catalog{map[string]Operation{}, map[string]Operation{}}
 	login := &common.Access_Authenticated{}
@@ -54,7 +54,7 @@ func TestRPCOnly(t *testing.T) {
 	if c.register("/test.Query/List", &common.Access{Mode: login}) == nil {
 		t.Fatal("重复方法未拒绝")
 	}
-	for _, a := range []*common.Access{{}, {Mode: login, Method: "POST"}, {Mode: login, Path: "/api/v1/query"}, {Mode: &common.Access_Public{}}, {Mode: &common.Access_Permission{Permission: "system.test.read"}}} {
+	for _, a := range []*common.Access{{}, {Mode: login, Method: "POST"}, {Mode: login, Path: "/api/v1/query"}, {Mode: &common.Access_Public{}}} {
 		if c.register("/test.Query/Invalid", a) == nil {
 			t.Fatal("错误声明未拒绝")
 		}

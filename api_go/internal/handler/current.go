@@ -3,8 +3,10 @@ package handler
 import (
 	"context"
 	"errors"
+	"strings"
 
 	pb "ddstarter/api_go/gen/system/v1"
+	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
 	"ddstarter/api_go/internal/middleware"
 	"ddstarter/api_go/internal/model"
@@ -23,9 +25,12 @@ func doLogin(ctx context.Context, q *pb.LoginRequest) (*pb.LoginResponse, error)
 	if e != nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, e)
 	}
-	token, expiry, e := middleware.AuthMiddleware.TokenGenerator(actor)
+	token, expiry, e := middleware.IssueSession(ctx, actor, ip)
 	if e != nil {
 		return nil, internalError()
+	}
+	if id, ok := ctx.Value(loginActorKey{}).(*int64); ok {
+		*id = actor.Id
 	}
 	return &pb.LoginResponse{AccessToken: token, TokenType: "Bearer", ExpiresAt: expiry.Unix()}, nil
 }
@@ -40,8 +45,11 @@ func doGetCaptcha(context.Context, *pb.GetCaptchaRequest) (*pb.GetCaptchaRespons
 	return &pb.GetCaptchaResponse{CaptchaId: captcha.NewLen(4)}, nil
 }
 
-// 无状态 JWT 沿用客户端退出语义，不持久化会话。
-func doLogout(context.Context, *pb.LogoutRequest) (*pb.LogoutResponse, error) {
+// 退出仅撤销本次令牌，其他设备继续有效。
+func doLogout(ctx context.Context, _ *pb.LogoutRequest) (*pb.LogoutResponse, error) {
+	if cli.Session(ctx).Exec("DELETE FROM admin_session WHERE user_id=? AND digest=?", middleware.CtxUserId(ctx), middleware.SessionDigest(ctx)).Error != nil {
+		return nil, internalError()
+	}
 	return &pb.LogoutResponse{}, nil
 }
 
@@ -63,7 +71,14 @@ func doGetCurrentUser(ctx context.Context, _ *pb.GetCurrentUserRequest) (*pb.Get
 
 // doListCurrentMenus 按本人启用的角色和菜单生成导航树。
 func doListCurrentMenus(ctx context.Context, _ *pb.ListCurrentMenusRequest) (*pb.ListCurrentMenusResponse, error) {
-	list, e := dao.AdminMenu.EnabledForUser(ctx, middleware.CtxUserId(ctx))
+	var list dao.MenuList
+	var e error
+	if middleware.CtxIsAdmin(ctx) {
+		enabled := int32(1)
+		list, e = dao.AdminMenu.Search(ctx, middleware.CtxUserId(ctx), true, &pb.ListMenusRequest{Status: &enabled})
+	} else {
+		list, e = dao.AdminMenu.EnabledForUser(ctx, middleware.CtxUserId(ctx))
+	}
 	if e != nil {
 		return nil, internalError()
 	}
@@ -91,7 +106,7 @@ func doChangePassword(ctx context.Context, q *pb.ChangePasswordRequest) (*pb.Cha
 		return nil, bad()
 	}
 	next, e := sensitive.DecryptPassword(q.NewPassword)
-	if e != nil || next == "" {
+	if e != nil || len(next) < 8 || len(next) > 72 || strings.TrimSpace(next) == "" {
 		return nil, bad()
 	}
 	ctx, tx, e := middleware.BeginWrite(ctx)
@@ -108,7 +123,7 @@ func doChangePassword(ctx context.Context, q *pb.ChangePasswordRequest) (*pb.Cha
 	}
 	// 只写密码列，避免空值覆盖资料及账号状态。
 	hash, e := sensitive.IPasswordImpl.Encrypt(next)
-	if e != nil || tx.Model(&user).Update("password", hash).Error != nil || tx.Commit().Error != nil {
+	if e != nil || tx.Model(&user).Update("password", hash).Error != nil || tx.Exec("DELETE FROM admin_session WHERE user_id=? AND digest<>?", user.ID, middleware.SessionDigest(ctx)).Error != nil || tx.Commit().Error != nil {
 		return nil, internalError()
 	}
 	return &pb.ChangePasswordResponse{}, nil

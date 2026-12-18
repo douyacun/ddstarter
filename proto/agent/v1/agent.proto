@@ -1,6 +1,8 @@
 syntax = "proto3";
 package agent.v1;
 
+import "common/v1/base.proto";
+
 // 可选助手。
 message Assistant {
   // 项目内唯一名称。
@@ -128,12 +130,17 @@ message RunEvent {
 }
 
 // ListAgents 入参。
-message ListAgentsRequest {}
+message ListAgentsRequest {
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
+}
 
 // ListAgents 结果。
 message ListAgentsResponse {
   // 当前可用的助手。
   repeated Assistant items = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // CreateSession 入参。
@@ -142,18 +149,24 @@ message CreateSessionRequest {
   string agent = 1;
   // 本次提交的幂等键，结果未知时原样重试。
   string request_id = 2;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // CreateSession 结果。
 message CreateSessionResponse {
   // 新建或已存在的会话。
   Conversation item = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // ListSessions 入参。
 message ListSessionsRequest {
   // 上一页返回的游标，首屏为零。
   int64 before = 1;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // ListSessions 结果。
@@ -162,6 +175,8 @@ message ListSessionsResponse {
   repeated Conversation items = 1;
   // 下一页游标，零表示结束。
   int64 next = 2;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // GetSession 入参。
@@ -170,6 +185,8 @@ message GetSessionRequest {
   string session_id = 1;
   // 上一页游标，零读取最新一页。
   int64 before = 2;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // GetSession 结果。
@@ -180,6 +197,8 @@ message GetSessionResponse {
   repeated Run runs = 2;
   // 更早一页的游标，零表示结束。
   int64 next = 3;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // CreateRun 入参。
@@ -194,24 +213,32 @@ message CreateRunRequest {
   repeated string file_ids = 4;
   // 客户端声明的可选能力，不授予业务权限。
   UICapability ui = 5;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // CreateRun 结果。
 message CreateRunResponse {
   // 已入库的运行。
   Run run = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // GetRun 入参。
 message GetRunRequest {
   // 运行编号，须核对账号及项目。
   string run_id = 1;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // GetRun 结果。
 message GetRunResponse {
   // 当前一致快照。
   Run run = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // StreamEvents 入参。
@@ -220,24 +247,32 @@ message StreamEventsRequest {
   string run_id = 1;
   // 已处理的连续序号，零从头开始。
   int64 after_sequence = 2;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // StreamEvents 结果。
 message StreamEventsResponse {
   // 下一条持久化事件。
   RunEvent event = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // CancelRun 入参。
 message CancelRunRequest {
   // 运行编号，须核对账号及项目。
   string run_id = 1;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // CancelRun 结果。
 message CancelRunResponse {
   // 实际状态，等待服务端终态。
   Run run = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // ConfirmRun 入参。
@@ -250,12 +285,16 @@ message ConfirmRunRequest {
   string digest = 3;
   // 必须明确同意或拒绝，不接受缺省。
   optional bool approve = 4;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // ConfirmRun 结果。
 message ConfirmRunResponse {
   // 已受理的决议或既有结果。
   Run run = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // UploadFile 入参。
@@ -266,12 +305,16 @@ message UploadFileRequest {
   string name = 2;
   // UTF-8 内容，最多 128 KiB。
   bytes content = 3;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // UploadFile 结果。
 message UploadFileResponse {
   // 已保存的版本。
   FileRef file = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // DownloadFile 入参。
@@ -280,6 +323,8 @@ message DownloadFileRequest {
   string session_id = 1;
   // 文件编号。
   string file_id = 2;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // DownloadFile 结果。
@@ -288,6 +333,8 @@ message DownloadFileResponse {
   FileRef file = 1;
   // 已验证摘要的原始内容。
   bytes content = 2;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // 仅开放给通过 API 身份和助手权限校验的账号，内部调用另需项目签名。
@@ -326,12 +373,16 @@ message ListEventsRequest {
   string run_id = 1;
   // 已应用的连续序号，缺省从头读取。
   int64 after_sequence = 2;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // ListEventsResponse 仅包含完整持久化的事件。
 message ListEventsResponse {
   // 递增事件，暂时无新事件时为空。
   repeated RunEvent events = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // UICapability 为当前入口选择一份受控组件目录。
@@ -382,10 +433,14 @@ message SubmitUIActionRequest {
   string request_id = 3;
   // 已解析的交互事件。
   UIAction action = 4;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // SubmitUIActionResponse 返回新运行或同一次提交的既有运行。
 message SubmitUIActionResponse {
   // 客户端用现有事件接口追赶结果。
   Run run = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }

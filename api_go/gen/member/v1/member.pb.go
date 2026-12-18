@@ -7,6 +7,7 @@
 package memberv1
 
 import (
+	v1 "ddstarter/api_go/gen/common/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -182,7 +183,9 @@ type RegisterRequest struct {
 	// 必填账号，4 到 32 个英文字母数字或下划线。
 	Account string `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
 	// 必填密码，8 到 72 字节，须通过加密连接传输。
-	Password      string `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
+	Password string `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -231,6 +234,13 @@ func (x *RegisterRequest) GetPassword() string {
 	return ""
 }
 
+func (x *RegisterRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // RegisterResponse 输出。
 type RegisterResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -239,7 +249,9 @@ type RegisterResponse struct {
 	// 到期时间，Unix 秒。
 	ExpiresAt int64 `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// 登录会员。
-	Profile       *Profile `protobuf:"bytes,3,opt,name=profile,proto3" json:"profile,omitempty"`
+	Profile *Profile `protobuf:"bytes,3,opt,name=profile,proto3" json:"profile,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -295,13 +307,22 @@ func (x *RegisterResponse) GetProfile() *Profile {
 	return nil
 }
 
+func (x *RegisterResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // LoginRequest 输入。
 type LoginRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 必填账号，4 到 32 个英文字母数字或下划线。
 	Account string `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
 	// 必填密码，8 到 72 字节，须通过加密连接传输。
-	Password      string `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
+	Password string `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -350,6 +371,13 @@ func (x *LoginRequest) GetPassword() string {
 	return ""
 }
 
+func (x *LoginRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // LoginResponse 输出。
 type LoginResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -358,7 +386,9 @@ type LoginResponse struct {
 	// 到期时间，Unix 秒。
 	ExpiresAt int64 `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// 登录会员。
-	Profile       *Profile `protobuf:"bytes,3,opt,name=profile,proto3" json:"profile,omitempty"`
+	Profile *Profile `protobuf:"bytes,3,opt,name=profile,proto3" json:"profile,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -414,11 +444,20 @@ func (x *LoginResponse) GetProfile() *Profile {
 	return nil
 }
 
+func (x *LoginResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // WechatLoginRequest 输入。
 type WechatLoginRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 必填微信临时登录凭证，不可重放。
-	Code          string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	Code string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -460,6 +499,13 @@ func (x *WechatLoginRequest) GetCode() string {
 	return ""
 }
 
+func (x *WechatLoginRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // WechatLoginResponse 输出。
 type WechatLoginResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -468,7 +514,9 @@ type WechatLoginResponse struct {
 	// 到期时间，Unix 秒。
 	ExpiresAt int64 `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// 登录会员。
-	Profile       *Profile `protobuf:"bytes,3,opt,name=profile,proto3" json:"profile,omitempty"`
+	Profile *Profile `protobuf:"bytes,3,opt,name=profile,proto3" json:"profile,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -524,11 +572,20 @@ func (x *WechatLoginResponse) GetProfile() *Profile {
 	return nil
 }
 
+func (x *WechatLoginResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // BindWechatRequest 输入。
 type BindWechatRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 必填微信临时登录凭证，不可重放。
-	Code          string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	Code string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -570,11 +627,20 @@ func (x *BindWechatRequest) GetCode() string {
 	return ""
 }
 
+func (x *BindWechatRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // BindWechatResponse 输出。
 type BindWechatResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 更新后的本人资料。
-	Profile       *Profile `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	Profile *Profile `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -616,9 +682,18 @@ func (x *BindWechatResponse) GetProfile() *Profile {
 	return nil
 }
 
+func (x *BindWechatResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // GetProfileRequest 输入。
 type GetProfileRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -653,11 +728,20 @@ func (*GetProfileRequest) Descriptor() ([]byte, []int) {
 	return file_member_v1_member_proto_rawDescGZIP(), []int{10}
 }
 
+func (x *GetProfileRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // GetProfileResponse 输出。
 type GetProfileResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 本人资料。
-	Profile       *Profile `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	Profile *Profile `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -699,11 +783,20 @@ func (x *GetProfileResponse) GetProfile() *Profile {
 	return nil
 }
 
+func (x *GetProfileResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // UpdateProfileRequest 输入。
 type UpdateProfileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 必填显示名称，最多 48 个字符。
-	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -745,11 +838,20 @@ func (x *UpdateProfileRequest) GetName() string {
 	return ""
 }
 
+func (x *UpdateProfileRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // UpdateProfileResponse 输出。
 type UpdateProfileResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 更新后的本人资料。
-	Profile       *Profile `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	Profile *Profile `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -791,11 +893,20 @@ func (x *UpdateProfileResponse) GetProfile() *Profile {
 	return nil
 }
 
+func (x *UpdateProfileResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // LogoutRequest 输入。
 type LogoutRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 默认仅当前设备。
-	AllDevices    bool `protobuf:"varint,1,opt,name=all_devices,json=allDevices,proto3" json:"all_devices,omitempty"`
+	AllDevices bool `protobuf:"varint,1,opt,name=all_devices,json=allDevices,proto3" json:"all_devices,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -837,9 +948,18 @@ func (x *LogoutRequest) GetAllDevices() bool {
 	return false
 }
 
+func (x *LogoutRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // LogoutResponse 输出。
 type LogoutResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -874,11 +994,20 @@ func (*LogoutResponse) Descriptor() ([]byte, []int) {
 	return file_member_v1_member_proto_rawDescGZIP(), []int{15}
 }
 
+func (x *LogoutResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // ListFilesRequest 输入。
 type ListFilesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 上页游标，缺省为最新一页。
-	Before        int64 `protobuf:"varint,1,opt,name=before,proto3" json:"before,omitempty"`
+	Before int64 `protobuf:"varint,1,opt,name=before,proto3" json:"before,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -920,13 +1049,22 @@ func (x *ListFilesRequest) GetBefore() int64 {
 	return 0
 }
 
+func (x *ListFilesRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // ListFilesResponse 输出。
 type ListFilesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 最多二十项。
 	Files []*FileInfo `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
 	// 下一页游标，零表示结束。
-	Next          int64 `protobuf:"varint,2,opt,name=next,proto3" json:"next,omitempty"`
+	Next int64 `protobuf:"varint,2,opt,name=next,proto3" json:"next,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -975,6 +1113,13 @@ func (x *ListFilesResponse) GetNext() int64 {
 	return 0
 }
 
+func (x *ListFilesResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // UploadFileRequest 输入。
 type UploadFileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -983,7 +1128,9 @@ type UploadFileRequest struct {
 	// 必填 TXT 或 MD 文件名。
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// 非空 UTF-8 文件，最多 1 MiB。
-	Content       []byte `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	Content []byte `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1039,11 +1186,20 @@ func (x *UploadFileRequest) GetContent() []byte {
 	return nil
 }
 
+func (x *UploadFileRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // UploadFileResponse 输出。
 type UploadFileResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 已保存的文件。
-	File          *FileInfo `protobuf:"bytes,1,opt,name=file,proto3" json:"file,omitempty"`
+	File *FileInfo `protobuf:"bytes,1,opt,name=file,proto3" json:"file,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1085,11 +1241,20 @@ func (x *UploadFileResponse) GetFile() *FileInfo {
 	return nil
 }
 
+func (x *UploadFileResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // DownloadFileRequest 输入。
 type DownloadFileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 必填文件编号。
-	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1131,13 +1296,22 @@ func (x *DownloadFileRequest) GetId() string {
 	return ""
 }
 
+func (x *DownloadFileRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // DownloadFileResponse 输出。
 type DownloadFileResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 文件元数据。
 	File *FileInfo `protobuf:"bytes,1,opt,name=file,proto3" json:"file,omitempty"`
 	// 核验后的文件字节。
-	Content       []byte `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	Content []byte `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1186,11 +1360,18 @@ func (x *DownloadFileResponse) GetContent() []byte {
 	return nil
 }
 
+func (x *DownloadFileResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 var File_member_v1_member_proto protoreflect.FileDescriptor
 
 const file_member_v1_member_proto_rawDesc = "" +
 	"\n" +
-	"\x16member/v1/member.proto\x12\tmember.v1\"n\n" +
+	"\x16member/v1/member.proto\x12\tmember.v1\x1a\x14common/v1/base.proto\"n\n" +
 	"\aProfile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12!\n" +
@@ -1202,62 +1383,92 @@ const file_member_v1_member_proto_rawDesc = "" +
 	"\x04size\x18\x03 \x01(\x03R\x04size\x12\x16\n" +
 	"\x06sha256\x18\x04 \x01(\tR\x06sha256\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\x05 \x01(\x03R\tcreatedAt\"G\n" +
+	"created_at\x18\x05 \x01(\x03R\tcreatedAt\"}\n" +
 	"\x0fRegisterRequest\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x1a\n" +
-	"\bpassword\x18\x02 \x01(\tR\bpassword\"u\n" +
+	"\bpassword\x18\x02 \x01(\tR\bpassword\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\xa8\x01\n" +
 	"\x10RegisterResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\x03R\texpiresAt\x12,\n" +
-	"\aprofile\x18\x03 \x01(\v2\x12.member.v1.ProfileR\aprofile\"D\n" +
+	"\aprofile\x18\x03 \x01(\v2\x12.member.v1.ProfileR\aprofile\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"z\n" +
 	"\fLoginRequest\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x1a\n" +
-	"\bpassword\x18\x02 \x01(\tR\bpassword\"r\n" +
+	"\bpassword\x18\x02 \x01(\tR\bpassword\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\xa5\x01\n" +
 	"\rLoginResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\x03R\texpiresAt\x12,\n" +
-	"\aprofile\x18\x03 \x01(\v2\x12.member.v1.ProfileR\aprofile\"(\n" +
+	"\aprofile\x18\x03 \x01(\v2\x12.member.v1.ProfileR\aprofile\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"^\n" +
 	"\x12WechatLoginRequest\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\tR\x04code\"x\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\xab\x01\n" +
 	"\x13WechatLoginResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\x03R\texpiresAt\x12,\n" +
-	"\aprofile\x18\x03 \x01(\v2\x12.member.v1.ProfileR\aprofile\"'\n" +
+	"\aprofile\x18\x03 \x01(\v2\x12.member.v1.ProfileR\aprofile\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"]\n" +
 	"\x11BindWechatRequest\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\tR\x04code\"B\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"u\n" +
 	"\x12BindWechatResponse\x12,\n" +
-	"\aprofile\x18\x01 \x01(\v2\x12.member.v1.ProfileR\aprofile\"\x13\n" +
-	"\x11GetProfileRequest\"B\n" +
+	"\aprofile\x18\x01 \x01(\v2\x12.member.v1.ProfileR\aprofile\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"I\n" +
+	"\x11GetProfileRequest\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"u\n" +
 	"\x12GetProfileResponse\x12,\n" +
-	"\aprofile\x18\x01 \x01(\v2\x12.member.v1.ProfileR\aprofile\"*\n" +
+	"\aprofile\x18\x01 \x01(\v2\x12.member.v1.ProfileR\aprofile\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"`\n" +
 	"\x14UpdateProfileRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"E\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"x\n" +
 	"\x15UpdateProfileResponse\x12,\n" +
-	"\aprofile\x18\x01 \x01(\v2\x12.member.v1.ProfileR\aprofile\"0\n" +
+	"\aprofile\x18\x01 \x01(\v2\x12.member.v1.ProfileR\aprofile\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"f\n" +
 	"\rLogoutRequest\x12\x1f\n" +
 	"\vall_devices\x18\x01 \x01(\bR\n" +
-	"allDevices\"\x10\n" +
-	"\x0eLogoutResponse\"*\n" +
+	"allDevices\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"C\n" +
+	"\x0eLogoutResponse\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"`\n" +
 	"\x10ListFilesRequest\x12\x16\n" +
-	"\x06before\x18\x01 \x01(\x03R\x06before\"R\n" +
+	"\x06before\x18\x01 \x01(\x03R\x06before\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x85\x01\n" +
 	"\x11ListFilesResponse\x12)\n" +
 	"\x05files\x18\x01 \x03(\v2\x13.member.v1.FileInfoR\x05files\x12\x12\n" +
-	"\x04next\x18\x02 \x01(\x03R\x04next\"`\n" +
+	"\x04next\x18\x02 \x01(\x03R\x04next\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x96\x01\n" +
 	"\x11UploadFileRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
-	"\acontent\x18\x03 \x01(\fR\acontent\"=\n" +
+	"\acontent\x18\x03 \x01(\fR\acontent\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"p\n" +
 	"\x12UploadFileResponse\x12'\n" +
-	"\x04file\x18\x01 \x01(\v2\x13.member.v1.FileInfoR\x04file\"%\n" +
+	"\x04file\x18\x01 \x01(\v2\x13.member.v1.FileInfoR\x04file\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"[\n" +
 	"\x13DownloadFileRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"Y\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x8c\x01\n" +
 	"\x14DownloadFileResponse\x12'\n" +
 	"\x04file\x18\x01 \x01(\v2\x13.member.v1.FileInfoR\x04file\x12\x18\n" +
-	"\acontent\x18\x02 \x01(\fR\acontent2\xeb\x05\n" +
+	"\acontent\x18\x02 \x01(\fR\acontent\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp2\xeb\x05\n" +
 	"\rMemberService\x12C\n" +
 	"\bRegister\x12\x1a.member.v1.RegisterRequest\x1a\x1b.member.v1.RegisterResponse\x12:\n" +
 	"\x05Login\x12\x17.member.v1.LoginRequest\x1a\x18.member.v1.LoginResponse\x12L\n" +
@@ -1309,42 +1520,64 @@ var file_member_v1_member_proto_goTypes = []any{
 	(*UploadFileResponse)(nil),    // 19: member.v1.UploadFileResponse
 	(*DownloadFileRequest)(nil),   // 20: member.v1.DownloadFileRequest
 	(*DownloadFileResponse)(nil),  // 21: member.v1.DownloadFileResponse
+	(*v1.BaseParam)(nil),          // 22: common.v1.BaseParam
+	(*v1.BaseResp)(nil),           // 23: common.v1.BaseResp
 }
 var file_member_v1_member_proto_depIdxs = []int32{
-	0,  // 0: member.v1.RegisterResponse.profile:type_name -> member.v1.Profile
-	0,  // 1: member.v1.LoginResponse.profile:type_name -> member.v1.Profile
-	0,  // 2: member.v1.WechatLoginResponse.profile:type_name -> member.v1.Profile
-	0,  // 3: member.v1.BindWechatResponse.profile:type_name -> member.v1.Profile
-	0,  // 4: member.v1.GetProfileResponse.profile:type_name -> member.v1.Profile
-	0,  // 5: member.v1.UpdateProfileResponse.profile:type_name -> member.v1.Profile
-	1,  // 6: member.v1.ListFilesResponse.files:type_name -> member.v1.FileInfo
-	1,  // 7: member.v1.UploadFileResponse.file:type_name -> member.v1.FileInfo
-	1,  // 8: member.v1.DownloadFileResponse.file:type_name -> member.v1.FileInfo
-	2,  // 9: member.v1.MemberService.Register:input_type -> member.v1.RegisterRequest
-	4,  // 10: member.v1.MemberService.Login:input_type -> member.v1.LoginRequest
-	6,  // 11: member.v1.MemberService.WechatLogin:input_type -> member.v1.WechatLoginRequest
-	8,  // 12: member.v1.MemberService.BindWechat:input_type -> member.v1.BindWechatRequest
-	10, // 13: member.v1.MemberService.GetProfile:input_type -> member.v1.GetProfileRequest
-	12, // 14: member.v1.MemberService.UpdateProfile:input_type -> member.v1.UpdateProfileRequest
-	14, // 15: member.v1.MemberService.Logout:input_type -> member.v1.LogoutRequest
-	16, // 16: member.v1.MemberService.ListFiles:input_type -> member.v1.ListFilesRequest
-	18, // 17: member.v1.MemberService.UploadFile:input_type -> member.v1.UploadFileRequest
-	20, // 18: member.v1.MemberService.DownloadFile:input_type -> member.v1.DownloadFileRequest
-	3,  // 19: member.v1.MemberService.Register:output_type -> member.v1.RegisterResponse
-	5,  // 20: member.v1.MemberService.Login:output_type -> member.v1.LoginResponse
-	7,  // 21: member.v1.MemberService.WechatLogin:output_type -> member.v1.WechatLoginResponse
-	9,  // 22: member.v1.MemberService.BindWechat:output_type -> member.v1.BindWechatResponse
-	11, // 23: member.v1.MemberService.GetProfile:output_type -> member.v1.GetProfileResponse
-	13, // 24: member.v1.MemberService.UpdateProfile:output_type -> member.v1.UpdateProfileResponse
-	15, // 25: member.v1.MemberService.Logout:output_type -> member.v1.LogoutResponse
-	17, // 26: member.v1.MemberService.ListFiles:output_type -> member.v1.ListFilesResponse
-	19, // 27: member.v1.MemberService.UploadFile:output_type -> member.v1.UploadFileResponse
-	21, // 28: member.v1.MemberService.DownloadFile:output_type -> member.v1.DownloadFileResponse
-	19, // [19:29] is the sub-list for method output_type
-	9,  // [9:19] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	22, // 0: member.v1.RegisterRequest.base_param:type_name -> common.v1.BaseParam
+	0,  // 1: member.v1.RegisterResponse.profile:type_name -> member.v1.Profile
+	23, // 2: member.v1.RegisterResponse.base_resp:type_name -> common.v1.BaseResp
+	22, // 3: member.v1.LoginRequest.base_param:type_name -> common.v1.BaseParam
+	0,  // 4: member.v1.LoginResponse.profile:type_name -> member.v1.Profile
+	23, // 5: member.v1.LoginResponse.base_resp:type_name -> common.v1.BaseResp
+	22, // 6: member.v1.WechatLoginRequest.base_param:type_name -> common.v1.BaseParam
+	0,  // 7: member.v1.WechatLoginResponse.profile:type_name -> member.v1.Profile
+	23, // 8: member.v1.WechatLoginResponse.base_resp:type_name -> common.v1.BaseResp
+	22, // 9: member.v1.BindWechatRequest.base_param:type_name -> common.v1.BaseParam
+	0,  // 10: member.v1.BindWechatResponse.profile:type_name -> member.v1.Profile
+	23, // 11: member.v1.BindWechatResponse.base_resp:type_name -> common.v1.BaseResp
+	22, // 12: member.v1.GetProfileRequest.base_param:type_name -> common.v1.BaseParam
+	0,  // 13: member.v1.GetProfileResponse.profile:type_name -> member.v1.Profile
+	23, // 14: member.v1.GetProfileResponse.base_resp:type_name -> common.v1.BaseResp
+	22, // 15: member.v1.UpdateProfileRequest.base_param:type_name -> common.v1.BaseParam
+	0,  // 16: member.v1.UpdateProfileResponse.profile:type_name -> member.v1.Profile
+	23, // 17: member.v1.UpdateProfileResponse.base_resp:type_name -> common.v1.BaseResp
+	22, // 18: member.v1.LogoutRequest.base_param:type_name -> common.v1.BaseParam
+	23, // 19: member.v1.LogoutResponse.base_resp:type_name -> common.v1.BaseResp
+	22, // 20: member.v1.ListFilesRequest.base_param:type_name -> common.v1.BaseParam
+	1,  // 21: member.v1.ListFilesResponse.files:type_name -> member.v1.FileInfo
+	23, // 22: member.v1.ListFilesResponse.base_resp:type_name -> common.v1.BaseResp
+	22, // 23: member.v1.UploadFileRequest.base_param:type_name -> common.v1.BaseParam
+	1,  // 24: member.v1.UploadFileResponse.file:type_name -> member.v1.FileInfo
+	23, // 25: member.v1.UploadFileResponse.base_resp:type_name -> common.v1.BaseResp
+	22, // 26: member.v1.DownloadFileRequest.base_param:type_name -> common.v1.BaseParam
+	1,  // 27: member.v1.DownloadFileResponse.file:type_name -> member.v1.FileInfo
+	23, // 28: member.v1.DownloadFileResponse.base_resp:type_name -> common.v1.BaseResp
+	2,  // 29: member.v1.MemberService.Register:input_type -> member.v1.RegisterRequest
+	4,  // 30: member.v1.MemberService.Login:input_type -> member.v1.LoginRequest
+	6,  // 31: member.v1.MemberService.WechatLogin:input_type -> member.v1.WechatLoginRequest
+	8,  // 32: member.v1.MemberService.BindWechat:input_type -> member.v1.BindWechatRequest
+	10, // 33: member.v1.MemberService.GetProfile:input_type -> member.v1.GetProfileRequest
+	12, // 34: member.v1.MemberService.UpdateProfile:input_type -> member.v1.UpdateProfileRequest
+	14, // 35: member.v1.MemberService.Logout:input_type -> member.v1.LogoutRequest
+	16, // 36: member.v1.MemberService.ListFiles:input_type -> member.v1.ListFilesRequest
+	18, // 37: member.v1.MemberService.UploadFile:input_type -> member.v1.UploadFileRequest
+	20, // 38: member.v1.MemberService.DownloadFile:input_type -> member.v1.DownloadFileRequest
+	3,  // 39: member.v1.MemberService.Register:output_type -> member.v1.RegisterResponse
+	5,  // 40: member.v1.MemberService.Login:output_type -> member.v1.LoginResponse
+	7,  // 41: member.v1.MemberService.WechatLogin:output_type -> member.v1.WechatLoginResponse
+	9,  // 42: member.v1.MemberService.BindWechat:output_type -> member.v1.BindWechatResponse
+	11, // 43: member.v1.MemberService.GetProfile:output_type -> member.v1.GetProfileResponse
+	13, // 44: member.v1.MemberService.UpdateProfile:output_type -> member.v1.UpdateProfileResponse
+	15, // 45: member.v1.MemberService.Logout:output_type -> member.v1.LogoutResponse
+	17, // 46: member.v1.MemberService.ListFiles:output_type -> member.v1.ListFilesResponse
+	19, // 47: member.v1.MemberService.UploadFile:output_type -> member.v1.UploadFileResponse
+	21, // 48: member.v1.MemberService.DownloadFile:output_type -> member.v1.DownloadFileResponse
+	39, // [39:49] is the sub-list for method output_type
+	29, // [29:39] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_member_v1_member_proto_init() }

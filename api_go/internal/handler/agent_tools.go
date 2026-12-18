@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"time"
 
+	mcp "ddstarter/api_go/gen/mcp/v1"
 	pb "ddstarter/api_go/gen/system/v1"
 	rpc "ddstarter/api_go/gen/system/v1/systemv1connect"
 	"ddstarter/api_go/internal/cli"
@@ -24,18 +25,6 @@ import (
 )
 
 type object = map[string]any
-
-// readRoleInput 只允许模型指定角色编号。
-type readRoleInput struct {
-	ID int64 `json:"id"`
-}
-
-// roleDraftInput 冻结原版本和完整目标菜单列表，缺少列表与清空菜单语义不同。
-type roleDraftInput struct {
-	ID      int64   `json:"id"`
-	Version string  `json:"version"`
-	Menus   []int64 `json:"menus"`
-}
 
 // businessCallback 单独验证引擎签名，模型可调用的 MCP 方法不包含确认写入。
 func businessCallback(w http.ResponseWriter, r *http.Request) {
@@ -105,17 +94,17 @@ func businessCallback(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(res)
 }
 
-// roleTools 声明角色查询和变更草案。编辑必须同时拥有查询和修改权限。
+// roleTools 只绑定角色工具的执行函数。契约新增方法时必须同步显式绑定。
 func roleTools() []businessTool {
-	id := object{"type": "integer", "minimum": 1}
-	return []businessTool{
-		{name: "read_role", description: "读取角色名称、菜单编号和版本",
-			schema:     object{"type": "object", "additionalProperties": false, "properties": object{"id": id}, "required": []string{"id"}},
-			procedures: []string{rpc.RoleServiceGetRoleProcedure}, handle: toolHandler(readRole)},
-		{name: "draft_role_menus", description: "冻结角色的新完整菜单列表，等待用户确认后才生效",
-			schema:     object{"type": "object", "additionalProperties": false, "properties": object{"id": id, "version": object{"type": "string"}, "menus": object{"type": "array", "items": id, "maxItems": 200, "uniqueItems": true}}, "required": []string{"id", "version", "menus"}},
-			procedures: []string{rpc.RoleServiceGetRoleProcedure, rpc.RoleServiceUpdateRoleProcedure}, handle: toolHandler(draftRoleMenus)},
+	methods := mcp.File_mcp_v1_role_tools_proto.Services().ByName("RoleToolsService").Methods()
+	tools := []businessTool{
+		toolHandler(methods.ByName("ReadRole"), readRole),
+		toolHandler(methods.ByName("DraftRoleMenus"), draftRoleMenus),
 	}
+	if len(tools) != methods.Len() {
+		panic("角色工具契约与绑定数量不一致")
+	}
+	return tools
 }
 
 // roleSnapshot 从同一次详情读取中提取菜单和版本，避免混用不同时间点的数据。
@@ -135,32 +124,29 @@ func roleSnapshot(ctx context.Context, id int64) (*pb.Role, []int64, error) {
 }
 
 // readRole 只返回生成菜单变更草案所需的最少信息。
-func readRole(ctx context.Context, _ string, in readRoleInput) (object, error) {
-	r, menus, e := roleSnapshot(ctx, in.ID)
+func readRole(ctx context.Context, _ string, in *mcp.ReadRoleRequest) (object, error) {
+	r, menus, e := roleSnapshot(ctx, in.Id)
 	if e != nil {
 		return nil, e
 	}
-	return object{"id": in.ID, "name": r.Name, "menus": menus, "version": r.Version}, nil
+	return object{"id": in.Id, "name": r.Name, "menus": menus, "version": r.Version}, nil
 }
 
 // draftRoleMenus 仅冻结已授权的目标集合，其他字段一律从业务数据读取。
-func draftRoleMenus(ctx context.Context, run string, in roleDraftInput) (object, error) {
+func draftRoleMenus(ctx context.Context, run string, in *mcp.DraftRoleMenusRequest) (object, error) {
 	db := cli.Session(ctx)
-	r, old, e := roleSnapshot(ctx, in.ID)
+	r, old, e := roleSnapshot(ctx, in.Id)
 	if e != nil {
 		return nil, e
 	}
-	if in.Version != r.Version || in.Menus == nil || len(in.Menus) > 200 {
+	if in.Version != r.Version {
 		return nil, bad()
 	}
-	req := &pb.UpdateRoleRequest{Id: in.ID, Version: r.Version, Name: r.Name, Code: r.Code, Description: r.Description, Status: r.Status, Sequence: r.Sequence}
+	req := &pb.UpdateRoleRequest{Id: in.Id, Version: r.Version, Name: r.Name, Code: r.Code, Description: r.Description, Status: r.Status, Sequence: r.Sequence}
 	seen := map[int64]bool{}
 	for _, id := range in.Menus {
-		if id < 1 || seen[id] {
-			return nil, bad()
-		}
 		seen[id] = true
-		req.Menus = append(req.Menus, &pb.RoleMenu{RoleId: in.ID, MenuId: id})
+		req.Menus = append(req.Menus, &pb.RoleMenu{RoleId: in.Id, MenuId: id})
 	}
 	// 不为等价集合创建确认或刷新角色版本。
 	same := len(old) == len(in.Menus)
@@ -170,7 +156,7 @@ func draftRoleMenus(ctx context.Context, run string, in roleDraftInput) (object,
 	if same {
 		return object{"unchanged": true}, nil
 	}
-	if e = guardRole(ctx, db, in.ID, req.Menus); e != nil {
+	if e = guardRole(ctx, db, in.Id, req.Menus); e != nil {
 		return nil, e
 	}
 	payload := delegation.Body(req)
@@ -180,7 +166,7 @@ func draftRoleMenus(ctx context.Context, run string, in roleDraftInput) (object,
 	if dao.FreezeDecision(db, frozen) != nil {
 		return nil, internalError()
 	}
-	return object{"before": old, "after": in.Menus, "approval": object{"id": frozen.Approval, "digest": sum, "expires_at": frozen.Expires, "summary": fmt.Sprintf("角色 %s（编号 %d）的菜单将从 %v 调整为 %v，影响 %d 个账号。", r.Name, in.ID, old, in.Menus, r.GetAccountCount())}}, nil
+	return object{"before": old, "after": in.Menus, "approval": object{"id": frozen.Approval, "digest": sum, "expires_at": frozen.Expires, "summary": fmt.Sprintf("角色 %s（编号 %d）的菜单将从 %v 调整为 %v，影响 %d 个账号。", r.Name, in.Id, old, in.Menus, r.GetAccountCount())}}, nil
 }
 
 // commitDecision 先核对回执，再在同一个事务中复核授权、版本并提交。空结果表示未知，必须查询原回执。

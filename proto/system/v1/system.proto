@@ -1,6 +1,7 @@
 syntax = "proto3";
 package system.v1;
 
+import "common/v1/base.proto";
 import "common/v1/access.proto";
 
 // RoleMenu 角色与菜单的关联，写入只需菜单编号。
@@ -153,6 +154,10 @@ message ListRolesRequest {
   int32 current = 3;
   // 每页记录数，小于 1 取 10，上限 10000。
   int32 page_size = 4;
+  // 统一分页，提供时优先于旧字段 current 和 page_size，角色与账号选项上限仍为 10000。
+  Page page = 5;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // ListRoles 响应。
@@ -161,18 +166,24 @@ message ListRolesResponse {
   repeated RoleSummary items = 1;
   // 符合查询条件的记录总数，单位为条。
   int64 total = 2;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // GetRole 请求。
 message GetRoleRequest {
   // 对应 admin_role.id，取正整数。
   int64 id = 1;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // GetRole 响应。
 message GetRoleResponse {
   // 成功时返回的详情。
   Role item = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // CreateRole 请求。
@@ -189,12 +200,16 @@ message CreateRoleRequest {
   int32 status = 5;
   // 角色的完整菜单集合，写入时缺省或空列表清空绑定。
   repeated RoleMenu menus = 6;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // CreateRole 响应。
 message CreateRoleResponse {
   // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
   bool policy_refresh_pending = 1 [deprecated = true];
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // UpdateRole 请求。
@@ -215,24 +230,32 @@ message UpdateRoleRequest {
   int64 id = 11;
   // 详情返回的编辑版本，更新时必须原样提交，冲突后重新读取。
   string version = 14;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // UpdateRole 响应。
 message UpdateRoleResponse {
   // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
   bool policy_refresh_pending = 1 [deprecated = true];
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // DeleteRole 请求。
 message DeleteRoleRequest {
   // 对应 admin_role.id，取正整数。
   int64 id = 1;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // DeleteRole 响应。
 message DeleteRoleResponse {
   // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
   bool policy_refresh_pending = 1 [deprecated = true];
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // RoleService 后台角色及授权管理。
@@ -287,6 +310,8 @@ message ListMenusRequest {
   repeated int64 ids = 2;
   // 角色编辑时传 true 以返回写操作分类，默认 false。
   bool for_role = 3;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // ListMenus 响应。
@@ -295,18 +320,24 @@ message ListMenusResponse {
   repeated Menu items = 1;
   // 预留分页字段，当前整树返回，默认 0 不表示空树。
   int64 total = 2;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // GetMenu 请求。
 message GetMenuRequest {
   // 对应 admin_menu.id，取正整数。
   int64 id = 1;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // GetMenu 响应。
 message GetMenuResponse {
   // 成功时返回的详情。
   Menu item = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // CreateMenu 请求。
@@ -331,12 +362,16 @@ message CreateMenuRequest {
   string parent_path = 9;
   // 菜单详情的资源集合，写入时缺省或空列表清空绑定。
   repeated MenuResource resources = 10;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // CreateMenu 响应。
 message CreateMenuResponse {
   // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
   bool policy_refresh_pending = 1 [deprecated = true];
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // UpdateMenu 请求。
@@ -363,24 +398,32 @@ message UpdateMenuRequest {
   repeated MenuResource resources = 10;
   // 对应 admin_menu.id，取正整数。
   int64 id = 11;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // UpdateMenu 响应。
 message UpdateMenuResponse {
   // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
   bool policy_refresh_pending = 1 [deprecated = true];
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // DeleteMenu 请求。
 message DeleteMenuRequest {
   // 对应 admin_menu.id，取正整数。
   int64 id = 1;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // DeleteMenu 响应。
 message DeleteMenuResponse {
   // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
   bool policy_refresh_pending = 1 [deprecated = true];
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // MenuService 导航和操作资源管理。
@@ -439,6 +482,10 @@ message ListUsersRequest {
   int32 current = 4;
   // 每页记录数，小于 1 取 10，上限 10000。
   int32 page_size = 5;
+  // 统一分页，提供时优先于旧字段 current 和 page_size，角色与账号选项上限仍为 10000。
+  Page page = 6;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // ListUsers 响应。
@@ -447,18 +494,24 @@ message ListUsersResponse {
   repeated User items = 1;
   // 符合查询条件的记录总数，单位为条。
   int64 total = 2;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // GetUser 请求。
 message GetUserRequest {
   // 对应 admin_user.id，取正整数。
   int64 id = 1;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // GetUser 响应。
 message GetUserResponse {
   // 成功时返回的详情。
   User item = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // CreateUser 请求。
@@ -479,12 +532,16 @@ message CreateUserRequest {
   repeated UserRole roles = 7;
   // 使用登录公钥加密的密码，RSA-OAEP/SHA-256 密文的 Base64 编码。
   string password = 8;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // CreateUser 响应。
 message CreateUserResponse {
   // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
   bool policy_refresh_pending = 1 [deprecated = true];
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // UpdateUser 请求。
@@ -507,24 +564,32 @@ message UpdateUserRequest {
   string password = 8;
   // 对应 admin_user.id，取正整数。
   int64 id = 11;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // UpdateUser 响应。
 message UpdateUserResponse {
   // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
   bool policy_refresh_pending = 1 [deprecated = true];
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // DeleteUser 请求。
 message DeleteUserRequest {
   // 对应 admin_user.id，取正整数。
   int64 id = 1;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // DeleteUser 响应。
 message DeleteUserResponse {
   // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
   bool policy_refresh_pending = 1 [deprecated = true];
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // UserService 后台账号及分组管理。
@@ -581,6 +646,8 @@ message LoginRequest {
   string captcha_id = 3;
   // 图片中的验证码，按字符串保留前导零。
   string captcha_code = 4;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // Login 响应。
@@ -591,28 +658,43 @@ message LoginResponse {
   string token_type = 2;
   // 令牌过期时刻，Unix 秒。
   int64 expires_at = 3;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // GetPublicKey 请求，参数由登录身份确定或无需业务参数。
-message GetPublicKeyRequest {}
+message GetPublicKeyRequest {
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
+}
 
 // GetPublicKey 响应。
 message GetPublicKeyResponse {
   // PEM 格式的 RSA 公钥，供密码加密使用。
   string public_key = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // GetCaptcha 请求，参数由登录身份确定或无需业务参数。
-message GetCaptchaRequest {}
+message GetCaptchaRequest {
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
+}
 
 // GetCaptcha 响应。
 message GetCaptchaResponse {
   // 验证码编号，与图片及本次登录绑定。
   string captcha_id = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // GetCurrentUser 请求，参数由登录身份确定或无需业务参数。
-message GetCurrentUserRequest {}
+message GetCurrentUserRequest {
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
+}
 
 // GetCurrentUser 响应。
 message GetCurrentUserResponse {
@@ -620,15 +702,22 @@ message GetCurrentUserResponse {
   User item = 1;
   // 当前允许的操作编码集合，仅用于展示，服务端逐次授权。
   repeated string permissions = 2;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // ListCurrentMenus 请求，参数由登录身份确定或无需业务参数。
-message ListCurrentMenusRequest {}
+message ListCurrentMenusRequest {
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
+}
 
 // ListCurrentMenus 响应。
 message ListCurrentMenusResponse {
   // 本次查询结果，无匹配项时为空列表。
   repeated Menu items = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // UpdateCurrentUser 请求。
@@ -641,10 +730,15 @@ message UpdateCurrentUserRequest {
   string email = 3;
   // 账号备注，允许空串。
   string remark = 4;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // UpdateCurrentUser 响应，成功时无附加数据。
-message UpdateCurrentUserResponse {}
+message UpdateCurrentUserResponse {
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
+}
 
 // ChangePassword 请求。
 message ChangePasswordRequest {
@@ -652,16 +746,27 @@ message ChangePasswordRequest {
   string old_password = 1;
   // 加密后的新密码，格式同登录密码。
   string new_password = 2;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // ChangePassword 响应，成功时无附加数据。
-message ChangePasswordResponse {}
+message ChangePasswordResponse {
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
+}
 
 // Logout 请求，参数由登录身份确定或无需业务参数。
-message LogoutRequest {}
+message LogoutRequest {
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
+}
 
 // Logout 响应，成功时无附加数据。
-message LogoutResponse {}
+message LogoutResponse {
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
+}
 
 // AccountService 后台登录及本人资料管理。
 service AccountService {
@@ -721,12 +826,382 @@ service AccountService {
       path: "/api/v1/current/password"
     };
   }
-  // Logout 通知退出，客户端须清除本地令牌，服务端不保存撤销表。仅限已登录的启用账号。
+  // Logout 撤销当前会话，客户端清除本地令牌。仅限已登录的启用账号。
   rpc Logout(LogoutRequest) returns (LogoutResponse) {
     option (common.v1.access) = {
       authenticated: {}
       method: "POST"
       path: "/api/v1/current/logout"
     };
+  }
+}
+
+// Page 后台管理消息。
+message Page {
+  // 页码从 1 开始，默认 1。
+  int32 number = 1;
+  // 每页默认 10，运营列表最大 100，账号与角色兼容原上限。
+  int32 size = 2;
+}
+
+// LoginEntry 后台管理消息。
+message LoginEntry {
+  // 流水号。
+  int64 id = 1;
+  // 登录账号。
+  string username = 2;
+  // 来源地址。
+  string ip = 3;
+  // 北京时间。
+  string time = 4;
+}
+
+// AuditEntry 后台管理消息。
+message AuditEntry {
+  // 流水号。
+  int64 id = 1;
+  // 后台账号，未登录时为空。
+  string username = 2;
+  // 方法名。
+  string operation = 3;
+  // 目标编号，0 表示无单一目标。
+  int64 target = 4;
+  // 执行结果。
+  string result = 5;
+  // 服务端追踪号。
+  string trace = 6;
+  // 客户端关联号。
+  string request_id = 7;
+  // 来源地址。
+  string ip = 8;
+  // 北京时间。
+  string time = 9;
+}
+
+// OnlineSession 后台管理消息。
+message OnlineSession {
+  // 会话编号。
+  int64 id = 1;
+  // 账号。
+  string username = 2;
+  // 来源地址。
+  string ip = 3;
+  // 登录时间，北京时间。
+  string time = 4;
+  // 过期 Unix 秒。
+  int64 expires_at = 5;
+  // 是否本人当前会话。
+  bool current = 6;
+}
+
+// ManagedMember 后台管理消息。
+message ManagedMember {
+  // 会员编号。
+  int64 id = 1;
+  // 登录名。
+  string account = 2;
+  // 显示名称。
+  string name = 3;
+  // 是否启用。
+  bool enabled = 4;
+  // 是否开放助手。
+  bool assistant = 5;
+  // 是否绑定微信。
+  bool wechat = 6;
+  // 注册时间，北京时间。
+  string time = 7;
+  // 编辑时原样提交的版本。
+  string version = 8;
+}
+
+// OptionItem 后台管理消息。
+message OptionItem {
+  // 记录编号，0 表示新建。
+  int64 id = 1;
+  // system 为系统配置，其他为字典组。
+  string category = 2;
+  // 组内唯一键。
+  string code = 3;
+  // 显示名。
+  string label = 4;
+  // 公开值。
+  string content = 5;
+  // 是否启用。
+  bool enabled = 6;
+  // 原始版本，新增为 0。
+  int64 revision = 7;
+}
+
+// OverviewRequest 读取本人可见的工作台。
+message OverviewRequest {
+  // 公共关联信息。
+  common.v1.BaseParam base_param = 255;
+}
+
+// OverviewResponse 读取本人可见的工作台。
+message OverviewResponse {
+  // 工作台标题。
+  string title = 1;
+  // 公告。
+  string notice = 2;
+  // 可见账号数。
+  int64 users = 3;
+  // 会员数。
+  int64 members = 4;
+  // 在线会话数。
+  int64 sessions = 5;
+  // 今日操作数。
+  int64 operations = 6;
+  // 公共关联信息。
+  common.v1.BaseResp base_resp = 255;
+}
+
+// ListLoginsRequest 分页查询登录日志。
+message ListLoginsRequest {
+  // 分页选项，可省略。
+  Page page = 1;
+  // 模糊搜索词，可省略。
+  string keyword = 2;
+  // 公共关联信息。
+  common.v1.BaseParam base_param = 255;
+}
+
+// ListLoginsResponse 分页查询登录日志。
+message ListLoginsResponse {
+  // 当前页明细。
+  repeated LoginEntry items = 1;
+  // 匹配总数。
+  int64 total = 2;
+  // 公共关联信息。
+  common.v1.BaseResp base_resp = 255;
+}
+
+// ListAuditsRequest 分页查询操作审计。
+message ListAuditsRequest {
+  // 分页选项，可省略。
+  Page page = 1;
+  // 模糊搜索词，可省略。
+  string keyword = 2;
+  // 公共关联信息。
+  common.v1.BaseParam base_param = 255;
+}
+
+// ListAuditsResponse 分页查询操作审计。
+message ListAuditsResponse {
+  // 当前页明细。
+  repeated AuditEntry items = 1;
+  // 匹配总数。
+  int64 total = 2;
+  // 公共关联信息。
+  common.v1.BaseResp base_resp = 255;
+}
+
+// ListSessionsRequest 分页查询在线会话。
+message ListSessionsRequest {
+  // 分页选项，可省略。
+  Page page = 1;
+  // 模糊搜索词，可省略。
+  string keyword = 2;
+  // 公共关联信息。
+  common.v1.BaseParam base_param = 255;
+}
+
+// ListSessionsResponse 分页查询在线会话。
+message ListSessionsResponse {
+  // 当前页明细。
+  repeated OnlineSession items = 1;
+  // 匹配总数。
+  int64 total = 2;
+  // 公共关联信息。
+  common.v1.BaseResp base_resp = 255;
+}
+
+// ListMembersRequest 分页查询会员管理。
+message ListMembersRequest {
+  // 分页选项，可省略。
+  Page page = 1;
+  // 模糊搜索词，可省略。
+  string keyword = 2;
+  // 公共关联信息。
+  common.v1.BaseParam base_param = 255;
+}
+
+// ListMembersResponse 分页查询会员管理。
+message ListMembersResponse {
+  // 当前页明细。
+  repeated ManagedMember items = 1;
+  // 匹配总数。
+  int64 total = 2;
+  // 公共关联信息。
+  common.v1.BaseResp base_resp = 255;
+}
+
+// ListSettingsRequest 分页查询系统配置。
+message ListSettingsRequest {
+  // 分页选项，可省略。
+  Page page = 1;
+  // 模糊搜索词，可省略。
+  string keyword = 2;
+  // 公共关联信息。
+  common.v1.BaseParam base_param = 255;
+}
+
+// ListSettingsResponse 分页查询系统配置。
+message ListSettingsResponse {
+  // 当前页明细。
+  repeated OptionItem items = 1;
+  // 匹配总数。
+  int64 total = 2;
+  // 公共关联信息。
+  common.v1.BaseResp base_resp = 255;
+}
+
+// ListDictionaryRequest 分页查询数据字典。
+message ListDictionaryRequest {
+  // 分页选项，可省略。
+  Page page = 1;
+  // 模糊搜索词，可省略。
+  string keyword = 2;
+  // 公共关联信息。
+  common.v1.BaseParam base_param = 255;
+}
+
+// ListDictionaryResponse 分页查询数据字典。
+message ListDictionaryResponse {
+  // 当前页明细。
+  repeated OptionItem items = 1;
+  // 匹配总数。
+  int64 total = 2;
+  // 公共关联信息。
+  common.v1.BaseResp base_resp = 255;
+}
+
+// RevokeSessionRequest 撤销指定会话。
+message RevokeSessionRequest {
+  // 会话编号。
+  int64 id = 1;
+  // 公共关联信息。
+  common.v1.BaseParam base_param = 255;
+}
+
+// RevokeSessionResponse 撤销指定会话。
+message RevokeSessionResponse {
+  // 公共关联信息。
+  common.v1.BaseResp base_resp = 255;
+}
+
+// SaveMemberRequest 创建或修改会员，停用撤销所有设备。
+message SaveMemberRequest {
+  // 会员资料。
+  ManagedMember item = 1;
+  // 加密口令，编辑留空保留。
+  string password = 2;
+  // 公共关联信息。
+  common.v1.BaseParam base_param = 255;
+}
+
+// SaveMemberResponse 创建或修改会员，停用撤销所有设备。
+message SaveMemberResponse {
+  // 公共关联信息。
+  common.v1.BaseResp base_resp = 255;
+}
+
+// DeleteMemberRequest 注销会员并撤销所有设备。
+message DeleteMemberRequest {
+  // 会员编号。
+  int64 id = 1;
+  // 原始版本。
+  string version = 2;
+  // 公共关联信息。
+  common.v1.BaseParam base_param = 255;
+}
+
+// DeleteMemberResponse 注销会员并撤销所有设备。
+message DeleteMemberResponse {
+  // 公共关联信息。
+  common.v1.BaseResp base_resp = 255;
+}
+
+// SaveSettingRequest 保存或移除配置项，版本冲突时刷新。
+message SaveSettingRequest {
+  // 配置内容及原始版本。
+  OptionItem item = 1;
+  // 是否移除。
+  bool remove = 2;
+  // 公共关联信息。
+  common.v1.BaseParam base_param = 255;
+}
+
+// SaveSettingResponse 保存或移除配置项，版本冲突时刷新。
+message SaveSettingResponse {
+  // 公共关联信息。
+  common.v1.BaseResp base_resp = 255;
+}
+
+// SaveDictionaryRequest 保存或移除配置项，版本冲突时刷新。
+message SaveDictionaryRequest {
+  // 配置内容及原始版本。
+  OptionItem item = 1;
+  // 是否移除。
+  bool remove = 2;
+  // 公共关联信息。
+  common.v1.BaseParam base_param = 255;
+}
+
+// SaveDictionaryResponse 保存或移除配置项，版本冲突时刷新。
+message SaveDictionaryResponse {
+  // 公共关联信息。
+  common.v1.BaseResp base_resp = 255;
+}
+
+// OperationsService 后台工作台与运营管理，共用系统授权。
+service OperationsService {
+  // Overview 读取本人可见的工作台，无权返回 PermissionDenied。
+  rpc Overview(OverviewRequest) returns (OverviewResponse) {
+    option (common.v1.access) = { authenticated: {} };
+  }
+  // ListLogins 分页查询登录日志，无权返回 PermissionDenied。
+  rpc ListLogins(ListLoginsRequest) returns (ListLoginsResponse) {
+    option (common.v1.access) = { permission: "system.logins.list" };
+  }
+  // ListAudits 分页查询操作审计，无权返回 PermissionDenied。
+  rpc ListAudits(ListAuditsRequest) returns (ListAuditsResponse) {
+    option (common.v1.access) = { permission: "system.audits.list" };
+  }
+  // ListSessions 分页查询在线会话，无权返回 PermissionDenied。
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
+    option (common.v1.access) = { permission: "system.sessions.list" };
+  }
+  // ListMembers 分页查询会员管理，无权返回 PermissionDenied。
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {
+    option (common.v1.access) = { permission: "system.members.list" };
+  }
+  // ListSettings 分页查询系统配置，无权返回 PermissionDenied。
+  rpc ListSettings(ListSettingsRequest) returns (ListSettingsResponse) {
+    option (common.v1.access) = { permission: "system.settings.list" };
+  }
+  // ListDictionary 分页查询数据字典，无权返回 PermissionDenied。
+  rpc ListDictionary(ListDictionaryRequest) returns (ListDictionaryResponse) {
+    option (common.v1.access) = { permission: "system.dictionary.list" };
+  }
+  // RevokeSession 撤销指定会话，无权返回 PermissionDenied。
+  rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse) {
+    option (common.v1.access) = { permission: "system.sessions.revoke" };
+  }
+  // SaveMember 创建或修改会员，停用撤销所有设备，无权返回 PermissionDenied。
+  rpc SaveMember(SaveMemberRequest) returns (SaveMemberResponse) {
+    option (common.v1.access) = { permission: "system.members.write" };
+  }
+  // DeleteMember 注销会员并撤销所有设备，无权返回 PermissionDenied。
+  rpc DeleteMember(DeleteMemberRequest) returns (DeleteMemberResponse) {
+    option (common.v1.access) = { permission: "system.members.delete" };
+  }
+  // SaveSetting 保存或移除配置项，版本冲突时刷新，无权返回 PermissionDenied。
+  rpc SaveSetting(SaveSettingRequest) returns (SaveSettingResponse) {
+    option (common.v1.access) = { permission: "system.settings.write" };
+  }
+  // SaveDictionary 保存或移除配置项，版本冲突时刷新，无权返回 PermissionDenied。
+  rpc SaveDictionary(SaveDictionaryRequest) returns (SaveDictionaryResponse) {
+    option (common.v1.access) = { permission: "system.dictionary.write" };
   }
 }

@@ -20,8 +20,9 @@ var AdminUser = &adminUser{}
 type adminUser model.AdminUser
 
 // Search 按相同条件统计并分页读取未删除账号，无匹配时总数为零。
-func (*adminUser) Search(ctx context.Context, query *pb.ListUsersRequest) (total int64, list AdminUserList, err error) {
+func (*adminUser) Search(ctx context.Context, uid int64, admin bool, query *pb.ListUsersRequest) (total int64, list AdminUserList, err error) {
 	db := cli.Session(ctx).Model(&model.AdminUser{}).Where("status >= 0")
+	db = VisibleUsers(db, uid, admin)
 	if query.Status != nil {
 		db.Where("status = ?", *query.Status)
 	}
@@ -39,7 +40,8 @@ func (*adminUser) Search(ctx context.Context, query *pb.ListUsersRequest) (total
 		return 0, nil, nil
 	}
 
-	if err = db.Offset(int(query.Current-1) * int(query.PageSize)).Limit(int(query.PageSize)).Find(&list).Error; err != nil {
+	offset, limit := pageWindow(query.Page, query.Current, query.PageSize, accountPageLimit)
+	if err = db.Offset(offset).Limit(limit).Find(&list).Error; err != nil {
 		return 0, nil, errors.Wrapf(err, "AdminUser.search.find")
 	}
 	return total, list, nil

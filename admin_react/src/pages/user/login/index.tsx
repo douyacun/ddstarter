@@ -88,7 +88,8 @@ const Login: React.FC = () => {
         await fetchInitData();
 
         const urlParams = new URL(window.location.href).searchParams;
-        window.location.href = urlParams.get('redirect') || '/';
+        const dest = new URL(urlParams.get('redirect') || '/',window.location.origin);
+        window.location.href = dest.origin === window.location.origin ? dest.href : '/';
         return;
       }
     } catch (error) {}

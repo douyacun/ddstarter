@@ -1,0 +1,20 @@
+syntax = "proto3";
+package common.v1;
+
+// BaseParam 可选请求元数据，不参与身份、授权或幂等判断。
+message BaseParam {
+  // 调用方提供的请求关联标识，空串表示未提供。
+  string request_id = 1;
+}
+
+// BaseResp 公共业务结果。旧服务可不提供，传输层错误仍由 Connect 返回。
+message BaseResp {
+  // 数字业务码，200 表示成功，0 表示未设置，不能据此判定成功。
+  int64 code = 1;
+  // 面向调用方的提示，成功时可为空。
+  string message = 2;
+  // 原样回传请求的关联标识，未提供时为空。
+  string request_id = 3;
+  // 可选业务错误名，用于区分同一数字码下的错误。
+  string error_name = 4;
+}

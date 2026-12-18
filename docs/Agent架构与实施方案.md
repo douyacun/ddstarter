@@ -1,8 +1,8 @@
 # DDStarter Agent 架构与实施方案
 
-2026-12-17 · B29 已在维护版引入命名技能、工具注册表与运行预算。M3 使用 Google ADK Go 与 DeepSeek，统一维护 `agent_go`。M4 新增会员独立入口、无后台工具的会员助手和事件分页补发，见[M4 多端模板使用说明](M4多端模板使用说明.md)。部署和实际限制见 [M3 后台助手使用说明](M3后台助手使用说明.md)。关联[总体架构](ConnectRPC架构决策与实施方案.md)与[权限设计](ConnectRPC权限设计.md)。
+2026-12-18 · 维护版已将项目配置和运行时合入 `agent_go/`。一个 Go 模块、一份镜像可提供多个对话入口。默认使用 Google ADK Go 和 DeepSeek，保留 [A2UI 双模式](A2UI与Chat及Workspace双模式方案.md)、[权限设计](ConnectRPC权限设计.md)及原有会话协议。启用步骤见 [后台助手使用说明](M3后台助手使用说明.md)。
 
-B30、B31 已复用运行事件、MCP 注册表和确认回执，增加受控 UI 消息与动作。本版镜像为 0.4.0。见[运行约定与验收](progress/2026-12-B30-B31-history.md)。详见 [A2UI 双模式方案](A2UI与Chat及Workspace双模式方案.md)。
+**版本边界**　模板 1.5.0 配套 Agent 0.5.0 和配置 v3。正式版模板 1.4.2 配套 Agent 0.4.0，继续使用旧目录和配置。请勿将 v3 配置挂载到旧镜像。
 
 ## 1. 交付方式
 
@@ -15,18 +15,25 @@ B30、B31 已复用运行事件、MCP 注册表和确认回执，增加受控 UI
 | **一份引擎镜像，各项目独立运行** | 统一修复和发布，版本、模型、数据与故障独立。每个项目承担一个 Agent 部署单元 |
 
 ~~~text
-DDStarter 源码仓库                 生成的业务项目
-agent_go/                         agent/config.yaml
-  main.go                         agent/skills/common.md
-  config.go                       agent/skills/roles.md 或 member.md
-  model.go                        api_go/  业务工具及确认入口
-  run.go                          deploy/agent.compose.yml
-  store.go
-  scripts/init.sql                由引擎维护方配套分发
-proto/agent/v1/                   同版契约和 API 客户端
+agent_go/
+  AGENTS.md                      CLI 按目标裁剪项目指南
+  config/config.yaml             模型别名、预算、可见入口
+  agents/{admin,member}.yaml     每个助手的指令、技能和工具
+  skills/<名称>/SKILL.md         共享或专用技能
+  main.go                        服务启动、配置检查、探针入口
+  internal/
+    config/  agents/             版本兼容、入口树和快照校验
+    transport/                   gRPC 路由、公共参数和健康检查
+    app/                         会话、任务调度、审批和恢复
+    adkruntime/                  ADK 节点装配、Runner 和回调
+    models/  mcps/               DeepSeek 模型适配和 MCP 客户端
+    delegation/  contract/       委托签名、公共错误和摘要
+    storage/  a2ui/              数据与文件存储、可信界面投影
+  gen/                           生成的协议代码
+  scripts/init.sql               引擎数据库初始化
 ~~~
 
-生成项目不复制引擎源码。配置和 Skills 默认只读挂载，模型凭证由部署环境提供。各项目独立配置数据库账号、存储目录、模型用量和委托范围。可以共用 MySQL 实例，但 Agent 不直接读写业务库。
+生成项目只交付前三个业务目录和指南。三个目录分别只读挂载到 `/config`、`/agents` 和 `/skills`，模型凭证由部署环境提供。各项目独立配置数据库账号、存储目录、模型用量和委托范围。可以共用 MySQL 实例，但 Agent 不直接读写业务库。
 
 ## 2. 调用链与职责
 
@@ -63,33 +70,61 @@ Agent 停机时仅影响相关入口，API 的登录和普通 CRUD 不依赖 Age
 
 ## 3. 配置、模型与技能
 
-B29 把配置分成模型、运行预算、技能和助手四部分。业务 API 独立注册工具，助手只引用工具名称。新增只读工具、调整技能组合或切换已验证的 DeepSeek 模型，无需修改引擎代码。完整示例见 [agent/config.yaml](../agent/config.yaml)。
+[配置清单](../agent_go/config/config.yaml) 的 `entries` 按展示顺序引用助手文件名，省略 `.yaml`。默认 `admin` 对应 [assistant](../agent_go/agents/admin.yaml)，`member` 对应 [member](../agent_go/agents/member.yaml)。`name` 绑定会话和 ADK AppName。更换展示文案用 `description`，保留原名称。
+
+### 新增一个入口
+
+在 `agent_go/agents/reviewer.yaml` 定义审阅助手。
 
 ~~~yaml
-version: 2
-models:
-  flash: deepseek-flash
-runtime:
-  workers: 3
-  timeout_seconds: 120
-  max_llm_calls: 5
-  max_output_tokens: 2048
-  context_turns: 6
-skills:
-  common: common.md
-  roles: roles.md
-assistants:
-  - name: assistant
-    description: 后台助手
-    model: flash
-    skills: [common, roles]
-    tools: [read_role, draft_role_menus]
+# 后台文本审阅助手，仅处理用户提供的文本。
+name: reviewer
+audience: admin
+description: 文本审阅助手
+model: flash
+instruction: 检查用户提供的文本，列出歧义并给出修改建议。
+skills: [common]
 ~~~
 
-- **加载与恢复**　[配置加载器](../agent_go/config.go)在启动时完成校验后才发布配置快照。配置原始字节及依次引用的技能内容逐个计算摘要。排队与待确认任务沿用创建时的版本，已提交决议继续核对原回执。版本 1 单文件技能保留原摘要算法。
-- **模型与预算**　模型别名映射到 DeepSeek 模型标识。服务地址由引擎固定，密钥仅从环境读取。模型调用次数交给 ADK 限制，任务时间通过上下文传递，输出上限写入模型请求。完整轮次裁剪保留同轮工具调用和结果。参数范围见[运行配置](M3后台助手使用说明.md#4-运行配置与升级)。
-- **技能**　从只读的 `agent/skills/` 加载 UTF-8 Markdown，按助手列表顺序拼接。共享技能提供通用约束，领域技能维护业务规则。每份和组合后的指令均限制为 16 KiB，避免把多文件组合变成无限增长的系统提示。技能不能授予权限。
-- **入口**　后台助手使用 `common` 和 `roles`，会员助手使用 `common` 和 `member`。会员声明业务工具会被拒绝。CLI 根据启用入口裁剪文件和配置。
+将 `reviewer` 加到顶层 `entries`，在模板仓执行下方校验并重启。后台新建对话时可选择该入口。已有会话保持原助手。只增加业务项目配置时无需重新构建引擎。若要把新助手作为模板默认值分发，还要更新 CLI 清单、入口裁剪与测试。
+
+~~~sh
+(cd agent_go && AGENT_CONFIG=config/config.yaml go run . check-config)
+~~~
+
+### 改为内部协作
+
+从 `entries` 移除 `reviewer`，在 `agents/admin.yaml` 中添加以下内容。
+
+~~~yaml
+sub_agents:
+  - file: reviewer
+    as_tool: true
+~~~
+
+- `as_tool: true` 将审阅助手注册为工具。主助手提供任务描述，接收结果并继续回答。只给子助手传递所需内容。
+- `as_tool: false` 或省略该项时，使用 ADK 原生移交，专业助手在同一会话接手。调用和移交由模型依据描述和指令选择。
+- 只有根节点能经 ListAgents 列出并创建会话。Chat 和 Workspace 是同一会话的两种呈现方式。子节点必须与父节点同受众，各自声明模型、技能和工具。跨入口复用知识请共用 Skill。
+- `file` 引用 `agents/` 下的文件名，省略 `.yaml`。名称使用小写字母开头的小写蛇形标识，节点名全局唯一，不能重复挂载或循环引用。配置未知字段、未注册模型、无效引用或能力冲突都会阻止启动。
+
+### 能力与预算
+
+| 声明 | 执行边界 |
+|---|---|
+| `instruction`、`skills` | 在 YAML 内声明指令，再依序拼接 `skills/<名称>/SKILL.md`。只读 UTF-8，每份及组合后均不超过 16 KiB |
+| `tools` | 仅后台可用。固定连接 API 内网 MCP，允许列表与账号实际权限取交集。工具实际存在性由业务 API 在运行时确定 |
+| `audience: member` | 仅允许 `common`、`member` 和 `member_` 前缀技能，整棵树禁用业务工具 |
+| `runtime` | 全树共享时限和模型调用次数，按节点记录实际模型和用量。输出限制按单次模型请求生效。范围见[运行配置](M3后台助手使用说明.md#4-运行配置与升级) |
+
+模型密钥、服务地址和委托身份由运行环境管理。仅受信任的业务工具回执能触发审批与业务卡片。界面动作额外复核入口自身的工具白名单，只有子节点拥有某工具时，不能从入口直接执行该动作。
+
+### 进程与升级
+
+无参数启动 `agent_go`，每个助手库只运行一个实例。RPC 服务与异步任务池共用进程。`runtime.workers` 控制并发数。启动时先获取 MySQL 命名锁，再恢复任务。实例失去锁连接即退出。
+
+使用早期 v3 的项目需把 `agent_go/config/` 下的 `agents/`、`skills/` 上移到 `agent_go/`，保留原清单位置，同时更新 Compose 挂载并[离线校验](M3后台助手使用说明.md#4-运行配置与升级)。
+
+v1、v2 项目可保留原挂载并先升级引擎，v1、v2 继续沿用旧摘要算法。切换 v3 前先处理在途任务，备份旧配置与挂载，保留原助手名称。将模型和预算移到总清单，拆出各节点与技能，按上面的三个目录分别挂载，校验后重启。总清单、可达节点、指令和引用技能均参与版本摘要，变更可能使旧排队任务或待确认操作失效，已提交决议继续核对回执。回退时同步恢复旧镜像、目录和挂载。此次无需修改表结构。
 
 ## 4. 生命周期与数据归属
 
@@ -133,7 +168,7 @@ stateDiagram-v2
 |---|---|
 | 创建与重复提交 | 先检查会话归属和助手权限。相同用户、会话和请求键对应同一 Run，参数冲突明确拒绝。保存可恢复输入并提交后才返回 run_id |
 | 同一会话并发 | 首版同一会话只允许一个未终结的 Run，包括等待确认和中断待核对。通过数据库事务或等效原子约束处理竞争。重复提交先返回原任务，其他提交提示当前任务未结束 |
-| 后台执行 | 首版每个项目单实例，有界并发，从持久化待执行任务中领取，执行上下文独立于 HTTP 连接。进程退出停止领取并等待在途任务；多副本前补充执行权与失效接管验证 |
+| 后台执行 | 进程内任务池从持久化队列领取任务。取消请求直接通知本进程中的执行者 |
 | 页面关闭、网络中断 | 只停止订阅，任务继续。重新验证归属后按序号补发。慢消费者不能阻塞 Runner 或造成无界内存增长 |
 | 用户主动取消 | 持久化取消意图，停止后续调度并请求中断模型及工具。确认停止后写终态。若取消与完成竞争，只接受一次终态转换。已提交的业务动作不会随取消回滚 |
 | 进程重启 | 重新领取待执行任务，保留待确认任务。对失去执行者的任务先标记中断，核对 ADK 历史、业务操作引用及确认状态。仅从已验证的安全边界继续，结果未知时禁止盲目重放写工具 |
@@ -175,9 +210,16 @@ stateDiagram-v2
 
 ### 新增业务工具
 
-1. 先核对手工入口的 RPC 声明、业务服务与数据范围。参考 [roleTools](../api_go/internal/handler/agent_tools.go)，为新模块编写工具定义函数，返回 `[]businessTool`。每项声明小写动词加业务对象的名称、用途、输入 JSON Schema、必需的 RPC 方法和 `toolHandler` 包装的强类型处理函数。用服务端上下文解析操作者，按业务规则校验值域并限制返回字段。
-2. 在 [agent_registry.go](../api_go/internal/handler/agent_registry.go) 的 `registerTools(roleTools())` 中追加模块定义。例如已有 `orderTools()` 时改为 `registerTools(roleTools(), orderTools())`。名称与必填项在注册时校验。所有声明的 RPC 都须通过当前账号授权。未知名称、无权限、参数解析失败均不会执行业务。若在模板仓库新增文件，同步维护 `cli/files.txt`。
-3. 在后台助手的 `tools` 列表中选择工具，在对应技能中说明适用场景和所需参数。测试授权、未授权、列举后撤权和重复调用。配置校验不联网，工具是否已注册、用户是否获权由运行时业务 API 决定。
+[角色工具契约](../proto/mcp/v1/role_tools.proto) 是工具元数据和输入输出字段的唯一来源。API 启动时读取编译进程序的描述符，生成 `inputSchema`、`outputSchema` 和只读提示。模型看不到授权方法列表。工具方法只描述 MCP 数据，不提供独立 RPC 入口，身份和运行编号来自签名委托。
+
+| 工具 | 授权方法 | 行为 |
+|---|---|---|
+| `read_role` | GetRole | 返回角色编号、名称、菜单编号与版本 |
+| `draft_role_menus` | GetRole 和 UpdateRole | 目标不变时返回 unchanged，有变化时返回 before、after 与 approval，确认后才提交 |
+
+1. 在 `proto/mcp/v1/` 定义工具方法和专用消息。用 `(tool)` 声明名称、描述和全部 procedures，纯查询标记 `NO_SIDE_EFFECTS`。用 `(rule)` 声明 required、minimum、max_items 和 unique_items。菜单必须显式提供，空数组表示清空，最多 200 个互异正整数。MCP 沿用原有 JSON 整数格式和蛇形字段名。当前支持 int64、字符串、布尔、嵌套对象与 int64 数组，其他类型需先扩展[生成和校验逻辑](../api_go/internal/handler/agent_schema.go)。
+2. 新文件在 [Buf 配置](../proto/buf.gen.yaml) 增加 Go 包映射，新工具服务加入 Connect 插件的 exclude_types。执行 `ddstarter gen proto --targets api`，按照 [roleTools](../api_go/internal/handler/agent_tools.go) 用 `toolHandler` 显式绑定描述符与处理函数，在[注册表](../api_go/internal/handler/agent_registry.go) 组合工具。禁止按外部名称反射调用任意 RPC。运行 `ddstarter gen proto --check --targets api`，模板新增文件记入 `cli/files.txt`。
+3. 在后台节点的 `tools` 列表中选择工具，在对应技能中说明适用场景和所需参数。测试授权、未授权、列举后撤权和重复调用。配置校验不联网，工具是否已注册、用户是否获权由运行时业务 API 决定。
 4. 现有写入确认只实现角色菜单变更。新增写业务需明确该业务的冻结内容、确认分发、版本与幂等回执，复用手工服务和事务。不得复用角色消息解释其他类型的写入，不能把最终提交注册为模型工具。
 
 ### 执行流程

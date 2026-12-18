@@ -1,50 +1,33 @@
-// @ts-ignore
-/* eslint-disable */
-import {request} from '@umijs/max';
+import { operations } from "@/services/system/rpc";
+import type { ManagedMember } from "@/gen/system/v1/system_pb";
+import { Util } from "@/utils";
 
-/** 分页查询兼容会员接口，调用方可覆盖请求选项。 */
-export async function fetchMembers(params: API.PaginationParam, options?: { [key: string]: any }) {
-  return request<API.ResponseResult<API.Member[]>>('/api/v1/members', {
-    method: 'GET',
-    params: {
-      current: '1',
-      pageSize: '10',
-      ...params,
+/** 只发送可写字段。编辑不回填口令，版本来自列表快照。 */
+export async function saveMember(
+  row: ManagedMember | undefined,
+  values: {
+    account: string;
+    name: string;
+    enabled: boolean;
+    assistant: boolean;
+    password?: string;
+  }
+) {
+  const { account, name, enabled, assistant, password } = values;
+  return operations.saveMember({
+    item: {
+      id: row?.id,
+      version: row?.version,
+      account: row?.account ?? account,
+      name,
+      enabled,
+      assistant,
     },
-    ...(options || {}),
+    password: password ? await Util.encryptPassword(password) : undefined,
   });
 }
 
-/** 使用兼容接口创建会员。 */
-export async function addMember(body: API.Member, options?: { [key: string]: any }) {
-  return request<API.ResponseResult<API.Member>>('/api/v1/members', {
-    method: 'POST',
-    data: body,
-    ...(options || {}),
-  });
-}
-
-/** 按会员编号读取详情。 */
-export async function getMember(id: number, options?: { [key: string]: any }) {
-  return request<API.ResponseResult<API.Member>>(`/api/v1/members/${id}`, {
-    method: 'GET',
-    ...(options || {}),
-  });
-}
-
-/** 按会员编号提交资料变更。 */
-export async function updateMember(id: number, body: API.Member, options?: { [key: string]: any }) {
-  return request<API.ResponseResult<any>>(`/api/v1/members/${id}`, {
-    method: 'PUT',
-    data: body,
-    ...(options || {}),
-  });
-}
-
-/** 按会员编号调用兼容删除接口。 */
-export async function delMember(id: number, options?: { [key: string]: any }) {
-  return request<API.ResponseResult<any>>(`/api/v1/members/${id}`, {
-    method: 'DELETE',
-    ...(options || {}),
-  });
+/** 注销保留历史资料及账号占用，服务端同时撤销设备令牌。 */
+export function deleteMember(row: ManagedMember) {
+  return operations.deleteMember({ id: row.id, version: row.version });
 }

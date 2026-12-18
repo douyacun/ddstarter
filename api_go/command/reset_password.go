@@ -62,8 +62,17 @@ var ResetPassword = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if err = cli.CfDb.WithContext(ctx).Model(&model.AdminUser{}).
-			Where("id = ?", user.ID).Update("password", hash).Error; err != nil {
+		// 口令更新与撤销会话必须共同提交，避免运维重置后旧设备仍可操作。
+		err = cli.CfDb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&model.AdminUser{}).Where("id=?", user.ID).Update("password", hash).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("user_id=?", user.ID).Delete(&model.AdminSession{}).Error; err != nil {
+				return err
+			}
+			return tx.Create(&model.AdminAudit{Target: user.ID, Operation: "cli/reset_password", Result: "ok"}).Error
+		})
+		if err != nil {
 			return err
 		}
 		cli.Logger.Infof("已重置账号密码，编号 %d", user.ID)

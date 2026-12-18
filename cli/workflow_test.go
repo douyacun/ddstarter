@@ -18,11 +18,11 @@ func TestProjectWorkflow(t *testing.T) {
 		omit    []string
 	}{
 		{"backend", "api", []string{"操作", "guardRole", "gen model --check", "go vet ./...", "proto --check --targets api"}, []string{"admin_react/", "agent_go", "pnpm build"}},
-		{"panel", "api,admin,agent", []string{"SaveForm.tsx", "doUpdateRole", "agent/config.yaml", "pnpm test --runInBand"}, []string{"web_nextjs/", "cli/bin/", "会员助手"}},
-		{"external", "admin,agent", []string{"管理助手", "MenuDiff"}, []string{"api_go/", "agent/config.yaml", "会员助手"}},
+		{"panel", "api,admin,agent", []string{"SaveForm.tsx", "doUpdateRole", "agent_go/config/config.yaml", "pnpm test --runInBand"}, []string{"internal/adkruntime", "web_nextjs/", "cli/bin/", "会员助手"}},
+		{"external", "admin,agent", []string{"管理助手", "MenuDiff"}, []string{"api_go/", "agent_go/config/config.yaml", "会员助手"}},
 		{"static", "web", []string{"静态导出", "pnpm build"}, []string{"api_go/", "admin_react/", "数据库设计与迁移", "gen proto", "agent_go"}},
 		{"members", "api,web,mobile,member", []string{"web_nextjs/lib/backend.ts", "mobile_uniapp/src/account/index.vue", "proto --check --targets api,web,mobile"}, []string{"在一个仓库中", "admin_react/", "## Android", "## iOS", "会员助手", "静态导出"}},
-		{"personal", "api,web,mobile,desktop,member,agent", []string{"agent/skills/member.md", "TextResult", "## 微信小程序"}, []string{"管理助手", "roles.md", "## iOS"}},
+		{"personal", "api,web,mobile,desktop,member,agent", []string{"agent_go/skills/member/SKILL.md", "TextResult", "## 微信小程序"}, []string{"管理助手", "roles/SKILL.md", "## iOS"}},
 		{"desktopapp", "desktop", []string{"cargo test --locked", "desktop_tauri/src-tauri/src/main.rs"}, []string{"api_go/", "pnpm tsc", "gen proto"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -38,11 +38,14 @@ func TestProjectWorkflow(t *testing.T) {
 			b, err := read(".", "AGENTS.md")
 			must(t, err)
 			selected := strings.Split(tc.targets, ",")
+			if _, err := os.Stat("proto/mcp/v1/role_tools.proto"); (err == nil) != slices.Contains(selected, "api") {
+				t.Fatal("MCP 契约应只随 API 分发")
+			}
 			links := string(b)
 			for target, dir := range map[string]string{
-				"api": "api_go", "admin": "admin_react", "agent": "agent",
+				"api": "api_go", "admin": "admin_react", "agent": "agent_go",
 				"web": "web_nextjs", "desktop": "desktop_tauri", "mobile": "mobile_uniapp",
-				"engine": "agent_go", "cli": "cli",
+				"cli": "cli",
 			} {
 				path := dir + "/AGENTS.md"
 				want := slices.Contains(selected, target) && (target != "agent" || slices.Contains(selected, "api"))

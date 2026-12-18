@@ -9,7 +9,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// GenModel 从显式选定的业务库生成十三张业务表模型，忽略不可写的生成列。
+// GenModel 从显式选定的业务库生成业务表模型，忽略不可写的生成列。
 var GenModel = &cobra.Command{
 	Use:   "gen_model",
 	Short: "从当前数据库重新生成基础模型",
@@ -54,6 +54,7 @@ var GenModel = &cobra.Command{
 			"admin_role_menu",
 			"admin_user_role",
 			"admin_user_login_log",
+			"admin_session", "admin_audit", "admin_option",
 			"admin_agent_role",
 			"member_account", "member_session", "member_identity", "member_file",
 			"admin_agent_confirmation",

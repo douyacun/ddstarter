@@ -39,7 +39,8 @@
 
 ## 管理助手
 
-- 从 `api_go/internal/handler/agent_registry.go` 的 businessTools 和 roleTools 跟到 `api_go/internal/handler/agent_tools.go`。自定义工具用小写动词加对象的 snake_case，说明使用条件、必填字段、返回值、错误与副作用。外部 MCP 名称保持原样，改名兼容旧调用。
+- MCP 工具契约以 `proto/mcp/v1/role_tools.proto` 为例。方法选项声明名称、用途和全部授权方法，纯查询标注 NO_SIDE_EFFECTS。字段选项声明必填、下限、数组长度和去重。工具消息不承载公共请求头、身份或凭据，不注册为公开 RPC。
+- 在 `api_go/internal/handler/agent_tools.go` 显式绑定描述符和强类型函数，由 `api_go/internal/handler/agent_registry.go` 注册。输入结构使用生成类型，输入和输出 Schema 由 `api_go/internal/handler/agent_schema.go` 生成，禁止手写副本。修改后验证未知字段、空数组、输出白名单和权限回归。
 - 用强类型 Schema 和 toolHandler 校验参数。列举和调用均按当前身份及 procedures 授权，工具可见性不代替执行授权。操作者来自可信委托。仅返回必要字段，复用手工操作的范围检查和事务。
 - 查询与草案分开。写入先冻结目标、版本和变更摘要，由用户显式确认。沿 `api_go/internal/handler/agent.go` 核对 ConfirmRun 与签名回调，提交前复核权限、版本及幂等回执。测试撤权、跨用户、过期、重复确认及回执丢失。
 

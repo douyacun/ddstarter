@@ -7,6 +7,7 @@
 package agentv1
 
 import (
+	v1 "ddstarter/api_go/gen/common/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -795,7 +796,9 @@ func (*RunEvent_Ui) isRunEvent_Payload() {}
 
 // ListAgents 入参。
 type ListAgentsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -830,11 +833,20 @@ func (*ListAgentsRequest) Descriptor() ([]byte, []int) {
 	return file_agent_v1_agent_proto_rawDescGZIP(), []int{8}
 }
 
+func (x *ListAgentsRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // ListAgents 结果。
 type ListAgentsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 当前可用的助手。
-	Items         []*Assistant `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	Items []*Assistant `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -876,13 +888,22 @@ func (x *ListAgentsResponse) GetItems() []*Assistant {
 	return nil
 }
 
+func (x *ListAgentsResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // CreateSession 入参。
 type CreateSessionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 可用助手名称。
 	Agent string `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
 	// 本次提交的幂等键，结果未知时原样重试。
-	RequestId     string `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	RequestId string `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -931,11 +952,20 @@ func (x *CreateSessionRequest) GetRequestId() string {
 	return ""
 }
 
+func (x *CreateSessionRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // CreateSession 结果。
 type CreateSessionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 新建或已存在的会话。
-	Item          *Conversation `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	Item *Conversation `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -977,11 +1007,20 @@ func (x *CreateSessionResponse) GetItem() *Conversation {
 	return nil
 }
 
+func (x *CreateSessionResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // ListSessions 入参。
 type ListSessionsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 上一页返回的游标，首屏为零。
-	Before        int64 `protobuf:"varint,1,opt,name=before,proto3" json:"before,omitempty"`
+	Before int64 `protobuf:"varint,1,opt,name=before,proto3" json:"before,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1023,13 +1062,22 @@ func (x *ListSessionsRequest) GetBefore() int64 {
 	return 0
 }
 
+func (x *ListSessionsRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // ListSessions 结果。
 type ListSessionsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 按创建顺序倒序返回。
 	Items []*Conversation `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
 	// 下一页游标，零表示结束。
-	Next          int64 `protobuf:"varint,2,opt,name=next,proto3" json:"next,omitempty"`
+	Next int64 `protobuf:"varint,2,opt,name=next,proto3" json:"next,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1078,13 +1126,22 @@ func (x *ListSessionsResponse) GetNext() int64 {
 	return 0
 }
 
+func (x *ListSessionsResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // GetSession 入参。
 type GetSessionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 本人会话编号。
 	SessionId string `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	// 上一页游标，零读取最新一页。
-	Before        int64 `protobuf:"varint,2,opt,name=before,proto3" json:"before,omitempty"`
+	Before int64 `protobuf:"varint,2,opt,name=before,proto3" json:"before,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1133,6 +1190,13 @@ func (x *GetSessionRequest) GetBefore() int64 {
 	return 0
 }
 
+func (x *GetSessionRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // GetSession 结果。
 type GetSessionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1141,7 +1205,9 @@ type GetSessionResponse struct {
 	// 本页运行，按提交时间正序排列。
 	Runs []*Run `protobuf:"bytes,2,rep,name=runs,proto3" json:"runs,omitempty"`
 	// 更早一页的游标，零表示结束。
-	Next          int64 `protobuf:"varint,3,opt,name=next,proto3" json:"next,omitempty"`
+	Next int64 `protobuf:"varint,3,opt,name=next,proto3" json:"next,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1197,6 +1263,13 @@ func (x *GetSessionResponse) GetNext() int64 {
 	return 0
 }
 
+func (x *GetSessionResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // CreateRun 入参。
 type CreateRunRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1209,7 +1282,9 @@ type CreateRunRequest struct {
 	// 已上传到本会话的不可变文件编号。
 	FileIds []string `protobuf:"bytes,4,rep,name=file_ids,json=fileIds,proto3" json:"file_ids,omitempty"`
 	// 客户端声明的可选能力，不授予业务权限。
-	Ui            *UICapability `protobuf:"bytes,5,opt,name=ui,proto3" json:"ui,omitempty"`
+	Ui *UICapability `protobuf:"bytes,5,opt,name=ui,proto3" json:"ui,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1279,11 +1354,20 @@ func (x *CreateRunRequest) GetUi() *UICapability {
 	return nil
 }
 
+func (x *CreateRunRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // CreateRun 结果。
 type CreateRunResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 已入库的运行。
-	Run           *Run `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	Run *Run `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1325,11 +1409,20 @@ func (x *CreateRunResponse) GetRun() *Run {
 	return nil
 }
 
+func (x *CreateRunResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // GetRun 入参。
 type GetRunRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 运行编号，须核对账号及项目。
-	RunId         string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1371,11 +1464,20 @@ func (x *GetRunRequest) GetRunId() string {
 	return ""
 }
 
+func (x *GetRunRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // GetRun 结果。
 type GetRunResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 当前一致快照。
-	Run           *Run `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	Run *Run `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1417,6 +1519,13 @@ func (x *GetRunResponse) GetRun() *Run {
 	return nil
 }
 
+func (x *GetRunResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // StreamEvents 入参。
 type StreamEventsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1424,6 +1533,8 @@ type StreamEventsRequest struct {
 	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// 已处理的连续序号，零从头开始。
 	AfterSequence int64 `protobuf:"varint,2,opt,name=after_sequence,json=afterSequence,proto3" json:"after_sequence,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1472,11 +1583,20 @@ func (x *StreamEventsRequest) GetAfterSequence() int64 {
 	return 0
 }
 
+func (x *StreamEventsRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // StreamEvents 结果。
 type StreamEventsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 下一条持久化事件。
-	Event         *RunEvent `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
+	Event *RunEvent `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1518,11 +1638,20 @@ func (x *StreamEventsResponse) GetEvent() *RunEvent {
 	return nil
 }
 
+func (x *StreamEventsResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // CancelRun 入参。
 type CancelRunRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 运行编号，须核对账号及项目。
-	RunId         string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1564,11 +1693,20 @@ func (x *CancelRunRequest) GetRunId() string {
 	return ""
 }
 
+func (x *CancelRunRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // CancelRun 结果。
 type CancelRunResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 实际状态，等待服务端终态。
-	Run           *Run `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	Run *Run `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1610,6 +1748,13 @@ func (x *CancelRunResponse) GetRun() *Run {
 	return nil
 }
 
+func (x *CancelRunResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // ConfirmRun 入参。
 type ConfirmRunRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1620,7 +1765,9 @@ type ConfirmRunRequest struct {
 	// 展示时收到的操作摘要。
 	Digest string `protobuf:"bytes,3,opt,name=digest,proto3" json:"digest,omitempty"`
 	// 必须明确同意或拒绝，不接受缺省。
-	Approve       *bool `protobuf:"varint,4,opt,name=approve,proto3,oneof" json:"approve,omitempty"`
+	Approve *bool `protobuf:"varint,4,opt,name=approve,proto3,oneof" json:"approve,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1683,11 +1830,20 @@ func (x *ConfirmRunRequest) GetApprove() bool {
 	return false
 }
 
+func (x *ConfirmRunRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // ConfirmRun 结果。
 type ConfirmRunResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 已受理的决议或既有结果。
-	Run           *Run `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	Run *Run `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1729,6 +1885,13 @@ func (x *ConfirmRunResponse) GetRun() *Run {
 	return nil
 }
 
+func (x *ConfirmRunResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // UploadFile 入参。
 type UploadFileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1737,7 +1900,9 @@ type UploadFileRequest struct {
 	// 文件显示名，允许 txt 或 md。
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// UTF-8 内容，最多 128 KiB。
-	Content       []byte `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	Content []byte `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1793,11 +1958,20 @@ func (x *UploadFileRequest) GetContent() []byte {
 	return nil
 }
 
+func (x *UploadFileRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // UploadFile 结果。
 type UploadFileResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 已保存的版本。
-	File          *FileRef `protobuf:"bytes,1,opt,name=file,proto3" json:"file,omitempty"`
+	File *FileRef `protobuf:"bytes,1,opt,name=file,proto3" json:"file,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1839,13 +2013,22 @@ func (x *UploadFileResponse) GetFile() *FileRef {
 	return nil
 }
 
+func (x *UploadFileResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // DownloadFile 入参。
 type DownloadFileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 本人会话编号。
 	SessionId string `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	// 文件编号。
-	FileId        string `protobuf:"bytes,2,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
+	FileId string `protobuf:"bytes,2,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1894,13 +2077,22 @@ func (x *DownloadFileRequest) GetFileId() string {
 	return ""
 }
 
+func (x *DownloadFileRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // DownloadFile 结果。
 type DownloadFileResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 版本信息。
 	File *FileRef `protobuf:"bytes,1,opt,name=file,proto3" json:"file,omitempty"`
 	// 已验证摘要的原始内容。
-	Content       []byte `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	Content []byte `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1949,6 +2141,13 @@ func (x *DownloadFileResponse) GetContent() []byte {
 	return nil
 }
 
+func (x *DownloadFileResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // ListEventsRequest 无流式传输的客户端按本地连续游标读取一页事件。
 type ListEventsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1956,6 +2155,8 @@ type ListEventsRequest struct {
 	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// 已应用的连续序号，缺省从头读取。
 	AfterSequence int64 `protobuf:"varint,2,opt,name=after_sequence,json=afterSequence,proto3" json:"after_sequence,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2004,11 +2205,20 @@ func (x *ListEventsRequest) GetAfterSequence() int64 {
 	return 0
 }
 
+func (x *ListEventsRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // ListEventsResponse 仅包含完整持久化的事件。
 type ListEventsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 递增事件，暂时无新事件时为空。
-	Events        []*RunEvent `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	Events []*RunEvent `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2046,6 +2256,13 @@ func (*ListEventsResponse) Descriptor() ([]byte, []int) {
 func (x *ListEventsResponse) GetEvents() []*RunEvent {
 	if x != nil {
 		return x.Events
+	}
+	return nil
+}
+
+func (x *ListEventsResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
 	}
 	return nil
 }
@@ -2307,7 +2524,9 @@ type SubmitUIActionRequest struct {
 	// 同一会话唯一，同键异参拒绝。
 	RequestId string `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	// 已解析的交互事件。
-	Action        *UIAction `protobuf:"bytes,4,opt,name=action,proto3" json:"action,omitempty"`
+	Action *UIAction `protobuf:"bytes,4,opt,name=action,proto3" json:"action,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2370,11 +2589,20 @@ func (x *SubmitUIActionRequest) GetAction() *UIAction {
 	return nil
 }
 
+func (x *SubmitUIActionRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
 // SubmitUIActionResponse 返回新运行或同一次提交的既有运行。
 type SubmitUIActionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 客户端用现有事件接口追赶结果。
-	Run           *Run `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	Run *Run `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	// 公共业务结果及请求关联信息。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2416,11 +2644,18 @@ func (x *SubmitUIActionResponse) GetRun() *Run {
 	return nil
 }
 
+func (x *SubmitUIActionResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 var File_agent_v1_agent_proto protoreflect.FileDescriptor
 
 const file_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x14agent/v1/agent.proto\x12\bagent.v1\"A\n" +
+	"\x14agent/v1/agent.proto\x12\bagent.v1\x1a\x14common/v1/base.proto\"A\n" +
 	"\tAssistant\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\"x\n" +
@@ -2487,29 +2722,41 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x05usage\x18\a \x01(\v2\x0f.agent.v1.UsageH\x00R\x05usage\x12/\n" +
 	"\bartifact\x18\b \x01(\v2\x11.agent.v1.FileRefH\x00R\bartifact\x12%\n" +
 	"\x02ui\x18\t \x01(\v2\x13.agent.v1.UIMessageH\x00R\x02uiB\t\n" +
-	"\apayload\"\x13\n" +
-	"\x11ListAgentsRequest\"?\n" +
+	"\apayload\"I\n" +
+	"\x11ListAgentsRequest\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"r\n" +
 	"\x12ListAgentsResponse\x12)\n" +
-	"\x05items\x18\x01 \x03(\v2\x13.agent.v1.AssistantR\x05items\"K\n" +
+	"\x05items\x18\x01 \x03(\v2\x13.agent.v1.AssistantR\x05items\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x81\x01\n" +
 	"\x14CreateSessionRequest\x12\x14\n" +
 	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x02 \x01(\tR\trequestId\"C\n" +
+	"request_id\x18\x02 \x01(\tR\trequestId\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"v\n" +
 	"\x15CreateSessionResponse\x12*\n" +
-	"\x04item\x18\x01 \x01(\v2\x16.agent.v1.ConversationR\x04item\"-\n" +
+	"\x04item\x18\x01 \x01(\v2\x16.agent.v1.ConversationR\x04item\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"c\n" +
 	"\x13ListSessionsRequest\x12\x16\n" +
-	"\x06before\x18\x01 \x01(\x03R\x06before\"X\n" +
+	"\x06before\x18\x01 \x01(\x03R\x06before\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x8b\x01\n" +
 	"\x14ListSessionsResponse\x12,\n" +
 	"\x05items\x18\x01 \x03(\v2\x16.agent.v1.ConversationR\x05items\x12\x12\n" +
-	"\x04next\x18\x02 \x01(\x03R\x04next\"J\n" +
+	"\x04next\x18\x02 \x01(\x03R\x04next\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x80\x01\n" +
 	"\x11GetSessionRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x16\n" +
-	"\x06before\x18\x02 \x01(\x03R\x06before\"w\n" +
+	"\x06before\x18\x02 \x01(\x03R\x06before\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\xaa\x01\n" +
 	"\x12GetSessionResponse\x12*\n" +
 	"\x04item\x18\x01 \x01(\v2\x16.agent.v1.ConversationR\x04item\x12!\n" +
 	"\x04runs\x18\x02 \x03(\v2\r.agent.v1.RunR\x04runs\x12\x12\n" +
-	"\x04next\x18\x03 \x01(\x03R\x04next\"\xab\x01\n" +
+	"\x04next\x18\x03 \x01(\x03R\x04next\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\xe1\x01\n" +
 	"\x10CreateRunRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
@@ -2517,51 +2764,75 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"request_id\x18\x02 \x01(\tR\trequestId\x12\x16\n" +
 	"\x06prompt\x18\x03 \x01(\tR\x06prompt\x12\x19\n" +
 	"\bfile_ids\x18\x04 \x03(\tR\afileIds\x12&\n" +
-	"\x02ui\x18\x05 \x01(\v2\x16.agent.v1.UICapabilityR\x02ui\"4\n" +
+	"\x02ui\x18\x05 \x01(\v2\x16.agent.v1.UICapabilityR\x02ui\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"g\n" +
 	"\x11CreateRunResponse\x12\x1f\n" +
-	"\x03run\x18\x01 \x01(\v2\r.agent.v1.RunR\x03run\"&\n" +
+	"\x03run\x18\x01 \x01(\v2\r.agent.v1.RunR\x03run\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\\\n" +
 	"\rGetRunRequest\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"1\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"d\n" +
 	"\x0eGetRunResponse\x12\x1f\n" +
-	"\x03run\x18\x01 \x01(\v2\r.agent.v1.RunR\x03run\"S\n" +
+	"\x03run\x18\x01 \x01(\v2\r.agent.v1.RunR\x03run\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x89\x01\n" +
 	"\x13StreamEventsRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12%\n" +
-	"\x0eafter_sequence\x18\x02 \x01(\x03R\rafterSequence\"@\n" +
+	"\x0eafter_sequence\x18\x02 \x01(\x03R\rafterSequence\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"s\n" +
 	"\x14StreamEventsResponse\x12(\n" +
-	"\x05event\x18\x01 \x01(\v2\x12.agent.v1.RunEventR\x05event\")\n" +
+	"\x05event\x18\x01 \x01(\v2\x12.agent.v1.RunEventR\x05event\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"_\n" +
 	"\x10CancelRunRequest\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"4\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"g\n" +
 	"\x11CancelRunResponse\x12\x1f\n" +
-	"\x03run\x18\x01 \x01(\v2\r.agent.v1.RunR\x03run\"\x8e\x01\n" +
+	"\x03run\x18\x01 \x01(\v2\r.agent.v1.RunR\x03run\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\xc4\x01\n" +
 	"\x11ConfirmRunRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1f\n" +
 	"\vapproval_id\x18\x02 \x01(\tR\n" +
 	"approvalId\x12\x16\n" +
 	"\x06digest\x18\x03 \x01(\tR\x06digest\x12\x1d\n" +
-	"\aapprove\x18\x04 \x01(\bH\x00R\aapprove\x88\x01\x01B\n" +
+	"\aapprove\x18\x04 \x01(\bH\x00R\aapprove\x88\x01\x01\x124\n" +
 	"\n" +
-	"\b_approve\"5\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParamB\n" +
+	"\n" +
+	"\b_approve\"h\n" +
 	"\x12ConfirmRunResponse\x12\x1f\n" +
-	"\x03run\x18\x01 \x01(\v2\r.agent.v1.RunR\x03run\"`\n" +
+	"\x03run\x18\x01 \x01(\v2\r.agent.v1.RunR\x03run\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x96\x01\n" +
 	"\x11UploadFileRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
-	"\acontent\x18\x03 \x01(\fR\acontent\";\n" +
+	"\acontent\x18\x03 \x01(\fR\acontent\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"n\n" +
 	"\x12UploadFileResponse\x12%\n" +
-	"\x04file\x18\x01 \x01(\v2\x11.agent.v1.FileRefR\x04file\"M\n" +
+	"\x04file\x18\x01 \x01(\v2\x11.agent.v1.FileRefR\x04file\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x83\x01\n" +
 	"\x13DownloadFileRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x17\n" +
-	"\afile_id\x18\x02 \x01(\tR\x06fileId\"W\n" +
+	"\afile_id\x18\x02 \x01(\tR\x06fileId\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x8a\x01\n" +
 	"\x14DownloadFileResponse\x12%\n" +
 	"\x04file\x18\x01 \x01(\v2\x11.agent.v1.FileRefR\x04file\x12\x18\n" +
-	"\acontent\x18\x02 \x01(\fR\acontent\"Q\n" +
+	"\acontent\x18\x02 \x01(\fR\acontent\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x87\x01\n" +
 	"\x11ListEventsRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12%\n" +
-	"\x0eafter_sequence\x18\x02 \x01(\x03R\rafterSequence\"@\n" +
+	"\x0eafter_sequence\x18\x02 \x01(\x03R\rafterSequence\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"s\n" +
 	"\x12ListEventsResponse\x12*\n" +
-	"\x06events\x18\x01 \x03(\v2\x12.agent.v1.RunEventR\x06events\"G\n" +
+	"\x06events\x18\x01 \x03(\v2\x12.agent.v1.RunEventR\x06events\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"G\n" +
 	"\fUICapability\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x1d\n" +
 	"\n" +
@@ -2578,15 +2849,18 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\ttimestamp\x18\x04 \x01(\tR\ttimestamp\x12-\n" +
 	"\acontext\x18\x05 \x01(\v2\x13.agent.v1.UIContextR\acontext\"!\n" +
 	"\tUIContext\x12\x14\n" +
-	"\x05menus\x18\x01 \x03(\x03R\x05menus\"\x95\x01\n" +
+	"\x05menus\x18\x01 \x03(\x03R\x05menus\"\xcb\x01\n" +
 	"\x15SubmitUIActionRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x03R\brevision\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x03 \x01(\tR\trequestId\x12*\n" +
-	"\x06action\x18\x04 \x01(\v2\x12.agent.v1.UIActionR\x06action\"9\n" +
+	"\x06action\x18\x04 \x01(\v2\x12.agent.v1.UIActionR\x06action\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"l\n" +
 	"\x16SubmitUIActionResponse\x12\x1f\n" +
-	"\x03run\x18\x01 \x01(\v2\r.agent.v1.RunR\x03run2\xda\a\n" +
+	"\x03run\x18\x01 \x01(\v2\r.agent.v1.RunR\x03run\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp2\xda\a\n" +
 	"\fAgentService\x12G\n" +
 	"\n" +
 	"ListEvents\x12\x1b.agent.v1.ListEventsRequest\x1a\x1c.agent.v1.ListEventsResponse\x12G\n" +
@@ -2659,6 +2933,8 @@ var file_agent_v1_agent_proto_goTypes = []any{
 	(*UIContext)(nil),              // 35: agent.v1.UIContext
 	(*SubmitUIActionRequest)(nil),  // 36: agent.v1.SubmitUIActionRequest
 	(*SubmitUIActionResponse)(nil), // 37: agent.v1.SubmitUIActionResponse
+	(*v1.BaseParam)(nil),           // 38: common.v1.BaseParam
+	(*v1.BaseResp)(nil),            // 39: common.v1.BaseResp
 }
 var file_agent_v1_agent_proto_depIdxs = []int32{
 	3,  // 0: agent.v1.Run.approval:type_name -> agent.v1.Approval
@@ -2671,54 +2947,80 @@ var file_agent_v1_agent_proto_depIdxs = []int32{
 	5,  // 7: agent.v1.RunEvent.usage:type_name -> agent.v1.Usage
 	2,  // 8: agent.v1.RunEvent.artifact:type_name -> agent.v1.FileRef
 	33, // 9: agent.v1.RunEvent.ui:type_name -> agent.v1.UIMessage
-	0,  // 10: agent.v1.ListAgentsResponse.items:type_name -> agent.v1.Assistant
-	1,  // 11: agent.v1.CreateSessionResponse.item:type_name -> agent.v1.Conversation
-	1,  // 12: agent.v1.ListSessionsResponse.items:type_name -> agent.v1.Conversation
-	1,  // 13: agent.v1.GetSessionResponse.item:type_name -> agent.v1.Conversation
-	6,  // 14: agent.v1.GetSessionResponse.runs:type_name -> agent.v1.Run
-	32, // 15: agent.v1.CreateRunRequest.ui:type_name -> agent.v1.UICapability
-	6,  // 16: agent.v1.CreateRunResponse.run:type_name -> agent.v1.Run
-	6,  // 17: agent.v1.GetRunResponse.run:type_name -> agent.v1.Run
-	7,  // 18: agent.v1.StreamEventsResponse.event:type_name -> agent.v1.RunEvent
-	6,  // 19: agent.v1.CancelRunResponse.run:type_name -> agent.v1.Run
-	6,  // 20: agent.v1.ConfirmRunResponse.run:type_name -> agent.v1.Run
-	2,  // 21: agent.v1.UploadFileResponse.file:type_name -> agent.v1.FileRef
-	2,  // 22: agent.v1.DownloadFileResponse.file:type_name -> agent.v1.FileRef
-	7,  // 23: agent.v1.ListEventsResponse.events:type_name -> agent.v1.RunEvent
-	35, // 24: agent.v1.UIAction.context:type_name -> agent.v1.UIContext
-	34, // 25: agent.v1.SubmitUIActionRequest.action:type_name -> agent.v1.UIAction
-	6,  // 26: agent.v1.SubmitUIActionResponse.run:type_name -> agent.v1.Run
-	30, // 27: agent.v1.AgentService.ListEvents:input_type -> agent.v1.ListEventsRequest
-	8,  // 28: agent.v1.AgentService.ListAgents:input_type -> agent.v1.ListAgentsRequest
-	10, // 29: agent.v1.AgentService.CreateSession:input_type -> agent.v1.CreateSessionRequest
-	12, // 30: agent.v1.AgentService.ListSessions:input_type -> agent.v1.ListSessionsRequest
-	14, // 31: agent.v1.AgentService.GetSession:input_type -> agent.v1.GetSessionRequest
-	16, // 32: agent.v1.AgentService.CreateRun:input_type -> agent.v1.CreateRunRequest
-	36, // 33: agent.v1.AgentService.SubmitUIAction:input_type -> agent.v1.SubmitUIActionRequest
-	18, // 34: agent.v1.AgentService.GetRun:input_type -> agent.v1.GetRunRequest
-	20, // 35: agent.v1.AgentService.StreamEvents:input_type -> agent.v1.StreamEventsRequest
-	22, // 36: agent.v1.AgentService.CancelRun:input_type -> agent.v1.CancelRunRequest
-	24, // 37: agent.v1.AgentService.ConfirmRun:input_type -> agent.v1.ConfirmRunRequest
-	26, // 38: agent.v1.AgentService.UploadFile:input_type -> agent.v1.UploadFileRequest
-	28, // 39: agent.v1.AgentService.DownloadFile:input_type -> agent.v1.DownloadFileRequest
-	31, // 40: agent.v1.AgentService.ListEvents:output_type -> agent.v1.ListEventsResponse
-	9,  // 41: agent.v1.AgentService.ListAgents:output_type -> agent.v1.ListAgentsResponse
-	11, // 42: agent.v1.AgentService.CreateSession:output_type -> agent.v1.CreateSessionResponse
-	13, // 43: agent.v1.AgentService.ListSessions:output_type -> agent.v1.ListSessionsResponse
-	15, // 44: agent.v1.AgentService.GetSession:output_type -> agent.v1.GetSessionResponse
-	17, // 45: agent.v1.AgentService.CreateRun:output_type -> agent.v1.CreateRunResponse
-	37, // 46: agent.v1.AgentService.SubmitUIAction:output_type -> agent.v1.SubmitUIActionResponse
-	19, // 47: agent.v1.AgentService.GetRun:output_type -> agent.v1.GetRunResponse
-	21, // 48: agent.v1.AgentService.StreamEvents:output_type -> agent.v1.StreamEventsResponse
-	23, // 49: agent.v1.AgentService.CancelRun:output_type -> agent.v1.CancelRunResponse
-	25, // 50: agent.v1.AgentService.ConfirmRun:output_type -> agent.v1.ConfirmRunResponse
-	27, // 51: agent.v1.AgentService.UploadFile:output_type -> agent.v1.UploadFileResponse
-	29, // 52: agent.v1.AgentService.DownloadFile:output_type -> agent.v1.DownloadFileResponse
-	40, // [40:53] is the sub-list for method output_type
-	27, // [27:40] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	38, // 10: agent.v1.ListAgentsRequest.base_param:type_name -> common.v1.BaseParam
+	0,  // 11: agent.v1.ListAgentsResponse.items:type_name -> agent.v1.Assistant
+	39, // 12: agent.v1.ListAgentsResponse.base_resp:type_name -> common.v1.BaseResp
+	38, // 13: agent.v1.CreateSessionRequest.base_param:type_name -> common.v1.BaseParam
+	1,  // 14: agent.v1.CreateSessionResponse.item:type_name -> agent.v1.Conversation
+	39, // 15: agent.v1.CreateSessionResponse.base_resp:type_name -> common.v1.BaseResp
+	38, // 16: agent.v1.ListSessionsRequest.base_param:type_name -> common.v1.BaseParam
+	1,  // 17: agent.v1.ListSessionsResponse.items:type_name -> agent.v1.Conversation
+	39, // 18: agent.v1.ListSessionsResponse.base_resp:type_name -> common.v1.BaseResp
+	38, // 19: agent.v1.GetSessionRequest.base_param:type_name -> common.v1.BaseParam
+	1,  // 20: agent.v1.GetSessionResponse.item:type_name -> agent.v1.Conversation
+	6,  // 21: agent.v1.GetSessionResponse.runs:type_name -> agent.v1.Run
+	39, // 22: agent.v1.GetSessionResponse.base_resp:type_name -> common.v1.BaseResp
+	32, // 23: agent.v1.CreateRunRequest.ui:type_name -> agent.v1.UICapability
+	38, // 24: agent.v1.CreateRunRequest.base_param:type_name -> common.v1.BaseParam
+	6,  // 25: agent.v1.CreateRunResponse.run:type_name -> agent.v1.Run
+	39, // 26: agent.v1.CreateRunResponse.base_resp:type_name -> common.v1.BaseResp
+	38, // 27: agent.v1.GetRunRequest.base_param:type_name -> common.v1.BaseParam
+	6,  // 28: agent.v1.GetRunResponse.run:type_name -> agent.v1.Run
+	39, // 29: agent.v1.GetRunResponse.base_resp:type_name -> common.v1.BaseResp
+	38, // 30: agent.v1.StreamEventsRequest.base_param:type_name -> common.v1.BaseParam
+	7,  // 31: agent.v1.StreamEventsResponse.event:type_name -> agent.v1.RunEvent
+	39, // 32: agent.v1.StreamEventsResponse.base_resp:type_name -> common.v1.BaseResp
+	38, // 33: agent.v1.CancelRunRequest.base_param:type_name -> common.v1.BaseParam
+	6,  // 34: agent.v1.CancelRunResponse.run:type_name -> agent.v1.Run
+	39, // 35: agent.v1.CancelRunResponse.base_resp:type_name -> common.v1.BaseResp
+	38, // 36: agent.v1.ConfirmRunRequest.base_param:type_name -> common.v1.BaseParam
+	6,  // 37: agent.v1.ConfirmRunResponse.run:type_name -> agent.v1.Run
+	39, // 38: agent.v1.ConfirmRunResponse.base_resp:type_name -> common.v1.BaseResp
+	38, // 39: agent.v1.UploadFileRequest.base_param:type_name -> common.v1.BaseParam
+	2,  // 40: agent.v1.UploadFileResponse.file:type_name -> agent.v1.FileRef
+	39, // 41: agent.v1.UploadFileResponse.base_resp:type_name -> common.v1.BaseResp
+	38, // 42: agent.v1.DownloadFileRequest.base_param:type_name -> common.v1.BaseParam
+	2,  // 43: agent.v1.DownloadFileResponse.file:type_name -> agent.v1.FileRef
+	39, // 44: agent.v1.DownloadFileResponse.base_resp:type_name -> common.v1.BaseResp
+	38, // 45: agent.v1.ListEventsRequest.base_param:type_name -> common.v1.BaseParam
+	7,  // 46: agent.v1.ListEventsResponse.events:type_name -> agent.v1.RunEvent
+	39, // 47: agent.v1.ListEventsResponse.base_resp:type_name -> common.v1.BaseResp
+	35, // 48: agent.v1.UIAction.context:type_name -> agent.v1.UIContext
+	34, // 49: agent.v1.SubmitUIActionRequest.action:type_name -> agent.v1.UIAction
+	38, // 50: agent.v1.SubmitUIActionRequest.base_param:type_name -> common.v1.BaseParam
+	6,  // 51: agent.v1.SubmitUIActionResponse.run:type_name -> agent.v1.Run
+	39, // 52: agent.v1.SubmitUIActionResponse.base_resp:type_name -> common.v1.BaseResp
+	30, // 53: agent.v1.AgentService.ListEvents:input_type -> agent.v1.ListEventsRequest
+	8,  // 54: agent.v1.AgentService.ListAgents:input_type -> agent.v1.ListAgentsRequest
+	10, // 55: agent.v1.AgentService.CreateSession:input_type -> agent.v1.CreateSessionRequest
+	12, // 56: agent.v1.AgentService.ListSessions:input_type -> agent.v1.ListSessionsRequest
+	14, // 57: agent.v1.AgentService.GetSession:input_type -> agent.v1.GetSessionRequest
+	16, // 58: agent.v1.AgentService.CreateRun:input_type -> agent.v1.CreateRunRequest
+	36, // 59: agent.v1.AgentService.SubmitUIAction:input_type -> agent.v1.SubmitUIActionRequest
+	18, // 60: agent.v1.AgentService.GetRun:input_type -> agent.v1.GetRunRequest
+	20, // 61: agent.v1.AgentService.StreamEvents:input_type -> agent.v1.StreamEventsRequest
+	22, // 62: agent.v1.AgentService.CancelRun:input_type -> agent.v1.CancelRunRequest
+	24, // 63: agent.v1.AgentService.ConfirmRun:input_type -> agent.v1.ConfirmRunRequest
+	26, // 64: agent.v1.AgentService.UploadFile:input_type -> agent.v1.UploadFileRequest
+	28, // 65: agent.v1.AgentService.DownloadFile:input_type -> agent.v1.DownloadFileRequest
+	31, // 66: agent.v1.AgentService.ListEvents:output_type -> agent.v1.ListEventsResponse
+	9,  // 67: agent.v1.AgentService.ListAgents:output_type -> agent.v1.ListAgentsResponse
+	11, // 68: agent.v1.AgentService.CreateSession:output_type -> agent.v1.CreateSessionResponse
+	13, // 69: agent.v1.AgentService.ListSessions:output_type -> agent.v1.ListSessionsResponse
+	15, // 70: agent.v1.AgentService.GetSession:output_type -> agent.v1.GetSessionResponse
+	17, // 71: agent.v1.AgentService.CreateRun:output_type -> agent.v1.CreateRunResponse
+	37, // 72: agent.v1.AgentService.SubmitUIAction:output_type -> agent.v1.SubmitUIActionResponse
+	19, // 73: agent.v1.AgentService.GetRun:output_type -> agent.v1.GetRunResponse
+	21, // 74: agent.v1.AgentService.StreamEvents:output_type -> agent.v1.StreamEventsResponse
+	23, // 75: agent.v1.AgentService.CancelRun:output_type -> agent.v1.CancelRunResponse
+	25, // 76: agent.v1.AgentService.ConfirmRun:output_type -> agent.v1.ConfirmRunResponse
+	27, // 77: agent.v1.AgentService.UploadFile:output_type -> agent.v1.UploadFileResponse
+	29, // 78: agent.v1.AgentService.DownloadFile:output_type -> agent.v1.DownloadFileResponse
+	66, // [66:79] is the sub-list for method output_type
+	53, // [53:66] is the sub-list for method input_type
+	53, // [53:53] is the sub-list for extension type_name
+	53, // [53:53] is the sub-list for extension extendee
+	0,  // [0:53] is the sub-list for field type_name
 }
 
 func init() { file_agent_v1_agent_proto_init() }

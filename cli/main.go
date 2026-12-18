@@ -18,7 +18,7 @@ import (
 	"unicode"
 )
 
-const version = "1.4.2"
+const version = "1.5.0"
 const declaration = "ddstarter.yaml"
 
 // config 描述项目身份、模板版本、生成目标和 Git 布局。

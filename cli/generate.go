@@ -41,9 +41,15 @@ var publishedManifest string
 var publishedGuide string
 
 //go:embed snapshots/1.4.2/files.txt
-var currentManifest string
+var layeredManifest string
 
 //go:embed snapshots/1.4.2/project.md.tmpl
+var layeredGuide string
+
+//go:embed snapshots/1.5.0/files.txt
+var currentManifest string
+
+//go:embed snapshots/1.5.0/project.md.tmpl
 var currentGuide string
 
 // templateInputs 仅对摘要匹配的正式归档选用发行清单，本地源码和开发包使用当前清单。
@@ -53,6 +59,9 @@ func templateInputs(sha string) (string, string) {
 	}
 	if sha == officialSHA {
 		return currentManifest, currentGuide
+	}
+	if sha == layeredSHA {
+		return layeredManifest, layeredGuide
 	}
 	if sha == previousSHA {
 		return publishedManifest, publishedGuide
@@ -146,6 +155,14 @@ func render(path string, b []byte, c config) ([]byte, error) {
 	switch path {
 	case "deploy/.env.example":
 		return environmentExample(string(b), c)
+	case "agent_go/config/config.yaml":
+		for _, entry := range []string{"admin", "member"} {
+			if !has(c, entry) {
+				if err := replace("  - "+entry+"\n", ""); err != nil {
+					return nil, err
+				}
+			}
+		}
 	case "agent/config.yaml":
 		// 单入口项目只带其技能，配置段顺序变化时停止，防止业务助手错误加载。
 		head, body, ok := strings.Cut(string(b), "  - name: assistant")
@@ -385,7 +402,18 @@ func check(root string, c config) error {
 			}
 		}
 	}
-	forbidden := []string{"agent_go", "cli", "admin_react/public/CNAME"}
+	// 仅允许配置子树，不能把引擎源码带入生成项目。
+	if entries, err := os.ReadDir(filepath.Join(root, "agent_go")); err == nil {
+		for _, d := range entries {
+			allowed := d.IsDir() && slices.Contains([]string{"config", "agents", "skills"}, d.Name()) || d.Type().IsRegular() && d.Name() == "AGENTS.md"
+			if !allowed || !has(c, "api") || !has(c, "agent") {
+				return invalid("生成项目仅允许 agent_go 下的 config、agents、skills 和 AGENTS.md")
+			}
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	forbidden := []string{"cli", "admin_react/public/CNAME"}
 	for t, d := range directories {
 		if !has(c, t) {
 			forbidden = append(forbidden, d)

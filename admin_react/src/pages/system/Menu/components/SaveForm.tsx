@@ -62,6 +62,7 @@ const MenuModal: React.FC<MenuModalProps> = (props: MenuModalProps) => {
       }
 
       if (props.id) {
+        if(!window.confirm("修改菜单和资源会立即影响关联账号的权限。确认保存？"))return;
         delete formData.resources;
         await updateMenu(props.id, {...formData, ...menu});
       } else {

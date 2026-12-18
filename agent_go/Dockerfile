@@ -13,6 +13,7 @@ COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certifica
 COPY --from=build /service /service
 # 将空卷初始属主设为引擎用户，绑定宿主目录时由运维预先授权。
 COPY --from=build --chown=65532:65532 /empty /files
+# config、agents、skills 由项目分别只读挂载。
 ENV AGENT_LISTEN=:9081 AGENT_FILES=/files AGENT_CONFIG=/config/config.yaml
 EXPOSE 9081
 USER 65532:65532

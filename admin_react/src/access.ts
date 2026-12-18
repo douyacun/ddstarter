@@ -5,13 +5,33 @@ export default function access(state?: {
   flatMenus?: Record<string, unknown>;
 }) {
   const visible = (name: string) => {
-    const code = 'system.' + name;
-    return !!state?.currentUser?.permissions?.includes(code + '.list')
-      && Object.hasOwn(state.flatMenus ?? {}, code);
+    const code = "system." + name;
+    return (
+      !!state?.currentUser?.permissions?.includes(code + ".list") &&
+      Object.hasOwn(state.flatMenus ?? {}, code)
+    );
   };
-  const showMenus = visible('menu');
-  const showRoles = visible('role');
-  const showUsers = visible('user');
-  const showAssistant = !!state?.currentUser?.permissions?.includes("agent.assistant.use");
-  return { showAssistant, showMenus, showRoles, showUsers, showSystem: showMenus || showRoles || showUsers };
+  const showMenus = visible("menu");
+  const showRoles = visible("role");
+  const showUsers = visible("user");
+  const showAssistant = !!state?.currentUser?.permissions?.includes(
+    "agent.assistant.use"
+  );
+  const extra = {
+    showLogins: visible("logins"),
+    showAudits: visible("audits"),
+    showSessions: visible("sessions"),
+    showMembers: visible("members"),
+    showSettings: visible("settings"),
+    showDictionary: visible("dictionary"),
+  };
+  return {
+    ...extra,
+    showAssistant,
+    showMenus,
+    showRoles,
+    showUsers,
+    showSystem:
+      Object.values(extra).some(Boolean) || showMenus || showRoles || showUsers,
+  };
 }

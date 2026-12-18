@@ -3,9 +3,11 @@ package middleware
 
 import (
 	"context"
+	"ddstarter/api_go/internal/dao"
 	"errors"
 	"os"
 	"sort"
+	"strings"
 	"time"
 
 	"ddstarter/api_go/internal/access"
@@ -49,8 +51,18 @@ func Identity(ctx context.Context, header string) (context.Context, error) {
 	if err != nil || uid <= 0 || cast.ToInt64(claims["exp"]) <= time.Now().Unix() {
 		return ctx, connect.NewError(connect.CodeUnauthenticated, errors.New("请重新登录"))
 	}
+	parts := strings.Fields(header)
+	if len(parts) != 2 {
+		return ctx, connect.NewError(connect.CodeUnauthenticated, errors.New("请重新登录"))
+	}
+	ctx = context.WithValue(ctx, sessionKey{}, dao.Fingerprint([]byte(parts[1])))
 	return context.WithValue(ctx, actorKey{}, &model.AdminUser{ID: uid}), nil
 }
+
+type sessionKey struct{}
+
+// SessionDigest 只供会话查询和撤销使用，内部委托没有浏览器会话。
+func SessionDigest(ctx context.Context) string { v, _ := ctx.Value(sessionKey{}).(string); return v }
 
 type actionKey struct{}
 
@@ -84,6 +96,19 @@ func Authorize(ctx context.Context, procedure string, db *gorm.DB, lock bool) (c
 	}
 	if user.Status != 1 {
 		return ctx, connect.NewError(connect.CodeUnauthenticated, errors.New("账号不可用"))
+	}
+	if digest := SessionDigest(ctx); digest != "" {
+		query := "SELECT id FROM admin_session WHERE digest=? AND user_id=? AND expires_at>UNIX_TIMESTAMP()"
+		if lock {
+			query += " FOR SHARE"
+		}
+		var sid int64
+		if err := db.Raw(query, digest, user.ID).Scan(&sid).Error; err != nil {
+			return ctx, unavailable()
+		}
+		if sid == 0 {
+			return ctx, connect.NewError(connect.CodeUnauthenticated, errors.New("会话已失效，请重新登录"))
+		}
 	}
 	ctx = context.WithValue(context.WithValue(ctx, actorKey{}, &user), actionKey{}, procedure)
 	if op.Permission == "" || user.IsAdmin == 1 {

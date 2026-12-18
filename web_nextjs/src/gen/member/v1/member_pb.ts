@@ -4,13 +4,15 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { BaseParam, BaseResp } from "../../common/v1/base_pb";
+import { file_common_v1_base } from "../../common/v1/base_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file member/v1/member.proto.
  */
 export const file_member_v1_member: GenFile = /*@__PURE__*/
-  fileDesc("ChZtZW1iZXIvdjEvbWVtYmVyLnByb3RvEgltZW1iZXIudjEiTAoHUHJvZmlsZRIKCgJpZBgBIAEoAxIMCgRuYW1lGAIgASgJEhQKDHdlY2hhdF9ib3VuZBgDIAEoCBIRCglhc3Npc3RhbnQYBCABKAgiVgoIRmlsZUluZm8SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRzaXplGAMgASgDEg4KBnNoYTI1NhgEIAEoCRISCgpjcmVhdGVkX2F0GAUgASgDIjQKD1JlZ2lzdGVyUmVxdWVzdBIPCgdhY2NvdW50GAEgASgJEhAKCHBhc3N3b3JkGAIgASgJIloKEFJlZ2lzdGVyUmVzcG9uc2USDQoFdG9rZW4YASABKAkSEgoKZXhwaXJlc19hdBgCIAEoAxIjCgdwcm9maWxlGAMgASgLMhIubWVtYmVyLnYxLlByb2ZpbGUiMQoMTG9naW5SZXF1ZXN0Eg8KB2FjY291bnQYASABKAkSEAoIcGFzc3dvcmQYAiABKAkiVwoNTG9naW5SZXNwb25zZRINCgV0b2tlbhgBIAEoCRISCgpleHBpcmVzX2F0GAIgASgDEiMKB3Byb2ZpbGUYAyABKAsyEi5tZW1iZXIudjEuUHJvZmlsZSIiChJXZWNoYXRMb2dpblJlcXVlc3QSDAoEY29kZRgBIAEoCSJdChNXZWNoYXRMb2dpblJlc3BvbnNlEg0KBXRva2VuGAEgASgJEhIKCmV4cGlyZXNfYXQYAiABKAMSIwoHcHJvZmlsZRgDIAEoCzISLm1lbWJlci52MS5Qcm9maWxlIiEKEUJpbmRXZWNoYXRSZXF1ZXN0EgwKBGNvZGUYASABKAkiOQoSQmluZFdlY2hhdFJlc3BvbnNlEiMKB3Byb2ZpbGUYASABKAsyEi5tZW1iZXIudjEuUHJvZmlsZSITChFHZXRQcm9maWxlUmVxdWVzdCI5ChJHZXRQcm9maWxlUmVzcG9uc2USIwoHcHJvZmlsZRgBIAEoCzISLm1lbWJlci52MS5Qcm9maWxlIiQKFFVwZGF0ZVByb2ZpbGVSZXF1ZXN0EgwKBG5hbWUYASABKAkiPAoVVXBkYXRlUHJvZmlsZVJlc3BvbnNlEiMKB3Byb2ZpbGUYASABKAsyEi5tZW1iZXIudjEuUHJvZmlsZSIkCg1Mb2dvdXRSZXF1ZXN0EhMKC2FsbF9kZXZpY2VzGAEgASgIIhAKDkxvZ291dFJlc3BvbnNlIiIKEExpc3RGaWxlc1JlcXVlc3QSDgoGYmVmb3JlGAEgASgDIkUKEUxpc3RGaWxlc1Jlc3BvbnNlEiIKBWZpbGVzGAEgAygLMhMubWVtYmVyLnYxLkZpbGVJbmZvEgwKBG5leHQYAiABKAMiRgoRVXBsb2FkRmlsZVJlcXVlc3QSEgoKcmVxdWVzdF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB2NvbnRlbnQYAyABKAwiNwoSVXBsb2FkRmlsZVJlc3BvbnNlEiEKBGZpbGUYASABKAsyEy5tZW1iZXIudjEuRmlsZUluZm8iIQoTRG93bmxvYWRGaWxlUmVxdWVzdBIKCgJpZBgBIAEoCSJKChREb3dubG9hZEZpbGVSZXNwb25zZRIhCgRmaWxlGAEgASgLMhMubWVtYmVyLnYxLkZpbGVJbmZvEg8KB2NvbnRlbnQYAiABKAwy6wUKDU1lbWJlclNlcnZpY2USQwoIUmVnaXN0ZXISGi5tZW1iZXIudjEuUmVnaXN0ZXJSZXF1ZXN0GhsubWVtYmVyLnYxLlJlZ2lzdGVyUmVzcG9uc2USOgoFTG9naW4SFy5tZW1iZXIudjEuTG9naW5SZXF1ZXN0GhgubWVtYmVyLnYxLkxvZ2luUmVzcG9uc2USTAoLV2VjaGF0TG9naW4SHS5tZW1iZXIudjEuV2VjaGF0TG9naW5SZXF1ZXN0Gh4ubWVtYmVyLnYxLldlY2hhdExvZ2luUmVzcG9uc2USSQoKQmluZFdlY2hhdBIcLm1lbWJlci52MS5CaW5kV2VjaGF0UmVxdWVzdBodLm1lbWJlci52MS5CaW5kV2VjaGF0UmVzcG9uc2USSQoKR2V0UHJvZmlsZRIcLm1lbWJlci52MS5HZXRQcm9maWxlUmVxdWVzdBodLm1lbWJlci52MS5HZXRQcm9maWxlUmVzcG9uc2USUgoNVXBkYXRlUHJvZmlsZRIfLm1lbWJlci52MS5VcGRhdGVQcm9maWxlUmVxdWVzdBogLm1lbWJlci52MS5VcGRhdGVQcm9maWxlUmVzcG9uc2USPQoGTG9nb3V0EhgubWVtYmVyLnYxLkxvZ291dFJlcXVlc3QaGS5tZW1iZXIudjEuTG9nb3V0UmVzcG9uc2USRgoJTGlzdEZpbGVzEhsubWVtYmVyLnYxLkxpc3RGaWxlc1JlcXVlc3QaHC5tZW1iZXIudjEuTGlzdEZpbGVzUmVzcG9uc2USSQoKVXBsb2FkRmlsZRIcLm1lbWJlci52MS5VcGxvYWRGaWxlUmVxdWVzdBodLm1lbWJlci52MS5VcGxvYWRGaWxlUmVzcG9uc2USTwoMRG93bmxvYWRGaWxlEh4ubWVtYmVyLnYxLkRvd25sb2FkRmlsZVJlcXVlc3QaHy5tZW1iZXIudjEuRG93bmxvYWRGaWxlUmVzcG9uc2ViBnByb3RvMw");
+  fileDesc("ChZtZW1iZXIvdjEvbWVtYmVyLnByb3RvEgltZW1iZXIudjEiTAoHUHJvZmlsZRIKCgJpZBgBIAEoAxIMCgRuYW1lGAIgASgJEhQKDHdlY2hhdF9ib3VuZBgDIAEoCBIRCglhc3Npc3RhbnQYBCABKAgiVgoIRmlsZUluZm8SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRzaXplGAMgASgDEg4KBnNoYTI1NhgEIAEoCRISCgpjcmVhdGVkX2F0GAUgASgDIl8KD1JlZ2lzdGVyUmVxdWVzdBIPCgdhY2NvdW50GAEgASgJEhAKCHBhc3N3b3JkGAIgASgJEikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbSKDAQoQUmVnaXN0ZXJSZXNwb25zZRINCgV0b2tlbhgBIAEoCRISCgpleHBpcmVzX2F0GAIgASgDEiMKB3Byb2ZpbGUYAyABKAsyEi5tZW1iZXIudjEuUHJvZmlsZRInCgliYXNlX3Jlc3AY/wEgASgLMhMuY29tbW9uLnYxLkJhc2VSZXNwIlwKDExvZ2luUmVxdWVzdBIPCgdhY2NvdW50GAEgASgJEhAKCHBhc3N3b3JkGAIgASgJEikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbSKAAQoNTG9naW5SZXNwb25zZRINCgV0b2tlbhgBIAEoCRISCgpleHBpcmVzX2F0GAIgASgDEiMKB3Byb2ZpbGUYAyABKAsyEi5tZW1iZXIudjEuUHJvZmlsZRInCgliYXNlX3Jlc3AY/wEgASgLMhMuY29tbW9uLnYxLkJhc2VSZXNwIk0KEldlY2hhdExvZ2luUmVxdWVzdBIMCgRjb2RlGAEgASgJEikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbSKGAQoTV2VjaGF0TG9naW5SZXNwb25zZRINCgV0b2tlbhgBIAEoCRISCgpleHBpcmVzX2F0GAIgASgDEiMKB3Byb2ZpbGUYAyABKAsyEi5tZW1iZXIudjEuUHJvZmlsZRInCgliYXNlX3Jlc3AY/wEgASgLMhMuY29tbW9uLnYxLkJhc2VSZXNwIkwKEUJpbmRXZWNoYXRSZXF1ZXN0EgwKBGNvZGUYASABKAkSKQoKYmFzZV9wYXJhbRj/ASABKAsyFC5jb21tb24udjEuQmFzZVBhcmFtImIKEkJpbmRXZWNoYXRSZXNwb25zZRIjCgdwcm9maWxlGAEgASgLMhIubWVtYmVyLnYxLlByb2ZpbGUSJwoJYmFzZV9yZXNwGP8BIAEoCzITLmNvbW1vbi52MS5CYXNlUmVzcCI+ChFHZXRQcm9maWxlUmVxdWVzdBIpCgpiYXNlX3BhcmFtGP8BIAEoCzIULmNvbW1vbi52MS5CYXNlUGFyYW0iYgoSR2V0UHJvZmlsZVJlc3BvbnNlEiMKB3Byb2ZpbGUYASABKAsyEi5tZW1iZXIudjEuUHJvZmlsZRInCgliYXNlX3Jlc3AY/wEgASgLMhMuY29tbW9uLnYxLkJhc2VSZXNwIk8KFFVwZGF0ZVByb2ZpbGVSZXF1ZXN0EgwKBG5hbWUYASABKAkSKQoKYmFzZV9wYXJhbRj/ASABKAsyFC5jb21tb24udjEuQmFzZVBhcmFtImUKFVVwZGF0ZVByb2ZpbGVSZXNwb25zZRIjCgdwcm9maWxlGAEgASgLMhIubWVtYmVyLnYxLlByb2ZpbGUSJwoJYmFzZV9yZXNwGP8BIAEoCzITLmNvbW1vbi52MS5CYXNlUmVzcCJPCg1Mb2dvdXRSZXF1ZXN0EhMKC2FsbF9kZXZpY2VzGAEgASgIEikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbSI5Cg5Mb2dvdXRSZXNwb25zZRInCgliYXNlX3Jlc3AY/wEgASgLMhMuY29tbW9uLnYxLkJhc2VSZXNwIk0KEExpc3RGaWxlc1JlcXVlc3QSDgoGYmVmb3JlGAEgASgDEikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbSJuChFMaXN0RmlsZXNSZXNwb25zZRIiCgVmaWxlcxgBIAMoCzITLm1lbWJlci52MS5GaWxlSW5mbxIMCgRuZXh0GAIgASgDEicKCWJhc2VfcmVzcBj/ASABKAsyEy5jb21tb24udjEuQmFzZVJlc3AicQoRVXBsb2FkRmlsZVJlcXVlc3QSEgoKcmVxdWVzdF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB2NvbnRlbnQYAyABKAwSKQoKYmFzZV9wYXJhbRj/ASABKAsyFC5jb21tb24udjEuQmFzZVBhcmFtImAKElVwbG9hZEZpbGVSZXNwb25zZRIhCgRmaWxlGAEgASgLMhMubWVtYmVyLnYxLkZpbGVJbmZvEicKCWJhc2VfcmVzcBj/ASABKAsyEy5jb21tb24udjEuQmFzZVJlc3AiTAoTRG93bmxvYWRGaWxlUmVxdWVzdBIKCgJpZBgBIAEoCRIpCgpiYXNlX3BhcmFtGP8BIAEoCzIULmNvbW1vbi52MS5CYXNlUGFyYW0icwoURG93bmxvYWRGaWxlUmVzcG9uc2USIQoEZmlsZRgBIAEoCzITLm1lbWJlci52MS5GaWxlSW5mbxIPCgdjb250ZW50GAIgASgMEicKCWJhc2VfcmVzcBj/ASABKAsyEy5jb21tb24udjEuQmFzZVJlc3Ay6wUKDU1lbWJlclNlcnZpY2USQwoIUmVnaXN0ZXISGi5tZW1iZXIudjEuUmVnaXN0ZXJSZXF1ZXN0GhsubWVtYmVyLnYxLlJlZ2lzdGVyUmVzcG9uc2USOgoFTG9naW4SFy5tZW1iZXIudjEuTG9naW5SZXF1ZXN0GhgubWVtYmVyLnYxLkxvZ2luUmVzcG9uc2USTAoLV2VjaGF0TG9naW4SHS5tZW1iZXIudjEuV2VjaGF0TG9naW5SZXF1ZXN0Gh4ubWVtYmVyLnYxLldlY2hhdExvZ2luUmVzcG9uc2USSQoKQmluZFdlY2hhdBIcLm1lbWJlci52MS5CaW5kV2VjaGF0UmVxdWVzdBodLm1lbWJlci52MS5CaW5kV2VjaGF0UmVzcG9uc2USSQoKR2V0UHJvZmlsZRIcLm1lbWJlci52MS5HZXRQcm9maWxlUmVxdWVzdBodLm1lbWJlci52MS5HZXRQcm9maWxlUmVzcG9uc2USUgoNVXBkYXRlUHJvZmlsZRIfLm1lbWJlci52MS5VcGRhdGVQcm9maWxlUmVxdWVzdBogLm1lbWJlci52MS5VcGRhdGVQcm9maWxlUmVzcG9uc2USPQoGTG9nb3V0EhgubWVtYmVyLnYxLkxvZ291dFJlcXVlc3QaGS5tZW1iZXIudjEuTG9nb3V0UmVzcG9uc2USRgoJTGlzdEZpbGVzEhsubWVtYmVyLnYxLkxpc3RGaWxlc1JlcXVlc3QaHC5tZW1iZXIudjEuTGlzdEZpbGVzUmVzcG9uc2USSQoKVXBsb2FkRmlsZRIcLm1lbWJlci52MS5VcGxvYWRGaWxlUmVxdWVzdBodLm1lbWJlci52MS5VcGxvYWRGaWxlUmVzcG9uc2USTwoMRG93bmxvYWRGaWxlEh4ubWVtYmVyLnYxLkRvd25sb2FkRmlsZVJlcXVlc3QaHy5tZW1iZXIudjEuRG93bmxvYWRGaWxlUmVzcG9uc2ViBnByb3RvMw", [file_common_v1_base]);
 
 /**
  * Profile 本人资料，不包含凭据和外部标识。
@@ -122,6 +124,13 @@ export type RegisterRequest = Message<"member.v1.RegisterRequest"> & {
    * @generated from field: string password = 2;
    */
   password: string;
+
+  /**
+   * 可选请求关联信息。
+   *
+   * @generated from field: common.v1.BaseParam base_param = 255;
+   */
+  baseParam?: BaseParam;
 };
 
 /**
@@ -157,6 +166,13 @@ export type RegisterResponse = Message<"member.v1.RegisterResponse"> & {
    * @generated from field: member.v1.Profile profile = 3;
    */
   profile?: Profile;
+
+  /**
+   * 公共业务结果及请求关联信息。
+   *
+   * @generated from field: common.v1.BaseResp base_resp = 255;
+   */
+  baseResp?: BaseResp;
 };
 
 /**
@@ -185,6 +201,13 @@ export type LoginRequest = Message<"member.v1.LoginRequest"> & {
    * @generated from field: string password = 2;
    */
   password: string;
+
+  /**
+   * 可选请求关联信息。
+   *
+   * @generated from field: common.v1.BaseParam base_param = 255;
+   */
+  baseParam?: BaseParam;
 };
 
 /**
@@ -220,6 +243,13 @@ export type LoginResponse = Message<"member.v1.LoginResponse"> & {
    * @generated from field: member.v1.Profile profile = 3;
    */
   profile?: Profile;
+
+  /**
+   * 公共业务结果及请求关联信息。
+   *
+   * @generated from field: common.v1.BaseResp base_resp = 255;
+   */
+  baseResp?: BaseResp;
 };
 
 /**
@@ -241,6 +271,13 @@ export type WechatLoginRequest = Message<"member.v1.WechatLoginRequest"> & {
    * @generated from field: string code = 1;
    */
   code: string;
+
+  /**
+   * 可选请求关联信息。
+   *
+   * @generated from field: common.v1.BaseParam base_param = 255;
+   */
+  baseParam?: BaseParam;
 };
 
 /**
@@ -276,6 +313,13 @@ export type WechatLoginResponse = Message<"member.v1.WechatLoginResponse"> & {
    * @generated from field: member.v1.Profile profile = 3;
    */
   profile?: Profile;
+
+  /**
+   * 公共业务结果及请求关联信息。
+   *
+   * @generated from field: common.v1.BaseResp base_resp = 255;
+   */
+  baseResp?: BaseResp;
 };
 
 /**
@@ -297,6 +341,13 @@ export type BindWechatRequest = Message<"member.v1.BindWechatRequest"> & {
    * @generated from field: string code = 1;
    */
   code: string;
+
+  /**
+   * 可选请求关联信息。
+   *
+   * @generated from field: common.v1.BaseParam base_param = 255;
+   */
+  baseParam?: BaseParam;
 };
 
 /**
@@ -318,6 +369,13 @@ export type BindWechatResponse = Message<"member.v1.BindWechatResponse"> & {
    * @generated from field: member.v1.Profile profile = 1;
    */
   profile?: Profile;
+
+  /**
+   * 公共业务结果及请求关联信息。
+   *
+   * @generated from field: common.v1.BaseResp base_resp = 255;
+   */
+  baseResp?: BaseResp;
 };
 
 /**
@@ -333,6 +391,12 @@ export const BindWechatResponseSchema: GenMessage<BindWechatResponse> = /*@__PUR
  * @generated from message member.v1.GetProfileRequest
  */
 export type GetProfileRequest = Message<"member.v1.GetProfileRequest"> & {
+  /**
+   * 可选请求关联信息。
+   *
+   * @generated from field: common.v1.BaseParam base_param = 255;
+   */
+  baseParam?: BaseParam;
 };
 
 /**
@@ -354,6 +418,13 @@ export type GetProfileResponse = Message<"member.v1.GetProfileResponse"> & {
    * @generated from field: member.v1.Profile profile = 1;
    */
   profile?: Profile;
+
+  /**
+   * 公共业务结果及请求关联信息。
+   *
+   * @generated from field: common.v1.BaseResp base_resp = 255;
+   */
+  baseResp?: BaseResp;
 };
 
 /**
@@ -375,6 +446,13 @@ export type UpdateProfileRequest = Message<"member.v1.UpdateProfileRequest"> & {
    * @generated from field: string name = 1;
    */
   name: string;
+
+  /**
+   * 可选请求关联信息。
+   *
+   * @generated from field: common.v1.BaseParam base_param = 255;
+   */
+  baseParam?: BaseParam;
 };
 
 /**
@@ -396,6 +474,13 @@ export type UpdateProfileResponse = Message<"member.v1.UpdateProfileResponse"> &
    * @generated from field: member.v1.Profile profile = 1;
    */
   profile?: Profile;
+
+  /**
+   * 公共业务结果及请求关联信息。
+   *
+   * @generated from field: common.v1.BaseResp base_resp = 255;
+   */
+  baseResp?: BaseResp;
 };
 
 /**
@@ -417,6 +502,13 @@ export type LogoutRequest = Message<"member.v1.LogoutRequest"> & {
    * @generated from field: bool all_devices = 1;
    */
   allDevices: boolean;
+
+  /**
+   * 可选请求关联信息。
+   *
+   * @generated from field: common.v1.BaseParam base_param = 255;
+   */
+  baseParam?: BaseParam;
 };
 
 /**
@@ -432,6 +524,12 @@ export const LogoutRequestSchema: GenMessage<LogoutRequest> = /*@__PURE__*/
  * @generated from message member.v1.LogoutResponse
  */
 export type LogoutResponse = Message<"member.v1.LogoutResponse"> & {
+  /**
+   * 公共业务结果及请求关联信息。
+   *
+   * @generated from field: common.v1.BaseResp base_resp = 255;
+   */
+  baseResp?: BaseResp;
 };
 
 /**
@@ -453,6 +551,13 @@ export type ListFilesRequest = Message<"member.v1.ListFilesRequest"> & {
    * @generated from field: int64 before = 1;
    */
   before: bigint;
+
+  /**
+   * 可选请求关联信息。
+   *
+   * @generated from field: common.v1.BaseParam base_param = 255;
+   */
+  baseParam?: BaseParam;
 };
 
 /**
@@ -481,6 +586,13 @@ export type ListFilesResponse = Message<"member.v1.ListFilesResponse"> & {
    * @generated from field: int64 next = 2;
    */
   next: bigint;
+
+  /**
+   * 公共业务结果及请求关联信息。
+   *
+   * @generated from field: common.v1.BaseResp base_resp = 255;
+   */
+  baseResp?: BaseResp;
 };
 
 /**
@@ -516,6 +628,13 @@ export type UploadFileRequest = Message<"member.v1.UploadFileRequest"> & {
    * @generated from field: bytes content = 3;
    */
   content: Uint8Array;
+
+  /**
+   * 可选请求关联信息。
+   *
+   * @generated from field: common.v1.BaseParam base_param = 255;
+   */
+  baseParam?: BaseParam;
 };
 
 /**
@@ -537,6 +656,13 @@ export type UploadFileResponse = Message<"member.v1.UploadFileResponse"> & {
    * @generated from field: member.v1.FileInfo file = 1;
    */
   file?: FileInfo;
+
+  /**
+   * 公共业务结果及请求关联信息。
+   *
+   * @generated from field: common.v1.BaseResp base_resp = 255;
+   */
+  baseResp?: BaseResp;
 };
 
 /**
@@ -558,6 +684,13 @@ export type DownloadFileRequest = Message<"member.v1.DownloadFileRequest"> & {
    * @generated from field: string id = 1;
    */
   id: string;
+
+  /**
+   * 可选请求关联信息。
+   *
+   * @generated from field: common.v1.BaseParam base_param = 255;
+   */
+  baseParam?: BaseParam;
 };
 
 /**
@@ -586,6 +719,13 @@ export type DownloadFileResponse = Message<"member.v1.DownloadFileResponse"> & {
    * @generated from field: bytes content = 2;
    */
   content: Uint8Array;
+
+  /**
+   * 公共业务结果及请求关联信息。
+   *
+   * @generated from field: common.v1.BaseResp base_resp = 255;
+   */
+  baseResp?: BaseResp;
 };
 
 /**

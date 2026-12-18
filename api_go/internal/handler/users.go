@@ -15,8 +15,7 @@ import (
 
 // doListUsers 分页查询未删除账号并合并各自角色。
 func doListUsers(ctx context.Context, q *pb.ListUsersRequest) (*pb.ListUsersResponse, error) {
-	q.Current, q.PageSize = page(q.Current, q.PageSize)
-	total, users, err := dao.AdminUser.Search(ctx, q)
+	total, users, err := dao.AdminUser.Search(ctx, middleware.CtxUserId(ctx), middleware.CtxIsAdmin(ctx), q)
 	if err != nil {
 		return nil, internalError()
 	}
@@ -41,6 +40,13 @@ func doListUsers(ctx context.Context, q *pb.ListUsersRequest) (*pb.ListUsersResp
 
 // doGetUser 读取账号及角色绑定，不返回密码摘要。
 func doGetUser(ctx context.Context, q *pb.GetUserRequest) (*pb.GetUserResponse, error) {
+	var n int64
+	if managedAccounts(ctx).Where("id=?", q.Id).Count(&n).Error != nil {
+		return nil, internalError()
+	}
+	if n == 0 {
+		return nil, forbidden()
+	}
 	user, e := dao.AdminUser.GetByUserId(ctx, q.Id)
 	if e != nil {
 		return nil, internalError()
@@ -59,12 +65,15 @@ func doGetUser(ctx context.Context, q *pb.GetUserRequest) (*pb.GetUserResponse, 
 
 // saveUser 在同一事务内校验授权范围并更新账号与角色绑定，提交即生效。
 func saveUser(ctx context.Context, q *pb.UpdateUserRequest, create, remove bool) error {
+	if q.Status != 0 && q.Status != 1 {
+		return bad()
+	}
 	if !create && q.Id <= 0 || create && (q.Password == "" || strings.TrimSpace(q.Username) == "") {
 		return bad()
 	}
 	if q.Password != "" {
 		plain, e := sensitive.DecryptPassword(q.Password)
-		if e != nil || plain == "" {
+		if e != nil || len(plain) < 8 || len(plain) > 72 || strings.TrimSpace(plain) == "" {
 			return bad()
 		}
 		q.Password = plain
@@ -83,7 +92,9 @@ func saveUser(ctx context.Context, q *pb.UpdateUserRequest, create, remove bool)
 		if target.ID == 0 {
 			return bad()
 		}
-		if target.IsAdmin == 1 && !middleware.CtxIsAdmin(ctx) {
+		// 禁止通过账号管理停用自身或超级管理员。普通操作者不能替换管理员口令或角色。
+		protected := target.IsAdmin == 1 || target.ID == middleware.CtxUserId(ctx)
+		if (target.IsAdmin == 1 && !middleware.CtxIsAdmin(ctx)) || (protected && (remove || q.Status != 1)) {
 			return forbidden()
 		}
 		old, e := dao.AdminUserRole.FindByUserIds(ctx, q.Id)
@@ -127,6 +138,11 @@ func saveUser(ctx context.Context, q *pb.UpdateUserRequest, create, remove bool)
 	}
 	if e != nil {
 		return internalError()
+	}
+	if !create && (remove || q.Password != "" || q.Status != 1) {
+		if tx.Exec("DELETE FROM admin_session WHERE user_id=?", q.Id).Error != nil {
+			return internalError()
+		}
 	}
 	if e = replaceGroups(tx, q.Id, q.Roles); e != nil {
 		return internalError()

@@ -18,9 +18,12 @@ var AdminMenu = &_adminMenu{}
 type _adminMenu struct{}
 
 // Search 按状态和编号筛选未删除菜单，返回平铺结果。
-func (m *_adminMenu) Search(ctx context.Context, query *pb.ListMenusRequest) (res MenuList, err error) {
+func (m *_adminMenu) Search(ctx context.Context, uid int64, admin bool, query *pb.ListMenusRequest) (res MenuList, err error) {
 	res = make(MenuList, 0)
 	db := cli.Session(ctx).Where("status >= 0")
+	if !admin {
+		db = db.Where("id IN ("+heldMenus+")", uid)
+	}
 	if query.Status != nil {
 		db.Where("status = ?", *query.Status)
 	}

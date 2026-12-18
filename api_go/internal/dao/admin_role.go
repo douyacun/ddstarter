@@ -18,9 +18,10 @@ var AdminRole = &_adminRole{}
 type _adminRole struct{}
 
 // Search 按相同条件统计并分页读取未删除角色，无匹配时总数为零。
-func (a *_adminRole) Search(ctx context.Context, query *pb.ListRolesRequest) (total int64, list AdminRoleList, err error) {
+func (a *_adminRole) Search(ctx context.Context, uid int64, admin bool, query *pb.ListRolesRequest) (total int64, list AdminRoleList, err error) {
 	list = make(AdminRoleList, 0)
 	db := cli.Session(ctx).Model(&model.AdminRole{}).Where("status >= 0")
+	db = VisibleRoles(db, uid, admin)
 	if query.Code != "" {
 		db.Where("code like ?", "%"+query.Code+"%")
 	}
@@ -35,7 +36,8 @@ func (a *_adminRole) Search(ctx context.Context, query *pb.ListRolesRequest) (to
 		return 0, nil, nil
 	}
 
-	if err = db.Offset(int(query.Current-1) * int(query.PageSize)).Limit(int(query.PageSize)).Order("created_at desc").Find(&list).Error; err != nil {
+	offset, limit := pageWindow(query.Page, query.Current, query.PageSize, accountPageLimit)
+	if err = db.Offset(offset).Limit(limit).Order("created_at desc").Find(&list).Error; err != nil {
 		return 0, nil, errors.Wrapf(err, "AdminRole.Search.find")
 	}
 	return total, list, nil

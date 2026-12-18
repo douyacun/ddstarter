@@ -4,7 +4,7 @@ B20 由 CLI 生成与所选端匹配的开发指南，业务代码由 Codex 根�
 
 ## 使用本地分层模板
 
-[CLI 和模板 1.4.2](releases/1.4.2/README.md) 默认提供分层指南。已发布的 [1.4.1](releases/1.4.1/README.md) 仍生成单文件指南。以下命令从 DDStarter 仓库根运行，仅改变当前终端的搜索路径。
+[CLI 和模板 1.5.0](releases/1.5.0/README.md) 默认提供分层指南。已发布的 [1.4.1](releases/1.4.1/README.md) 仍生成单文件指南。以下命令从 DDStarter 仓库根运行，仅改变当前终端的搜索路径。
 
 ~~~sh
 (cd cli && go build -trimpath -o bin/ddstarter .)
@@ -27,7 +27,7 @@ ddstarter verify --dry-run
 |---|---|---|
 | 契约、权限、表或 MCP 工具 | [API](../api_go/AGENTS.md) | 操作授权、资源范围、事务与迁移 |
 | 管理页面和助手卡片 | [管理后台](../admin_react/AGENTS.md) | 角色按钮、Chat 与 Workspace、确认和文本回退 |
-| 助手指令、示例和能力组合 | [项目助手](../agent/AGENTS.md) | 需要 API 和 agent。分别选择管理或会员技能 |
+| 助手指令、示例和能力组合 | [项目助手](../agent_go/AGENTS.md) | 需要 API 和 agent。分别选择管理或会员技能 |
 | 面向用户的页面 | [网站](../web_nextjs/AGENTS.md)、[移动端](../mobile_uniapp/AGENTS.md)、[桌面端](../desktop_tauri/AGENTS.md) | 静态与会员模式、平台包、会话隔离 |
 | 模型接入、预算、恢复 | [独立引擎](../agent_go/AGENTS.md) | 仅模板仓维护，业务项目通过既有协议调用 |
 | 项目创建、补端、发布 | [CLI](../cli/AGENTS.md) | 仅模板仓维护，校验清单、裁剪和旧版兼容 |

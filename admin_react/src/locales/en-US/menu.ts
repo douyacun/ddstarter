@@ -1,4 +1,10 @@
 export default {
+  'menu.system.dictionary': 'Dictionary',
+  'menu.system.settings': 'Settings',
+  'menu.system.members': 'Members',
+  'menu.system.sessions': 'Sessions',
+  'menu.system.audits': 'Audit trail',
+  'menu.system.logins': 'Login history',
   'menu.assistant': 'Assistant',
   'menu.welcome': 'Welcome',
   'menu.home': 'Home',

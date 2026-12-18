@@ -106,7 +106,7 @@ export async function getInitialState(): Promise<InitialStateProps> {
     routePathCodeMap[menu.path!] = code;
   });
 
-  if (history.location.pathname !== loginPath) {
+  if (history.location.pathname.replace(/\/$/, '') !== loginPath) {
     const data = await fetchInitData();
     return {
       fetchInitData: fetchInitData,
@@ -161,9 +161,15 @@ export const layout: RunTimeLayoutConfig = ({
         setInitialState(prev => ({ ...prev, ...data }));
       }
     };
+    // 换回标签页时立即更新，停留期间定期同步其他管理员提交的撤权。
+    const poll = () => { if (!document.hidden && history.location.pathname.replace(/\/$/, '') !== loginPath) void refresh(); };
+    const timer = window.setInterval(poll, 30000);
+    window.addEventListener('focus', poll);
     window.addEventListener('ddstarter:permissions', refresh);
     return () => {
       generation++;
+      window.clearInterval(timer);
+      window.removeEventListener('focus',poll);
       window.removeEventListener('ddstarter:permissions', refresh);
     };
   }, [initialState?.fetchInitData, setInitialState]);

@@ -21,7 +21,9 @@ services:
       DDSTARTER_AGENT_PROJECT: ${COMPOSE_PROJECT_NAME:?请设置项目名}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:?请设置模型密钥}
     volumes:
-      - ../agent:/config:ro
+      - ../agent_go/config:/config:ro
+      - ../agent_go/agents:/agents:ro
+      - ../agent_go/skills:/skills:ro
       - assistant_files:/files
 volumes:
   assistant_files:

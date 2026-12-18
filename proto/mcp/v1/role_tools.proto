@@ -1,0 +1,85 @@
+syntax = "proto3";
+
+package mcp.v1;
+
+import "google/protobuf/descriptor.proto";
+
+// Tool 是模型可见的业务能力。procedures 仅供服务端逐项鉴权。
+message Tool {
+  string name = 1;
+  string description = 2;
+  repeated string procedures = 3;
+}
+
+// FieldRule 约束 MCP JSON。数组的 minimum 对每个元素生效。
+message FieldRule {
+  bool required = 1;
+  optional int64 minimum = 2;
+  uint32 max_items = 3;
+  bool unique_items = 4;
+}
+
+extend google.protobuf.MethodOptions {
+  Tool tool = 51002;
+}
+extend google.protobuf.FieldOptions {
+  FieldRule rule = 51003;
+}
+
+// RoleToolsService 只提供描述符，不注册 RPC。身份、运行编号由签名委托注入。
+service RoleToolsService {
+  // ReadRole 只读取授权范围内的角色快照。
+  rpc ReadRole(ReadRoleRequest) returns (ReadRoleResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (tool) = {
+      name: "read_role"
+      description: "读取角色名称、菜单编号和版本"
+      procedures: "/system.v1.RoleService/GetRole"
+    };
+  }
+  // DraftRoleMenus 冻结草案，不直接修改角色。
+  rpc DraftRoleMenus(DraftRoleMenusRequest) returns (DraftRoleMenusResponse) {
+    option (tool) = {
+      name: "draft_role_menus"
+      description: "冻结角色的新完整菜单列表，等待用户确认后才生效"
+      procedures: "/system.v1.RoleService/GetRole"
+      procedures: "/system.v1.RoleService/UpdateRole"
+    };
+  }
+}
+
+// ReadRoleRequest 仅允许指定目标角色。
+message ReadRoleRequest {
+  int64 id = 1 [(rule) = {required: true minimum: 1}];
+}
+
+// ReadRoleResponse 返回同一快照的菜单编号和乐观锁版本。
+message ReadRoleResponse {
+  int64 id = 1 [(rule).required = true];
+  string name = 2 [(rule).required = true];
+  repeated int64 menus = 3 [(rule).required = true];
+  string version = 4 [(rule).required = true];
+}
+
+// DraftRoleMenusRequest 必须提供原版本和完整菜单列表，空数组表示清空。
+message DraftRoleMenusRequest {
+  int64 id = 1 [(rule) = {required: true minimum: 1}];
+  string version = 2 [(rule).required = true];
+  repeated int64 menus = 3 [(rule) = {required: true minimum: 1 max_items: 200 unique_items: true}];
+}
+
+// DraftRoleMenusResponse 无变化只返回 unchanged，否则返回变更前后菜单和确认信息。
+message DraftRoleMenusResponse {
+  bool unchanged = 1;
+  repeated int64 before = 2;
+  repeated int64 after = 3;
+  Approval approval = 4;
+}
+
+// Approval 绑定冻结内容，expires_at 为 Unix 毫秒时间戳。
+message Approval {
+  string id = 1 [(rule).required = true];
+  string digest = 2 [(rule).required = true];
+  int64 expires_at = 3 [(rule).required = true];
+  string summary = 4 [(rule).required = true];
+}

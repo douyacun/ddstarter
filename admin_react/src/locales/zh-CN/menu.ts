@@ -1,4 +1,10 @@
 export default {
+  'menu.system.dictionary': '数据字典',
+  'menu.system.settings': '系统配置',
+  'menu.system.members': '会员管理',
+  'menu.system.sessions': '在线会话',
+  'menu.system.audits': '操作审计',
+  'menu.system.logins': '登录日志',
   'menu.assistant': '后台助手',
   'menu.welcome': '欢迎',
   'menu.home': '首页',

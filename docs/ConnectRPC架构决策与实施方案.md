@@ -116,9 +116,20 @@ ddstarter/
 └── go.work                      # 本地联调
 ~~~
 
-模板与 Agent 引擎在同一仓库维护，分别发布版本，各 Go Module 可独立构建。生成项目固定镜像版本，仅维护自身配置、指令、Skills 和 MCP 工具，不复制引擎源码。详见 [Agent 架构与实施方案](Agent架构与实施方案.md)。Agent 只引用通用 Agent 契约，不引用 `api_go/internal` 或项目业务消息。业务和 Agent 可以共用 MySQL 实例，分别管理数据和访问权限。Agent 不直接读写业务表。模板生成时记录版本、替换模块路径，排除本地配置、历史数据、构建产物和原仓库元数据。
+模板与 Agent 引擎在同一仓库维护，分别发布版本，各 Go Module 可独立构建。生成项目固定镜像版本，在 `agent_go/` 下分别用 `config/`、`agents/`、`skills/` 维护配置、指令和技能，在 API 注册 MCP 工具，不复制引擎源码。详见 [Agent 架构与实施方案](Agent架构与实施方案.md)。Agent 只引用通用 Agent 契约，不引用 `api_go/internal` 或项目业务消息。业务和 Agent 可以共用 MySQL 实例，分别管理数据和访问权限。Agent 不直接读写业务表。模板生成时记录版本、替换模块路径，排除本地配置、历史数据、构建产物和原仓库元数据。
 
 ## 5. Entity 怎样迁移到 Proto
+
+### RPC 公共字段
+
+系统、会员和助手的所有 RPC 使用 [公共消息](../proto/common/v1/base.proto)。字段号 255 专用于请求的 `common.v1.BaseParam base_param` 和响应的 `common.v1.BaseResp base_resp`。普通业务对象不添加这些字段。新增 RPC 一并运行 API 的 TestBaseFields。
+
+- 请求可省略 `base_param`。其中的 `request_id` 只用于关联请求与响应，不能用于鉴权。Agent 顶层 `request_id` 仍是业务幂等键。重试可换关联标识，业务幂等键保持不变。
+- 成功时服务端填入 200 并回传关联标识，服务端流的每一帧遵循相同约定。已有下游结果保留。失败沿用 Connect 错误及业务详情，不能依赖错误响应携带正常消息体。旧服务可能省略整个公共结果。
+- ProtoJSON 示例为请求 `{"baseParam":{"requestId":"trace-42"}}`，成功结果包含 `{"baseResp":{"code":"200","requestId":"trace-42"}}`。code 为 int64，用十进制字符串传输。0 表示未设置。
+- 先升级独立引擎再启用客户端关联标识，避免旧引擎把新字段计入幂等摘要。兼容 REST 的响应格式沿用原契约。
+
+### 业务消息设计
 
 | 方案 | 问题或收益 | 决策 |
 |---|---|---|

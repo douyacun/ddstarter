@@ -79,6 +79,9 @@ func projectGuide(source []byte, c config) ([]byte, error) {
 	workflow := workflowText
 	if strings.Contains(common, layeredMarker) {
 		workflow = layeredWorkflow
+		if files, _ := templateInputs(c.Archive); strings.Contains(files, "agent_go/AGENTS.md") {
+			workflow = strings.ReplaceAll(workflow, "agent/AGENTS.md", "agent_go/AGENTS.md")
+		}
 	}
 	tmpl, err := template.New("workflow").Option("missingkey=error").Parse(workflow)
 	if err != nil {
@@ -104,6 +107,8 @@ func moduleGuide(source []byte, c config) []byte {
 		title, _, _ := strings.Cut(section, "\n")
 		enabled := true
 		switch title {
+		case "模板仓库专用":
+			enabled = false
 		case "管理助手":
 			enabled = has(c, "admin") && has(c, "agent")
 		case "会员助手":

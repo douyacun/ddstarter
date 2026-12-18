@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -44,7 +45,10 @@ func releasePath(project, tag string, local bool) string {
 
 // bundleFile 限制快照范围。禁止复制本机环境、历史发布目录和引擎数据。
 func bundleFile(p string) bool {
-	return p == "agent/config.yaml" || strings.HasPrefix(p, "agent/skills/") && strings.HasSuffix(p, ".md") ||
+	agent, _ := path.Match("agent_go/agents/*.yaml", p)
+	skill, _ := path.Match("agent_go/skills/*/SKILL.md", p)
+	legacy, _ := path.Match("agent/skills/*.md", p)
+	return p == "agent_go/config/config.yaml" || agent || skill || p == "agent/config.yaml" || legacy ||
 		strings.HasPrefix(p, "deploy/nginx/") && strings.HasSuffix(p, ".conf") ||
 		strings.HasPrefix(p, "deploy/compose") && strings.HasSuffix(p, ".yml") && strings.Count(p, "/") == 1
 }
@@ -54,15 +58,23 @@ func saveBundle(tmp, dest string, m bundle) error {
 	m.Files = map[string]string{}
 	files := strings.Fields(manifest)
 	// 业务项目会增加自己的技能，不能只复制模板创建时已有的文件。
-	if entries, err := os.ReadDir("agent/skills"); err == nil {
-		for _, entry := range entries {
-			p := "agent/skills/" + entry.Name()
-			if bundleFile(p) && !slices.Contains(files, p) {
+	for _, dir := range []string{"agent_go/config", "agent_go/agents", "agent_go/skills", "agent"} {
+		err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			p := filepath.ToSlash(path)
+			if d.Type()&os.ModeSymlink != 0 {
+				return invalid("助手配置不允许符号链接 " + p)
+			}
+			if !d.IsDir() && bundleFile(p) && !slices.Contains(files, p) {
 				files = append(files, p)
 			}
+			return nil
+		})
+		if err != nil && !os.IsNotExist(err) {
+			return err
 		}
-	} else if !os.IsNotExist(err) {
-		return err
 	}
 	for _, p := range files {
 		if !bundleFile(p) {

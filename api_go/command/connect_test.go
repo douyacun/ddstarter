@@ -111,7 +111,7 @@ func checkConnect(t *testing.T, db *gorm.DB, encrypted string, pk *rsa.PublicKey
 	must(e)
 	current, e := account.GetCurrentUser(ctx, signed(&pb.GetCurrentUserRequest{}, admin))
 	must(e)
-	if len(current.Msg.Permissions) != 15 {
+	if len(current.Msg.Permissions) != 26 {
 		t.Fatal("管理员权限不完整")
 	}
 	if current.Msg.Item.Name != "当前账号" || current.Msg.Item.Status != 1 {
@@ -123,8 +123,6 @@ func checkConnect(t *testing.T, db *gorm.DB, encrypted string, pk *rsa.PublicKey
 		t.Fatal("菜单分类缺失")
 	}
 	_, e = account.ListCurrentMenus(ctx, signed(&pb.ListCurrentMenusRequest{}, admin))
-	must(e)
-	_, e = account.Logout(ctx, signed(&pb.LogoutRequest{}, admin))
 	must(e)
 
 	// 普通账号通过实际用户写入接口建立分组，同时验证原生 gRPC、Connect 和兼容 REST。
@@ -141,11 +139,23 @@ func checkConnect(t *testing.T, db *gorm.DB, encrypted string, pk *rsa.PublicKey
 	must(db.Table("admin_user").Where("username=?", username).Select("id").Scan(&uid).Error)
 	ordinary, _, e := middleware.AuthMiddleware.TokenGenerator(&middleware.AdminUser{Id: uid})
 	must(e)
+	must(db.Exec("INSERT INTO admin_session(user_id,digest,ip,expires_at) VALUES (?,SHA2(?,256),'127.0.0.1',UNIX_TIMESTAMP()+600)", uid, ordinary).Error)
 	grpc := rpc.NewRoleServiceClient(client, srv.URL, connect.WithGRPC())
 	_, e = grpc.ListRoles(ctx, signed(&pb.ListRolesRequest{}, ordinary))
 	must(e)
 	profile, err := account.GetCurrentUser(ctx, signed(&pb.GetCurrentUserRequest{}, ordinary))
 	must(err)
+	ordinaryUsers, e := users.ListUsers(ctx, signed(&pb.ListUsersRequest{}, ordinary))
+	must(e)
+	for _, row := range ordinaryUsers.Msg.Items {
+		if row.Id == 1 {
+			t.Fatal("普通账号列表包含超级管理员")
+		}
+	}
+	_, e = users.GetUser(ctx, signed(&pb.GetUserRequest{Id: 1}, ordinary))
+	if connect.CodeOf(e) != connect.CodePermissionDenied {
+		t.Fatal("普通账号不应读取超级管理员详情", e)
+	}
 	if strings.Join(profile.Msg.Permissions, ",") != "system.menu.list,system.role.list,system.role.read,system.user.list,system.user.read" {
 		t.Fatal("普通账号操作不一致", profile.Msg.Permissions)
 	}
@@ -201,6 +211,7 @@ func checkConnect(t *testing.T, db *gorm.DB, encrypted string, pk *rsa.PublicKey
 	if connect.CodeOf(e) != connect.CodePermissionDenied || strings.Contains(rest("roles", ordinary), `"success":true`) {
 		t.Fatal("跨入口撤权未生效", e)
 	}
+	checkOperations(t, client, srv.URL, admin, ordinary, encrypted)
 	_, e = users.DeleteUser(ctx, signed(&pb.DeleteUserRequest{Id: uid}, admin))
 	must(e)
 	_, e = account.GetCurrentUser(ctx, signed(&pb.GetCurrentUserRequest{}, ordinary))
@@ -209,6 +220,12 @@ func checkConnect(t *testing.T, db *gorm.DB, encrypted string, pk *rsa.PublicKey
 	}
 	_, e = roles.DeleteRole(ctx, signed(&pb.DeleteRoleRequest{Id: id}, admin))
 	must(e)
+	_, e = account.Logout(ctx, signed(&pb.LogoutRequest{}, admin))
+	must(e)
+	_, e = account.GetCurrentUser(ctx, signed(&pb.GetCurrentUserRequest{}, admin))
+	if connect.CodeOf(e) != connect.CodeUnauthenticated {
+		t.Fatal("退出后会话仍有效", e)
+	}
 }
 
 func checkMigration(t *testing.T, db *gorm.DB) {
@@ -243,7 +260,7 @@ func checkMigration(t *testing.T, db *gorm.DB) {
 		}
 		codes[code]++
 	}
-	if len(rows) != 17 || len(codes) != 15 || codes["system.role.list"] != 2 || codes["system.menu.list"] != 2 {
+	if len(rows) != 28 || len(codes) != 26 || codes["system.role.list"] != 2 || codes["system.menu.list"] != 2 {
 		t.Fatal(codes)
 	}
 	_, e := auditPermissions(db)

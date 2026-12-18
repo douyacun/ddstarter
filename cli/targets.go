@@ -76,6 +76,17 @@ func include(c config, p string) bool {
 		default:
 			return has(c, "api") || has(c, "admin") || has(c, "web")
 		}
+	case "agent_go":
+		if !has(c, "api") || !has(c, "agent") || (rest != "AGENTS.md" && !bundleFile(p)) {
+			return false
+		}
+		if rest == "agents/admin.yaml" || rest == "skills/roles/SKILL.md" {
+			return has(c, "admin")
+		}
+		if rest == "agents/member.yaml" || rest == "skills/member/SKILL.md" {
+			return member
+		}
+		return true
 	case "agent":
 		if rest == "skills/member.md" && !member || rest == "skills/roles.md" && !has(c, "admin") {
 			return false
@@ -106,9 +117,14 @@ func include(c config, p string) bool {
 		}
 		return has(c, "desktop") && (member || rest != "src/Member.tsx" && rest != "src-tauri/src/cloud.rs")
 	case "proto":
+		if strings.HasPrefix(rest, "mcp/") {
+			return has(c, "api")
+		}
 		site := member && has(c, "web")
 		mobile := member && has(c, "mobile")
 		switch rest {
+		case "common/v1/base.proto":
+			return site || mobile || has(c, "api") || has(c, "admin")
 		case "buf.site.yaml":
 			return site
 		case "buf.web.yaml":

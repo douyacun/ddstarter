@@ -123,3 +123,25 @@ func TestSwitchRelease(t *testing.T) {
 		t.Fatal("失败后指针改变")
 	}
 }
+
+// TestAgentBundle 核验自定义子助手和技能可随部署快照恢复，排除凭据与引擎文件。
+func TestAgentBundle(t *testing.T) {
+	t.Chdir(t.TempDir())
+	keep := []string{"deploy/compose.yml", "agent_go/config/config.yaml", "agent_go/agents/reviewer.yaml", "agent_go/skills/review/SKILL.md"}
+	omit := []string{"agent_go/config/.env", "agent_go/agents/reviewer/secret.yaml", "agent_go/main.go"}
+	for _, p := range append(keep, omit...) {
+		must(t, os.MkdirAll(filepath.Dir(p), 0700))
+		must(t, os.WriteFile(p, []byte("test"), 0600))
+	}
+	must(t, os.Mkdir("tmp", 0700))
+	must(t, saveBundle("tmp", "release", bundle{}))
+	for _, p := range keep {
+		_, err := read("release", p)
+		must(t, err)
+	}
+	for _, p := range omit {
+		if _, err := read("release", p); !os.IsNotExist(err) {
+			t.Fatalf("快照越界 %s", p)
+		}
+	}
+}

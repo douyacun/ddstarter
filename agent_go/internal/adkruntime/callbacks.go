@@ -1,0 +1,145 @@
+package adkruntime
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"slices"
+	"sync"
+	"time"
+
+	pb "ddstarter/agent_go/gen/agent/v1"
+	"ddstarter/agent_go/internal/a2ui"
+	"ddstarter/agent_go/internal/agents"
+	"ddstarter/agent_go/internal/config"
+	"ddstarter/agent_go/internal/contract"
+	"ddstarter/agent_go/internal/mcps"
+	"ddstarter/agent_go/internal/models"
+	"google.golang.org/adk/v2/agent"
+	"google.golang.org/adk/v2/agent/llmagent"
+	"google.golang.org/adk/v2/model"
+	"google.golang.org/adk/v2/tool"
+)
+
+// buildTree 为每个节点装配独立模型和工具，整轮共享预算、审批状态与事件写入。
+// register 在构建期间登记客户端，后续节点装配失败也由调用方关闭已创建的连接。
+func buildTree(cfgProject *config.Config, ctx context.Context, u string, r *pb.Run, root *agents.Definition, client *http.Client, update Update, register func(io.Closer)) (agent.Agent, error) {
+	var mu sync.Mutex
+	var approval *pb.Approval
+	toolStarts := map[string]time.Time{}
+	displayed := map[string]bool{}
+	var call int
+
+	return Build(root, func(a *agents.Definition) (llmagent.Config, error) {
+		name := cfgProject.Models[a.Model]
+		llm, e := models.New(ctx, name, client)
+		if e != nil {
+			return llmagent.Config{}, e
+		}
+
+		cfg := llmagent.Config{Model: llm}
+		var started time.Time
+		var sequence int
+		cfg.BeforeModelCallbacks = []llmagent.BeforeModelCallback{func(_ agent.Context, req *model.LLMRequest) (*model.LLMResponse, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			if approval != nil || call >= cfgProject.Runtime.MaxLLMCalls {
+				return nil, contract.Conflict
+			}
+			req.Contents = compact(req.Contents, cfgProject.Runtime.ContextTurns)
+			started = time.Now()
+			call++
+			sequence = call
+			return nil, nil
+		}}
+		// 工具型子助手的事件不一定出现在外层流中，在每个节点的回调记录实际模型。
+		cfg.AfterModelCallbacks = []llmagent.AfterModelCallback{func(_ agent.Context, ev *model.LLMResponse, err error) (*model.LLMResponse, error) {
+			if err != nil || ev == nil {
+				return nil, err
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			// 只在模型的最终事件记录一次用量。供应商未上报时保留调用编号，计数字段留空。
+			if meta := ev.UsageMetadata; !ev.Partial && sequence > 0 && (meta != nil || ev.Content != nil && ev.Content.Role == "model") {
+				v := &pb.Usage{Id: fmt.Sprintf("%s-%d", r.RunId, sequence), Model: name, ElapsedMs: time.Since(started).Milliseconds()}
+				if meta != nil && meta.PromptTokenCount > 0 {
+					v.InputTokens = &meta.PromptTokenCount
+				}
+				if meta != nil && meta.CandidatesTokenCount > 0 {
+					v.OutputTokens = &meta.CandidatesTokenCount
+				}
+				sequence = 0
+				if e := update("", func(x *pb.Run) { x.Usage = append(x.Usage, v) }); e != nil {
+					return nil, e
+				}
+			}
+			return nil, nil
+		}}
+		if len(a.Tools) > 0 {
+			set, closer, err := mcps.Tools(u, r.RunId, a.Tools)
+			if err != nil {
+				return llmagent.Config{}, err
+			}
+			register(closer)
+			cfg.Toolsets = []tool.Toolset{set}
+			toolIDs := map[string]string{}
+			cfg.BeforeToolCallbacks = []llmagent.BeforeToolCallback{func(ac agent.Context, t tool.Tool, _ map[string]any) (map[string]any, error) {
+				// 仅信任当前节点注册的业务工具，子助手返回值不能生成审批和卡片。
+				if !slices.Contains(a.Tools, t.Name()) {
+					return nil, nil
+				}
+				mu.Lock()
+				defer mu.Unlock()
+				if approval != nil {
+					return nil, contract.Conflict
+				}
+				id := rand.Text()
+				toolStarts[id] = time.Now()
+				toolIDs[ac.FunctionCallID()] = id
+				return nil, update("", func(x *pb.Run) {
+					x.Tools = append(x.Tools, &pb.ToolStatus{Id: id, Name: t.Name(), State: "running"})
+				})
+			}}
+			cfg.AfterToolCallbacks = []llmagent.AfterToolCallback{func(ac agent.Context, t tool.Tool, _, result map[string]any, err error) (map[string]any, error) {
+				// 仅信任当前节点注册的业务工具，子助手返回值不能生成审批和卡片。
+				if !slices.Contains(a.Tools, t.Name()) {
+					return nil, nil
+				}
+				mu.Lock()
+				defer mu.Unlock()
+				var output struct{ Approval *pb.Approval }
+				b, _ := json.Marshal(result["output"])
+				_ = json.Unmarshal(b, &output)
+				if err == nil && output.Approval != nil && output.Approval.Id != "" && output.Approval.Digest != "" {
+					approval = output.Approval
+				}
+				// 每类工具只首次发布完整卡片，永不接受模型自填的指令或工具参数作为展示证据。
+				var messages []*pb.UIMessage
+				if err == nil && !displayed[t.Name()] {
+					messages = a2ui.CardMessages(r, t.Name(), b)
+					displayed[t.Name()] = len(messages) > 0
+				}
+				return nil, update("", func(x *pb.Run) {
+					for _, v := range x.Tools {
+						if v.Id == toolIDs[ac.FunctionCallID()] && v.State == "running" {
+							v.State = "completed"
+							if err != nil {
+								v.State = "failed"
+							}
+							v.ElapsedMs = time.Since(toolStarts[v.Id]).Milliseconds()
+							break
+						}
+					}
+					if approval != nil {
+						x.Approval = approval
+						x.State = "waiting"
+					}
+				}, messages...)
+			}}
+		}
+		return cfg, nil
+	})
+}

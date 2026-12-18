@@ -90,7 +90,7 @@ const createUsage = `ddstarter create [ID] [选项]  ·  在当前目录下新�
   --source 来源         默认从 Codeup 获取固定模板，首次下载需要 SSH 读权限。
                        在模板仓根目录默认读取本地源码。也可指定本地模板目录、
                        ` + codeupSource + ` 或自建 HTTPS 模板 ZIP 地址。
-  --template-version 版本  默认 ` + templateVersion + `，兼容 ` + previousVersion + "、" + legacyVersion + `，已有项目沿用创建时的模板。
+  --template-version 版本  默认 ` + templateVersion + `，兼容 ` + layeredVersion + "、" + previousVersion + "、" + legacyVersion + `，已有项目沿用创建时的模板。
                        显式指定版本可在维护仓选择发行版。
   --sha256 摘要         模板 ZIP 的 64 位小写十六进制 SHA-256。自建站需同时提供
                        --template-version 和 --sha256，Codeup 自动校验内置摘要。
@@ -130,7 +130,7 @@ const targetHelp = `    api       Go + ConnectRPC 后端，生成 api_go/
     mobile    uni-app + Vue 3 移动端，生成 mobile_uniapp/，需指定 --platforms
     desktop   Tauri + React 桌面工具，生成 desktop_tauri/
     member    为 API 或用户端启用会员能力，需选 api、web、mobile、desktop 中至少一个
-    agent     AI 助手，需选 admin 或 member。选 api 时生成 agent/ 配置，引擎独立部署`
+    agent     AI 助手，需选 admin 或 member。选 api 时仅生成 agent_go 下的 config、agents、skills 和指南，引擎独立部署`
 
 const platformHelp = `    weixin    微信小程序
     android   Android 应用

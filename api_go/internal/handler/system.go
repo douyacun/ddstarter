@@ -3,8 +3,13 @@ package handler
 
 import (
 	"context"
+	common "ddstarter/api_go/gen/common/v1"
+
+	"ddstarter/api_go/internal/model"
 	"log/slog"
 	"net"
+	"strings"
+	"time"
 
 	pb "ddstarter/api_go/gen/system/v1"
 	rpc "ddstarter/api_go/gen/system/v1/systemv1connect"
@@ -21,6 +26,7 @@ import (
 // 各方法由 invoke 按 Proto 声明统一授权，兼容入口约定见 M2 使用与迁移说明。
 type System struct{}
 type traceKey struct{}
+type loginActorKey struct{}
 
 // WithTrace 仅接收网关生成的本次追踪编号，不把凭据或请求体写入日志。
 func WithTrace(ctx context.Context, id string) context.Context {
@@ -41,15 +47,41 @@ func invoke[Q, R any](ctx context.Context, method string, req *connect.Request[Q
 		ctx = context.WithValue(ctx, peerKey{}, ip)
 	}
 	var actor, target int64
+	if method == rpc.AccountServiceLoginProcedure {
+		ctx = context.WithValue(ctx, loginActorKey{}, &actor)
+	}
 	if q, ok := any(req.Msg).(interface{ GetId() int64 }); ok {
 		target = q.GetId()
+	}
+	requestID := any(req.Msg).(interface{ GetBaseParam() *common.BaseParam }).GetBaseParam().GetRequestId()
+	if len(requestID) > 128 {
+		requestID = ""
+	}
+	switch m := any(req.Msg).(type) {
+	case *pb.SaveMemberRequest:
+		target = m.Item.GetId()
+	case *pb.SaveSettingRequest:
+		target = m.Item.GetId()
+	case *pb.SaveDictionaryRequest:
+		target = m.Item.GetId()
 	}
 	defer func() {
 		result := "ok"
 		if err != nil {
 			result = connect.CodeOf(err).String()
 		}
-		slog.InfoContext(ctx, "系统操作", "trace", ctx.Value(traceKey{}), "entry", source, "actor", actor, "procedure", method, "permission", op.Permission, "target", target, "result", result)
+		// 读操作只在失败时审计，避免权限刷新、列表查询不断写入审计表。
+		trace, _ := ctx.Value(traceKey{}).(string)
+		write := op.Method != "GET" && !strings.HasSuffix(op.Permission, ".list") && method != rpc.OperationsServiceOverviewProcedure
+		if method == rpc.AccountServiceLoginProcedure || (!op.Public && actor != 0 && (err != nil || write)) {
+			ip, _ := ctx.Value(peerKey{}).(string)
+			auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+			defer cancel()
+			if cli.CfDb.WithContext(auditCtx).Create(&model.AdminAudit{Actor: actor, Target: target, Operation: method, Result: result, IP: ip, Trace: trace, RequestID: requestID}).Error != nil {
+				slog.ErrorContext(ctx, "审计写入失败", "trace", trace, "procedure", method)
+			}
+		}
+		slog.InfoContext(ctx, "系统操作", "request_id", requestID, "trace", ctx.Value(traceKey{}), "entry", source, "actor", actor, "procedure", method, "permission", op.Permission, "target", target, "result", result)
 	}()
 	if !op.Public {
 		ctx, err = middleware.Identity(ctx, req.Header().Get("Authorization"))
@@ -191,7 +223,7 @@ func (System) ChangePassword(ctx context.Context, req *connect.Request[pb.Change
 	return invoke(ctx, rpc.AccountServiceChangePasswordProcedure, req, doChangePassword)
 }
 
-// Logout 通知退出，客户端须清除本地令牌，服务端不保存撤销表。
+// Logout 撤销当前会话，客户端清除本地令牌。
 func (System) Logout(ctx context.Context, req *connect.Request[pb.LogoutRequest]) (*connect.Response[pb.LogoutResponse], error) {
 	return invoke(ctx, rpc.AccountServiceLogoutProcedure, req, doLogout)
 }

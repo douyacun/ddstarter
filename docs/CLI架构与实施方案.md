@@ -61,7 +61,7 @@ ddstarter create --config mall.yaml --source ./ddstarter --yes
 | `mobile` | 只生成一份 `mobile_uniapp/`，至少选择 `weixin`、`android`、`ios` 中的一项。未选移动端时拒绝 `--platforms`。参见[统一移动端方案](统一移动端模板架构与实施方案.md) |
 | `desktop` | 生成 `desktop_tauri/`，默认离线，独立处理程序按需启用。参见[桌面方案](Tauri桌面工具模板架构与实施方案.md) |
 | `member` | 面向用户的客户端共用 Member 契约，要求本地或已有 API。后台账号不自动获得会员身份 |
-| `agent` | 后台助手用 Admin，用户端助手要求 Member。自建 API 时生成 `agent/` 配置、指令、Skills 和固定版本的镜像部署说明，遵循[Agent 方案](Agent架构与实施方案.md) |
+| `agent` | 后台助手用 Admin，用户端助手要求 Member。自建 API 时生成 `agent_go/{config,agents,skills}/`、开发指南 和配套镜像部署说明，遵循[Agent 方案](Agent架构与实施方案.md) |
 
 仅生成客户端并复用现有服务时，使用 `--api-url` 指定无凭据的服务地址，选择与服务匹配的契约版本。只输出所需客户端和配置示例，已有服务负责 Agent 部署。客户端统一访问业务 API。服务地址不能证明契约兼容，未做联调时明确标记待验证。
 

@@ -1,0 +1,8 @@
+# 会员对话入口，只使用会员和通用技能。
+name: member
+audience: member
+description: 文本助手
+model: flash
+instruction: 你是会员文本助手，拒绝后台管理和跨账号请求。
+skills: [common, member]
+tools: []

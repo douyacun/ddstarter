@@ -3,177 +3,40 @@ package main
 
 import (
 	"context"
-	"errors"
 	"log"
-	"net/http"
 	"os"
-	"strings"
-	"time"
 	_ "time/tzdata"
 
-	"connectrpc.com/connect"
-	rpc "ddstarter/agent_go/gen/agent/v1/agentv1connect"
-	driver "github.com/go-sql-driver/mysql"
-	"google.golang.org/adk/v2/session/database"
-	"gorm.io/driver/mysql"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
+	"ddstarter/agent_go/internal/app"
+	"ddstarter/agent_go/internal/config"
+	"ddstarter/agent_go/internal/transport"
 )
-
-// visible 在读取、创建与恢复时复核助手的主体类型，配置变更不能扩大原会话授权。
-func (a *assistant) visible(u string) bool {
-	return a != nil && (a.Audience == "member") == strings.Contains(u, ":member-")
-}
-
-// find 按固定名称定位助手，已移除的助手不再执行。
-func (c *config) find(name string) *assistant {
-	for i := range c.Assistants {
-		if c.Assistants[i].Name == name {
-			return &c.Assistants[i]
-		}
-	}
-	return nil
-}
-
-// modelKey 优先使用标准环境变量，兼容本地 shell 导出的小写名称。
-func modelKey() string {
-	if key := os.Getenv("DEEPSEEK_API_KEY"); key != "" {
-		return key
-	}
-	return os.Getenv("deepseek_api_key")
-}
-
-// openEngine 只连接显式初始化的独立库，禁用 ORM 参数日志。
-func openEngine() (*engine, error) {
-	s := new(engine)
-	if modelKey() == "" || len(os.Getenv("DDSTARTER_AGENT_KEY")) < 32 || !keyPattern.MatchString(os.Getenv("DDSTARTER_AGENT_PROJECT")) || os.Getenv("AGENT_API") == "" {
-		return nil, invalid
-	}
-	if e := s.configure(os.Getenv("AGENT_CONFIG")); e != nil {
-		return nil, e
-	}
-	d, e := driver.ParseDSN(os.Getenv("AGENT_DSN"))
-	if e != nil || d.DBName == "" {
-		return nil, invalid
-	}
-	d.ParseTime = true
-	d.Loc, e = time.LoadLocation("Asia/Shanghai")
-	if e != nil {
-		return nil, e
-	}
-	if d.Params == nil {
-		d.Params = map[string]string{}
-	}
-	d.Params["time_zone"] = "'+08:00'"
-	db, e := gorm.Open(mysql.Open(d.FormatDSN()), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
-	if e != nil {
-		return nil, e
-	}
-	s.db, e = db.DB()
-	if e != nil {
-		return nil, e
-	}
-	s.sessions, e = database.NewSessionServiceFromDB(db)
-	if e != nil {
-		return nil, e
-	}
-	dir := os.Getenv("AGENT_FILES")
-	if e = os.MkdirAll(dir, 0700); e != nil {
-		return nil, e
-	}
-	s.files, e = os.OpenRoot(dir)
-	return s, e
-}
-
-// serve 固定单实例持有数据库锁。连接丢失立即停服，下一实例负责中断恢复。
-func (s *engine) serve(ctx context.Context) error {
-	conn, e := s.db.Conn(ctx)
-	if e != nil {
-		return e
-	}
-	defer conn.Close()
-	var ok int
-	if conn.QueryRowContext(ctx, "SELECT GET_LOCK(SHA2(DATABASE(),256),0)").Scan(&ok) != nil || ok != 1 {
-		return errors.New("已有运行实例")
-	}
-	if e = s.recoverRuns(ctx); e != nil {
-		return e
-	}
-	go func() {
-		for {
-			time.Sleep(2 * time.Second)
-			if conn.PingContext(ctx) != nil {
-				log.Fatal("实例锁连接丢失")
-			}
-		}
-	}()
-	go s.work(ctx)
-	mux := http.NewServeMux()
-	mux.Handle(rpc.NewAgentServiceHandler(s, connect.WithReadMaxBytes(128<<10)))
-	protocols := new(http.Protocols)
-	protocols.SetUnencryptedHTTP2(true)
-	addr := os.Getenv("AGENT_LISTEN")
-	if addr == "" {
-		addr = "127.0.0.1:9081"
-	}
-	server := http.Server{Addr: addr, Protocols: protocols, ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// 同一 h2c 端口仅对两个只读探针放行，业务仍要求 gRPC。
-		if r.Method == http.MethodGet && (r.URL.Path == "/livez" || r.URL.Path == "/readyz") {
-			if r.URL.Path == "/readyz" {
-				check, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-				defer cancel()
-				if s.db.PingContext(check) != nil {
-					w.WriteHeader(http.StatusServiceUnavailable)
-					return
-				}
-			}
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/grpc") || strings.HasPrefix(r.Header.Get("Content-Type"), "application/grpc-web") {
-			http.Error(w, "仅支持 gRPC", 415)
-			return
-		}
-		mux.ServeHTTP(w, r)
-	})}
-	return server.ListenAndServe()
-}
 
 // main 启动错误不输出连接串或模型配置。
 func main() {
 	// 由镜像直接执行探针，不初始化业务进程、加载模型或争用实例锁。
 	if len(os.Args) == 2 && os.Args[1] == "healthcheck" {
-		if !probe() {
+		if !transport.Probe() {
 			os.Exit(1)
 		}
 		return
 	}
 	// 项目生成和发布前可离线核对配置，不连接模型、业务服务和数据库。
 	if len(os.Args) == 2 && os.Args[1] == "check-config" {
-		if err := new(engine).configure(os.Getenv("AGENT_CONFIG")); err != nil {
+		if err := new(config.Config).Load(os.Getenv("AGENT_CONFIG")); err != nil {
 			log.Fatal(err)
 		}
 		log.Print("助手配置检查通过")
 		return
 	}
-	s, e := openEngine()
+	if len(os.Args) != 1 {
+		log.Fatal("无参数启动服务，支持 check-config 和 healthcheck")
+	}
+	s, e := app.Open()
 	if e != nil {
 		log.Fatal("助手配置、文件目录或数据库不可用")
 	}
-	if s.serve(context.Background()) != nil {
+	if s.Start(context.Background(), func() error { return transport.Serve(s, s.DB) }) != nil {
 		log.Fatal("助手未能启动，请检查端口、实例锁与表结构")
 	}
-}
-
-// probe 仅向容器自身的约定端口查询就绪状态，精简运行镜像无需额外命令行工具。
-func probe() bool {
-	protocols := new(http.Protocols)
-	protocols.SetUnencryptedHTTP2(true)
-	c := http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{Protocols: protocols}}
-	res, e := c.Get("http://127.0.0.1:9081/readyz")
-	if e != nil {
-		return false
-	}
-	defer res.Body.Close()
-	return res.StatusCode == http.StatusNoContent
 }

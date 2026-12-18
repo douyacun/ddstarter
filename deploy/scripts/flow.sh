@@ -18,7 +18,7 @@ case "$action" in
     if [ -d api_go ]; then
       (cd api_go && export GOTOOLCHAIN=go1.24.13 && go test -race ./... && go vet ./...)
     fi
-    if [ -d agent_go ]; then
+    if [ -f agent_go/go.mod ]; then
       (cd agent_go && go test -race ./... && go vet ./...)
     fi
     if [ "$action" = verify ]; then exit 0; fi

@@ -36,7 +36,7 @@ func RegisterMembers(mux *http.ServeMux) {
 	if os.Getenv("DDSTARTER_MEMBER_ENABLED") != "1" {
 		return
 	}
-	path, h := rpc.NewMemberServiceHandler(members{exchange: wechatSubject}, connect.WithReadMaxBytes(2<<20))
+	path, h := rpc.NewMemberServiceHandler(members{exchange: wechatSubject}, connect.WithInterceptors(connect.UnaryInterceptorFunc(BaseResult)), connect.WithReadMaxBytes(2<<20))
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "private, no-store")
 		h.ServeHTTP(w, r)

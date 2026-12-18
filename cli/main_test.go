@@ -66,12 +66,12 @@ func TestCreateProjects(t *testing.T) {
 		if !bytes.Equal(bindings, formatted) {
 			t.Fatal("生成项目的导入排序与插件不一致")
 		}
-		for _, p := range []string{"agent/config.yaml", "agent/skills/roles.md", "deploy/agent.compose.yml", "api_go/gen/agent/v1/agent.pb.go"} {
+		for _, p := range []string{"agent_go/config/config.yaml", "agent_go/skills/roles/SKILL.md", "deploy/agent.compose.yml", "api_go/gen/agent/v1/agent.pb.go", "proto/mcp/v1/role_tools.proto", "api_go/gen/mcp/v1/role_tools.pb.go", "api_go/internal/handler/agent_schema.go"} {
 			if _, e := os.Stat(filepath.Join(id, p)); e != nil {
 				t.Fatal(e)
 			}
 		}
-		for _, p := range []string{".git", "api_go/config/config.yml", "admin_react/.npmrc", "admin_react/node_modules", "admin_react/dist", "admin_react/src/.umi", "admin_react/public/CNAME", "agent_go", "cli"} {
+		for _, p := range []string{".git", "api_go/config/config.yml", "admin_react/.npmrc", "admin_react/node_modules", "admin_react/dist", "admin_react/src/.umi", "admin_react/public/CNAME", "agent_go/go.mod", "cli"} {
 			if _, e := os.Lstat(filepath.Join(id, p)); !os.IsNotExist(e) {
 				t.Fatal("意外复制", p)
 			}
@@ -106,7 +106,7 @@ func TestConfigAndModelPreview(t *testing.T) {
 	must(t, run([]string{"check"}, &r))
 	r = result{}
 	must(t, run([]string{"gen", "model", "--dry-run"}, &r))
-	if len(r.Changes) != 13 {
+	if len(r.Changes) != 16 {
 		t.Fatal(r)
 	}
 	must(t, os.WriteFile("api_go/main.go", []byte("package main\nimport _ \"ddstarter/api_go/config\""), 0600))
@@ -187,16 +187,46 @@ func TestAssistantSelection(t *testing.T) {
 	} {
 		var r result
 		must(t, run([]string{"create", tc.id, "--targets", tc.targets, "--source", src, "--git", "none", "--module", "example.com/" + tc.id, "--yes"}, &r))
-		b, err := read(tc.id, "agent/config.yaml")
+		// 独立核对真实产物，避免清单和生成条件同时放宽时漏发引擎源码。
+		root := filepath.Join(tc.id, "agent_go")
+		must(t, filepath.WalkDir(root, func(file string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			rel, err := filepath.Rel(root, file)
+			if err != nil {
+				return err
+			}
+			for _, pattern := range []string{"AGENTS.md", "config/config.yaml", "agents/*.yaml", "skills/*/SKILL.md"} {
+				if ok, _ := filepath.Match(filepath.FromSlash(pattern), rel); ok {
+					return nil
+				}
+			}
+			t.Errorf("生成项目包含非业务文件 %s", file)
+			return nil
+		}))
+		b, err := read(tc.id, "agent_go/config/config.yaml")
 		must(t, err)
+		for _, file := range []string{"deploy/agent.compose.yml", "deploy/compose.agent.yml"} {
+			compose, err := read(tc.id, file)
+			must(t, err)
+			for _, dir := range []string{"config", "agents", "skills"} {
+				if !strings.Contains(string(compose), "../agent_go/"+dir+":/"+dir+":ro") {
+					t.Fatalf("%s 缺少只读挂载 %s", file, dir)
+				}
+			}
+		}
 		for skill, expected := range map[string]bool{"common": true, "member": tc.member, "roles": tc.admin} {
-			_, err := read(tc.id, "agent/skills/"+skill+".md")
-			if (err == nil) != expected || strings.Contains(string(b), skill+".md") != expected {
+			_, err := read(tc.id, "agent_go/skills/"+skill+"/SKILL.md")
+			if (err == nil) != expected {
 				t.Fatalf("%s 技能裁剪不一致 %s", tc.id, skill)
 			}
 		}
-		if strings.Contains(string(b), "draft_role_menus") != tc.admin || strings.Contains(string(b), "audience: member") != tc.member {
-			t.Fatal("助手入口混用", tc.id)
+		for name, want := range map[string]bool{"admin": tc.admin, "member": tc.member} {
+			_, err := read(tc.id, "agent_go/agents/"+name+".yaml")
+			if (err == nil) != want || strings.Contains(string(b), "  - "+name) != want {
+				t.Fatal("助手入口混用", tc.id, name)
+			}
 		}
 	}
 }

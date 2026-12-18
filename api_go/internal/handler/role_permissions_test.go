@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"ddstarter/api_go/config"
+	mcp "ddstarter/api_go/gen/mcp/v1"
 	pb "ddstarter/api_go/gen/system/v1"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
@@ -103,7 +104,7 @@ func TestRolePermissionsMySQL(t *testing.T) {
 	exec("INSERT INTO admin_user(id,username,status,is_admin) VALUES (99,'operator',1,1)")
 	t.Run("Members", func(t *testing.T) { checkMembers(t, exec) })
 	t.Run("AgentConfirmation", func(t *testing.T) { checkAgentTools(t, exec) })
-	token, _, err := middleware.AuthMiddleware.TokenGenerator(&middleware.AdminUser{Id: 99})
+	token, _, err := middleware.IssueSession(t.Context(), &middleware.AdminUser{Id: 99}, "127.0.0.1")
 	must(err)
 	group := h.Group("", func(ctx context.Context, c *app.RequestContext) {
 		c.Request.Header.Set("Authorization", "Bearer "+token)
@@ -348,11 +349,11 @@ func checkAgentTools(t *testing.T, exec func(string, ...any)) {
 	// 普通账号仅有查询权限。列举后撤掉菜单，执行时必须重新查库。
 	exec("INSERT INTO admin_menu_resource(menu_id,path,method,permission) VALUES (3,'/api/v1/roles/:id','GET','system.role.read')")
 	exec("INSERT INTO admin_role_menu(role_id,menu_id) VALUES (7,3)")
-	if list := businessTools.list(ordinary); len(list) != 1 || list[0]["name"] != "read_role" {
+	if list := businessTools.list(ordinary); len(list) != 1 || list[0]["name"] != "read_role" || list[0]["outputSchema"] == nil || list[0]["annotations"].(object)["readOnlyHint"] != true || list[0]["procedures"] != nil {
 		t.Fatal("工具权限未按交集过滤", list)
 	}
 	// 对同一条持久化卡片校验入口开关、会员边界、工具权限及撤权后的历史补发。
-	token, _, err := middleware.AuthMiddleware.TokenGenerator(&middleware.AdminUser{Id: 42})
+	token, _, err := middleware.IssueSession(t.Context(), &middleware.AdminUser{Id: 42}, "127.0.0.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -420,7 +421,7 @@ func checkAgentTools(t *testing.T, exec func(string, ...any)) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		args, _ := json.Marshal(roleDraftInput{ID: 88, Version: r["version"].(string), Menus: []int64{3}})
+		args, _ := json.Marshal(&mcp.DraftRoleMenusRequest{Id: 88, Version: r["version"].(string), Menus: []int64{3}})
 		d, e := businessTools.call(ctx, run, "draft_role_menus", args)
 		if e != nil {
 			t.Fatal(e)
@@ -463,18 +464,8 @@ func checkAgentTools(t *testing.T, exec func(string, ...any)) {
 	exec("DELETE FROM admin_role WHERE id=88")
 }
 
-// TestToolRegistration 用不同参数结构验证通用分发边界，禁止配置覆盖同名工具。
+// TestToolRegistration 禁止重复绑定同名工具。
 func TestToolRegistration(t *testing.T) {
-	type input struct {
-		Text string `json:"text"`
-	}
-	fn := toolHandler(func(_ context.Context, run string, q input) (object, error) {
-		return object{"text": q.Text, "run": run}, nil
-	})
-	out, e := fn(t.Context(), "example", json.RawMessage(`{"text":"示例"}`))
-	if e != nil || out["text"] != "示例" || out["run"] != "example" {
-		t.Fatal("工具参数解析异常")
-	}
 	defer func() {
 		if recover() == nil {
 			t.Fatal("重复工具注册没有被拒绝")
@@ -502,5 +493,59 @@ func TestMemberCatalogGate(t *testing.T) {
 	t.Setenv("DDSTARTER_MEMBER_A2UI", "0")
 	if authorizeUIEvent(ctx, nil, good) != nil || good.GetUi() != nil || good.Sequence != 5 || authorizeHistory(ctx, nil, r) != nil || r.Ui != nil {
 		t.Fatal("关闭未退回文本")
+	}
+}
+
+// TestRoleToolContract 从实际注册结果验证公开约束，测试无需数据库或模型。
+func TestRoleToolContract(t *testing.T) {
+	tools := roleTools()
+	read, draft := tools[0], tools[1]
+	if read.name != "read_role" || !read.readOnly || draft.name != "draft_role_menus" || draft.readOnly || len(draft.procedures) != 2 {
+		t.Fatal("工具身份、只读标记或授权要求变化")
+	}
+	if !reflect.DeepEqual(draft.input["required"], []string{"id", "version", "menus"}) || draft.input["additionalProperties"] != false {
+		t.Fatal("输入必填项或未知字段规则丢失")
+	}
+	menus := draft.input["properties"].(object)["menus"].(object)
+	if menus["type"] != "array" || menus["uniqueItems"] != true || menus["maxItems"] != uint32(200) || menus["items"].(object)["minimum"] != int64(1) {
+		t.Fatal("菜单约束丢失")
+	}
+	method := mcp.File_mcp_v1_role_tools_proto.Services().ByName("RoleToolsService").Methods().ByName("DraftRoleMenus")
+	calls := 0
+	tool := toolHandler(method, func(_ context.Context, run string, in *mcp.DraftRoleMenusRequest) (object, error) {
+		calls++
+		if in.Menus == nil || in.Id != 9007199254740993 || run != "run" {
+			t.Fatal("空数组、编号精度或委托信息丢失")
+		}
+		return object{"unchanged": true}, nil
+	})
+	ids := make([]int64, 201)
+	for i := range ids {
+		ids[i] = int64(i + 1)
+	}
+	oversized, err := json.Marshal(&mcp.DraftRoleMenusRequest{Id: 1, Version: "v", Menus: ids})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, raw := range []string{
+		string(oversized),
+		`null`,
+		`{"id":1,"version":"v"}`,
+		`{"id":1,"version":"v","menus":null}`,
+		`{"id":1,"version":"v","menus":[1,1]}`,
+		`{"id":1,"version":"v","menus":[0]}`,
+		`{"id":1,"version":"v","menus":[null]}`,
+		`{"id":1,"version":"v","menus":[],"actor":1}`,
+		`{"id":"1","version":"v","menus":[]}`,
+	} {
+		if _, err := tool.handle(t.Context(), "run", json.RawMessage(raw)); err == nil {
+			t.Fatal("接受非法参数", raw)
+		}
+	}
+	if _, err := tool.handle(t.Context(), "run", json.RawMessage(`{"id":9007199254740993,"version":"v","menus":[]}`)); err != nil || calls != 1 {
+		t.Fatal("合法空列表未单次执行", err)
+	}
+	if validToolJSON(draft.output, []byte(`{"approval":{"id":"a"}}`)) || validToolJSON(read.output, []byte(`{"id":1,"name":"","version":"","menus":[],"secret":"x"}`)) {
+		t.Fatal("输出字段未按契约校验")
 	}
 }

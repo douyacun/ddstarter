@@ -29,6 +29,8 @@ const (
 	UserServiceName = "system.v1.UserService"
 	// AccountServiceName is the fully-qualified name of the AccountService service.
 	AccountServiceName = "system.v1.AccountService"
+	// OperationsServiceName is the fully-qualified name of the OperationsService service.
+	OperationsServiceName = "system.v1.OperationsService"
 )
 
 // These constants are the fully-qualified names of the RPCs defined in this package. They're
@@ -91,6 +93,42 @@ const (
 	AccountServiceChangePasswordProcedure = "/system.v1.AccountService/ChangePassword"
 	// AccountServiceLogoutProcedure is the fully-qualified name of the AccountService's Logout RPC.
 	AccountServiceLogoutProcedure = "/system.v1.AccountService/Logout"
+	// OperationsServiceOverviewProcedure is the fully-qualified name of the OperationsService's
+	// Overview RPC.
+	OperationsServiceOverviewProcedure = "/system.v1.OperationsService/Overview"
+	// OperationsServiceListLoginsProcedure is the fully-qualified name of the OperationsService's
+	// ListLogins RPC.
+	OperationsServiceListLoginsProcedure = "/system.v1.OperationsService/ListLogins"
+	// OperationsServiceListAuditsProcedure is the fully-qualified name of the OperationsService's
+	// ListAudits RPC.
+	OperationsServiceListAuditsProcedure = "/system.v1.OperationsService/ListAudits"
+	// OperationsServiceListSessionsProcedure is the fully-qualified name of the OperationsService's
+	// ListSessions RPC.
+	OperationsServiceListSessionsProcedure = "/system.v1.OperationsService/ListSessions"
+	// OperationsServiceListMembersProcedure is the fully-qualified name of the OperationsService's
+	// ListMembers RPC.
+	OperationsServiceListMembersProcedure = "/system.v1.OperationsService/ListMembers"
+	// OperationsServiceListSettingsProcedure is the fully-qualified name of the OperationsService's
+	// ListSettings RPC.
+	OperationsServiceListSettingsProcedure = "/system.v1.OperationsService/ListSettings"
+	// OperationsServiceListDictionaryProcedure is the fully-qualified name of the OperationsService's
+	// ListDictionary RPC.
+	OperationsServiceListDictionaryProcedure = "/system.v1.OperationsService/ListDictionary"
+	// OperationsServiceRevokeSessionProcedure is the fully-qualified name of the OperationsService's
+	// RevokeSession RPC.
+	OperationsServiceRevokeSessionProcedure = "/system.v1.OperationsService/RevokeSession"
+	// OperationsServiceSaveMemberProcedure is the fully-qualified name of the OperationsService's
+	// SaveMember RPC.
+	OperationsServiceSaveMemberProcedure = "/system.v1.OperationsService/SaveMember"
+	// OperationsServiceDeleteMemberProcedure is the fully-qualified name of the OperationsService's
+	// DeleteMember RPC.
+	OperationsServiceDeleteMemberProcedure = "/system.v1.OperationsService/DeleteMember"
+	// OperationsServiceSaveSettingProcedure is the fully-qualified name of the OperationsService's
+	// SaveSetting RPC.
+	OperationsServiceSaveSettingProcedure = "/system.v1.OperationsService/SaveSetting"
+	// OperationsServiceSaveDictionaryProcedure is the fully-qualified name of the OperationsService's
+	// SaveDictionary RPC.
+	OperationsServiceSaveDictionaryProcedure = "/system.v1.OperationsService/SaveDictionary"
 )
 
 // RoleServiceClient is a client for the system.v1.RoleService service.
@@ -661,7 +699,7 @@ type AccountServiceClient interface {
 	UpdateCurrentUser(context.Context, *connect.Request[v1.UpdateCurrentUserRequest]) (*connect.Response[v1.UpdateCurrentUserResponse], error)
 	// ChangePassword 校验原密码后只更新本人的密码摘要，原密码错误返回 InvalidArgument。仅限已登录的启用账号。
 	ChangePassword(context.Context, *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error)
-	// Logout 通知退出，客户端须清除本地令牌，服务端不保存撤销表。仅限已登录的启用账号。
+	// Logout 撤销当前会话，客户端清除本地令牌。仅限已登录的启用账号。
 	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
 }
 
@@ -795,7 +833,7 @@ type AccountServiceHandler interface {
 	UpdateCurrentUser(context.Context, *connect.Request[v1.UpdateCurrentUserRequest]) (*connect.Response[v1.UpdateCurrentUserResponse], error)
 	// ChangePassword 校验原密码后只更新本人的密码摘要，原密码错误返回 InvalidArgument。仅限已登录的启用账号。
 	ChangePassword(context.Context, *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error)
-	// Logout 通知退出，客户端须清除本地令牌，服务端不保存撤销表。仅限已登录的启用账号。
+	// Logout 撤销当前会话，客户端清除本地令牌。仅限已登录的启用账号。
 	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
 }
 
@@ -911,4 +949,384 @@ func (UnimplementedAccountServiceHandler) ChangePassword(context.Context, *conne
 
 func (UnimplementedAccountServiceHandler) Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("system.v1.AccountService.Logout is not implemented"))
+}
+
+// OperationsServiceClient is a client for the system.v1.OperationsService service.
+type OperationsServiceClient interface {
+	// Overview 读取本人可见的工作台，无权返回 PermissionDenied。
+	Overview(context.Context, *connect.Request[v1.OverviewRequest]) (*connect.Response[v1.OverviewResponse], error)
+	// ListLogins 分页查询登录日志，无权返回 PermissionDenied。
+	ListLogins(context.Context, *connect.Request[v1.ListLoginsRequest]) (*connect.Response[v1.ListLoginsResponse], error)
+	// ListAudits 分页查询操作审计，无权返回 PermissionDenied。
+	ListAudits(context.Context, *connect.Request[v1.ListAuditsRequest]) (*connect.Response[v1.ListAuditsResponse], error)
+	// ListSessions 分页查询在线会话，无权返回 PermissionDenied。
+	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
+	// ListMembers 分页查询会员管理，无权返回 PermissionDenied。
+	ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error)
+	// ListSettings 分页查询系统配置，无权返回 PermissionDenied。
+	ListSettings(context.Context, *connect.Request[v1.ListSettingsRequest]) (*connect.Response[v1.ListSettingsResponse], error)
+	// ListDictionary 分页查询数据字典，无权返回 PermissionDenied。
+	ListDictionary(context.Context, *connect.Request[v1.ListDictionaryRequest]) (*connect.Response[v1.ListDictionaryResponse], error)
+	// RevokeSession 撤销指定会话，无权返回 PermissionDenied。
+	RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
+	// SaveMember 创建或修改会员，停用撤销所有设备，无权返回 PermissionDenied。
+	SaveMember(context.Context, *connect.Request[v1.SaveMemberRequest]) (*connect.Response[v1.SaveMemberResponse], error)
+	// DeleteMember 注销会员并撤销所有设备，无权返回 PermissionDenied。
+	DeleteMember(context.Context, *connect.Request[v1.DeleteMemberRequest]) (*connect.Response[v1.DeleteMemberResponse], error)
+	// SaveSetting 保存或移除配置项，版本冲突时刷新，无权返回 PermissionDenied。
+	SaveSetting(context.Context, *connect.Request[v1.SaveSettingRequest]) (*connect.Response[v1.SaveSettingResponse], error)
+	// SaveDictionary 保存或移除配置项，版本冲突时刷新，无权返回 PermissionDenied。
+	SaveDictionary(context.Context, *connect.Request[v1.SaveDictionaryRequest]) (*connect.Response[v1.SaveDictionaryResponse], error)
+}
+
+// NewOperationsServiceClient constructs a client for the system.v1.OperationsService service. By
+// default, it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses,
+// and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the
+// connect.WithGRPC() or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewOperationsServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) OperationsServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	operationsServiceMethods := v1.File_system_v1_system_proto.Services().ByName("OperationsService").Methods()
+	return &operationsServiceClient{
+		overview: connect.NewClient[v1.OverviewRequest, v1.OverviewResponse](
+			httpClient,
+			baseURL+OperationsServiceOverviewProcedure,
+			connect.WithSchema(operationsServiceMethods.ByName("Overview")),
+			connect.WithClientOptions(opts...),
+		),
+		listLogins: connect.NewClient[v1.ListLoginsRequest, v1.ListLoginsResponse](
+			httpClient,
+			baseURL+OperationsServiceListLoginsProcedure,
+			connect.WithSchema(operationsServiceMethods.ByName("ListLogins")),
+			connect.WithClientOptions(opts...),
+		),
+		listAudits: connect.NewClient[v1.ListAuditsRequest, v1.ListAuditsResponse](
+			httpClient,
+			baseURL+OperationsServiceListAuditsProcedure,
+			connect.WithSchema(operationsServiceMethods.ByName("ListAudits")),
+			connect.WithClientOptions(opts...),
+		),
+		listSessions: connect.NewClient[v1.ListSessionsRequest, v1.ListSessionsResponse](
+			httpClient,
+			baseURL+OperationsServiceListSessionsProcedure,
+			connect.WithSchema(operationsServiceMethods.ByName("ListSessions")),
+			connect.WithClientOptions(opts...),
+		),
+		listMembers: connect.NewClient[v1.ListMembersRequest, v1.ListMembersResponse](
+			httpClient,
+			baseURL+OperationsServiceListMembersProcedure,
+			connect.WithSchema(operationsServiceMethods.ByName("ListMembers")),
+			connect.WithClientOptions(opts...),
+		),
+		listSettings: connect.NewClient[v1.ListSettingsRequest, v1.ListSettingsResponse](
+			httpClient,
+			baseURL+OperationsServiceListSettingsProcedure,
+			connect.WithSchema(operationsServiceMethods.ByName("ListSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		listDictionary: connect.NewClient[v1.ListDictionaryRequest, v1.ListDictionaryResponse](
+			httpClient,
+			baseURL+OperationsServiceListDictionaryProcedure,
+			connect.WithSchema(operationsServiceMethods.ByName("ListDictionary")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeSession: connect.NewClient[v1.RevokeSessionRequest, v1.RevokeSessionResponse](
+			httpClient,
+			baseURL+OperationsServiceRevokeSessionProcedure,
+			connect.WithSchema(operationsServiceMethods.ByName("RevokeSession")),
+			connect.WithClientOptions(opts...),
+		),
+		saveMember: connect.NewClient[v1.SaveMemberRequest, v1.SaveMemberResponse](
+			httpClient,
+			baseURL+OperationsServiceSaveMemberProcedure,
+			connect.WithSchema(operationsServiceMethods.ByName("SaveMember")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteMember: connect.NewClient[v1.DeleteMemberRequest, v1.DeleteMemberResponse](
+			httpClient,
+			baseURL+OperationsServiceDeleteMemberProcedure,
+			connect.WithSchema(operationsServiceMethods.ByName("DeleteMember")),
+			connect.WithClientOptions(opts...),
+		),
+		saveSetting: connect.NewClient[v1.SaveSettingRequest, v1.SaveSettingResponse](
+			httpClient,
+			baseURL+OperationsServiceSaveSettingProcedure,
+			connect.WithSchema(operationsServiceMethods.ByName("SaveSetting")),
+			connect.WithClientOptions(opts...),
+		),
+		saveDictionary: connect.NewClient[v1.SaveDictionaryRequest, v1.SaveDictionaryResponse](
+			httpClient,
+			baseURL+OperationsServiceSaveDictionaryProcedure,
+			connect.WithSchema(operationsServiceMethods.ByName("SaveDictionary")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// operationsServiceClient implements OperationsServiceClient.
+type operationsServiceClient struct {
+	overview       *connect.Client[v1.OverviewRequest, v1.OverviewResponse]
+	listLogins     *connect.Client[v1.ListLoginsRequest, v1.ListLoginsResponse]
+	listAudits     *connect.Client[v1.ListAuditsRequest, v1.ListAuditsResponse]
+	listSessions   *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	listMembers    *connect.Client[v1.ListMembersRequest, v1.ListMembersResponse]
+	listSettings   *connect.Client[v1.ListSettingsRequest, v1.ListSettingsResponse]
+	listDictionary *connect.Client[v1.ListDictionaryRequest, v1.ListDictionaryResponse]
+	revokeSession  *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
+	saveMember     *connect.Client[v1.SaveMemberRequest, v1.SaveMemberResponse]
+	deleteMember   *connect.Client[v1.DeleteMemberRequest, v1.DeleteMemberResponse]
+	saveSetting    *connect.Client[v1.SaveSettingRequest, v1.SaveSettingResponse]
+	saveDictionary *connect.Client[v1.SaveDictionaryRequest, v1.SaveDictionaryResponse]
+}
+
+// Overview calls system.v1.OperationsService.Overview.
+func (c *operationsServiceClient) Overview(ctx context.Context, req *connect.Request[v1.OverviewRequest]) (*connect.Response[v1.OverviewResponse], error) {
+	return c.overview.CallUnary(ctx, req)
+}
+
+// ListLogins calls system.v1.OperationsService.ListLogins.
+func (c *operationsServiceClient) ListLogins(ctx context.Context, req *connect.Request[v1.ListLoginsRequest]) (*connect.Response[v1.ListLoginsResponse], error) {
+	return c.listLogins.CallUnary(ctx, req)
+}
+
+// ListAudits calls system.v1.OperationsService.ListAudits.
+func (c *operationsServiceClient) ListAudits(ctx context.Context, req *connect.Request[v1.ListAuditsRequest]) (*connect.Response[v1.ListAuditsResponse], error) {
+	return c.listAudits.CallUnary(ctx, req)
+}
+
+// ListSessions calls system.v1.OperationsService.ListSessions.
+func (c *operationsServiceClient) ListSessions(ctx context.Context, req *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
+	return c.listSessions.CallUnary(ctx, req)
+}
+
+// ListMembers calls system.v1.OperationsService.ListMembers.
+func (c *operationsServiceClient) ListMembers(ctx context.Context, req *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error) {
+	return c.listMembers.CallUnary(ctx, req)
+}
+
+// ListSettings calls system.v1.OperationsService.ListSettings.
+func (c *operationsServiceClient) ListSettings(ctx context.Context, req *connect.Request[v1.ListSettingsRequest]) (*connect.Response[v1.ListSettingsResponse], error) {
+	return c.listSettings.CallUnary(ctx, req)
+}
+
+// ListDictionary calls system.v1.OperationsService.ListDictionary.
+func (c *operationsServiceClient) ListDictionary(ctx context.Context, req *connect.Request[v1.ListDictionaryRequest]) (*connect.Response[v1.ListDictionaryResponse], error) {
+	return c.listDictionary.CallUnary(ctx, req)
+}
+
+// RevokeSession calls system.v1.OperationsService.RevokeSession.
+func (c *operationsServiceClient) RevokeSession(ctx context.Context, req *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error) {
+	return c.revokeSession.CallUnary(ctx, req)
+}
+
+// SaveMember calls system.v1.OperationsService.SaveMember.
+func (c *operationsServiceClient) SaveMember(ctx context.Context, req *connect.Request[v1.SaveMemberRequest]) (*connect.Response[v1.SaveMemberResponse], error) {
+	return c.saveMember.CallUnary(ctx, req)
+}
+
+// DeleteMember calls system.v1.OperationsService.DeleteMember.
+func (c *operationsServiceClient) DeleteMember(ctx context.Context, req *connect.Request[v1.DeleteMemberRequest]) (*connect.Response[v1.DeleteMemberResponse], error) {
+	return c.deleteMember.CallUnary(ctx, req)
+}
+
+// SaveSetting calls system.v1.OperationsService.SaveSetting.
+func (c *operationsServiceClient) SaveSetting(ctx context.Context, req *connect.Request[v1.SaveSettingRequest]) (*connect.Response[v1.SaveSettingResponse], error) {
+	return c.saveSetting.CallUnary(ctx, req)
+}
+
+// SaveDictionary calls system.v1.OperationsService.SaveDictionary.
+func (c *operationsServiceClient) SaveDictionary(ctx context.Context, req *connect.Request[v1.SaveDictionaryRequest]) (*connect.Response[v1.SaveDictionaryResponse], error) {
+	return c.saveDictionary.CallUnary(ctx, req)
+}
+
+// OperationsServiceHandler is an implementation of the system.v1.OperationsService service.
+type OperationsServiceHandler interface {
+	// Overview 读取本人可见的工作台，无权返回 PermissionDenied。
+	Overview(context.Context, *connect.Request[v1.OverviewRequest]) (*connect.Response[v1.OverviewResponse], error)
+	// ListLogins 分页查询登录日志，无权返回 PermissionDenied。
+	ListLogins(context.Context, *connect.Request[v1.ListLoginsRequest]) (*connect.Response[v1.ListLoginsResponse], error)
+	// ListAudits 分页查询操作审计，无权返回 PermissionDenied。
+	ListAudits(context.Context, *connect.Request[v1.ListAuditsRequest]) (*connect.Response[v1.ListAuditsResponse], error)
+	// ListSessions 分页查询在线会话，无权返回 PermissionDenied。
+	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
+	// ListMembers 分页查询会员管理，无权返回 PermissionDenied。
+	ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error)
+	// ListSettings 分页查询系统配置，无权返回 PermissionDenied。
+	ListSettings(context.Context, *connect.Request[v1.ListSettingsRequest]) (*connect.Response[v1.ListSettingsResponse], error)
+	// ListDictionary 分页查询数据字典，无权返回 PermissionDenied。
+	ListDictionary(context.Context, *connect.Request[v1.ListDictionaryRequest]) (*connect.Response[v1.ListDictionaryResponse], error)
+	// RevokeSession 撤销指定会话，无权返回 PermissionDenied。
+	RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
+	// SaveMember 创建或修改会员，停用撤销所有设备，无权返回 PermissionDenied。
+	SaveMember(context.Context, *connect.Request[v1.SaveMemberRequest]) (*connect.Response[v1.SaveMemberResponse], error)
+	// DeleteMember 注销会员并撤销所有设备，无权返回 PermissionDenied。
+	DeleteMember(context.Context, *connect.Request[v1.DeleteMemberRequest]) (*connect.Response[v1.DeleteMemberResponse], error)
+	// SaveSetting 保存或移除配置项，版本冲突时刷新，无权返回 PermissionDenied。
+	SaveSetting(context.Context, *connect.Request[v1.SaveSettingRequest]) (*connect.Response[v1.SaveSettingResponse], error)
+	// SaveDictionary 保存或移除配置项，版本冲突时刷新，无权返回 PermissionDenied。
+	SaveDictionary(context.Context, *connect.Request[v1.SaveDictionaryRequest]) (*connect.Response[v1.SaveDictionaryResponse], error)
+}
+
+// NewOperationsServiceHandler builds an HTTP handler from the service implementation. It returns
+// the path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewOperationsServiceHandler(svc OperationsServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	operationsServiceMethods := v1.File_system_v1_system_proto.Services().ByName("OperationsService").Methods()
+	operationsServiceOverviewHandler := connect.NewUnaryHandler(
+		OperationsServiceOverviewProcedure,
+		svc.Overview,
+		connect.WithSchema(operationsServiceMethods.ByName("Overview")),
+		connect.WithHandlerOptions(opts...),
+	)
+	operationsServiceListLoginsHandler := connect.NewUnaryHandler(
+		OperationsServiceListLoginsProcedure,
+		svc.ListLogins,
+		connect.WithSchema(operationsServiceMethods.ByName("ListLogins")),
+		connect.WithHandlerOptions(opts...),
+	)
+	operationsServiceListAuditsHandler := connect.NewUnaryHandler(
+		OperationsServiceListAuditsProcedure,
+		svc.ListAudits,
+		connect.WithSchema(operationsServiceMethods.ByName("ListAudits")),
+		connect.WithHandlerOptions(opts...),
+	)
+	operationsServiceListSessionsHandler := connect.NewUnaryHandler(
+		OperationsServiceListSessionsProcedure,
+		svc.ListSessions,
+		connect.WithSchema(operationsServiceMethods.ByName("ListSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	operationsServiceListMembersHandler := connect.NewUnaryHandler(
+		OperationsServiceListMembersProcedure,
+		svc.ListMembers,
+		connect.WithSchema(operationsServiceMethods.ByName("ListMembers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	operationsServiceListSettingsHandler := connect.NewUnaryHandler(
+		OperationsServiceListSettingsProcedure,
+		svc.ListSettings,
+		connect.WithSchema(operationsServiceMethods.ByName("ListSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	operationsServiceListDictionaryHandler := connect.NewUnaryHandler(
+		OperationsServiceListDictionaryProcedure,
+		svc.ListDictionary,
+		connect.WithSchema(operationsServiceMethods.ByName("ListDictionary")),
+		connect.WithHandlerOptions(opts...),
+	)
+	operationsServiceRevokeSessionHandler := connect.NewUnaryHandler(
+		OperationsServiceRevokeSessionProcedure,
+		svc.RevokeSession,
+		connect.WithSchema(operationsServiceMethods.ByName("RevokeSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	operationsServiceSaveMemberHandler := connect.NewUnaryHandler(
+		OperationsServiceSaveMemberProcedure,
+		svc.SaveMember,
+		connect.WithSchema(operationsServiceMethods.ByName("SaveMember")),
+		connect.WithHandlerOptions(opts...),
+	)
+	operationsServiceDeleteMemberHandler := connect.NewUnaryHandler(
+		OperationsServiceDeleteMemberProcedure,
+		svc.DeleteMember,
+		connect.WithSchema(operationsServiceMethods.ByName("DeleteMember")),
+		connect.WithHandlerOptions(opts...),
+	)
+	operationsServiceSaveSettingHandler := connect.NewUnaryHandler(
+		OperationsServiceSaveSettingProcedure,
+		svc.SaveSetting,
+		connect.WithSchema(operationsServiceMethods.ByName("SaveSetting")),
+		connect.WithHandlerOptions(opts...),
+	)
+	operationsServiceSaveDictionaryHandler := connect.NewUnaryHandler(
+		OperationsServiceSaveDictionaryProcedure,
+		svc.SaveDictionary,
+		connect.WithSchema(operationsServiceMethods.ByName("SaveDictionary")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/system.v1.OperationsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case OperationsServiceOverviewProcedure:
+			operationsServiceOverviewHandler.ServeHTTP(w, r)
+		case OperationsServiceListLoginsProcedure:
+			operationsServiceListLoginsHandler.ServeHTTP(w, r)
+		case OperationsServiceListAuditsProcedure:
+			operationsServiceListAuditsHandler.ServeHTTP(w, r)
+		case OperationsServiceListSessionsProcedure:
+			operationsServiceListSessionsHandler.ServeHTTP(w, r)
+		case OperationsServiceListMembersProcedure:
+			operationsServiceListMembersHandler.ServeHTTP(w, r)
+		case OperationsServiceListSettingsProcedure:
+			operationsServiceListSettingsHandler.ServeHTTP(w, r)
+		case OperationsServiceListDictionaryProcedure:
+			operationsServiceListDictionaryHandler.ServeHTTP(w, r)
+		case OperationsServiceRevokeSessionProcedure:
+			operationsServiceRevokeSessionHandler.ServeHTTP(w, r)
+		case OperationsServiceSaveMemberProcedure:
+			operationsServiceSaveMemberHandler.ServeHTTP(w, r)
+		case OperationsServiceDeleteMemberProcedure:
+			operationsServiceDeleteMemberHandler.ServeHTTP(w, r)
+		case OperationsServiceSaveSettingProcedure:
+			operationsServiceSaveSettingHandler.ServeHTTP(w, r)
+		case OperationsServiceSaveDictionaryProcedure:
+			operationsServiceSaveDictionaryHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedOperationsServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedOperationsServiceHandler struct{}
+
+func (UnimplementedOperationsServiceHandler) Overview(context.Context, *connect.Request[v1.OverviewRequest]) (*connect.Response[v1.OverviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("system.v1.OperationsService.Overview is not implemented"))
+}
+
+func (UnimplementedOperationsServiceHandler) ListLogins(context.Context, *connect.Request[v1.ListLoginsRequest]) (*connect.Response[v1.ListLoginsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("system.v1.OperationsService.ListLogins is not implemented"))
+}
+
+func (UnimplementedOperationsServiceHandler) ListAudits(context.Context, *connect.Request[v1.ListAuditsRequest]) (*connect.Response[v1.ListAuditsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("system.v1.OperationsService.ListAudits is not implemented"))
+}
+
+func (UnimplementedOperationsServiceHandler) ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("system.v1.OperationsService.ListSessions is not implemented"))
+}
+
+func (UnimplementedOperationsServiceHandler) ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("system.v1.OperationsService.ListMembers is not implemented"))
+}
+
+func (UnimplementedOperationsServiceHandler) ListSettings(context.Context, *connect.Request[v1.ListSettingsRequest]) (*connect.Response[v1.ListSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("system.v1.OperationsService.ListSettings is not implemented"))
+}
+
+func (UnimplementedOperationsServiceHandler) ListDictionary(context.Context, *connect.Request[v1.ListDictionaryRequest]) (*connect.Response[v1.ListDictionaryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("system.v1.OperationsService.ListDictionary is not implemented"))
+}
+
+func (UnimplementedOperationsServiceHandler) RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("system.v1.OperationsService.RevokeSession is not implemented"))
+}
+
+func (UnimplementedOperationsServiceHandler) SaveMember(context.Context, *connect.Request[v1.SaveMemberRequest]) (*connect.Response[v1.SaveMemberResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("system.v1.OperationsService.SaveMember is not implemented"))
+}
+
+func (UnimplementedOperationsServiceHandler) DeleteMember(context.Context, *connect.Request[v1.DeleteMemberRequest]) (*connect.Response[v1.DeleteMemberResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("system.v1.OperationsService.DeleteMember is not implemented"))
+}
+
+func (UnimplementedOperationsServiceHandler) SaveSetting(context.Context, *connect.Request[v1.SaveSettingRequest]) (*connect.Response[v1.SaveSettingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("system.v1.OperationsService.SaveSetting is not implemented"))
+}
+
+func (UnimplementedOperationsServiceHandler) SaveDictionary(context.Context, *connect.Request[v1.SaveDictionaryRequest]) (*connect.Response[v1.SaveDictionaryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("system.v1.OperationsService.SaveDictionary is not implemented"))
 }

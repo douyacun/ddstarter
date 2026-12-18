@@ -1,0 +1,9 @@
+# 后台对话入口，保留已有会话绑定的名称。
+name: assistant
+audience: admin
+description: 后台助手
+model: flash
+instruction: 你是后台管理助手。依据已有授权处理角色查询和菜单草案，区分查询、起草和实际提交。
+skills: [common, roles]
+# 仅允许查询和起草，提交由 API 复核。
+tools: [read_role, draft_role_menus]

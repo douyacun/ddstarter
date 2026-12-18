@@ -10,6 +10,7 @@ import {createStyles} from 'antd-style';
 import React from 'react';
 import {flushSync} from 'react-dom';
 import HeaderDropdown from '../HeaderDropdown';
+import {removeToken,getToken} from '@/utils/auth';
 import {logout} from "@/services/system/login";
 
 export type GlobalHeaderRightProps = {
@@ -51,21 +52,12 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
    * 退出登录，并且将当前的 url 保存
    */
   const loginOut = async () => {
-    await logout();
-    const {search, pathname} = window.location;
-    const urlParams = new URL(window.location.href).searchParams;
-    const searchParams = new URLSearchParams({
-      redirect: pathname + search,
-    });
-    /** 此方法会跳转到 redirect 参数所在的位置 */
-    const redirect = urlParams.get('redirect');
-    // Note: There may be security issues, please note
-    if (window.location.pathname !== '/user/login' && !redirect) {
-      history.replace({
-        pathname: '/user/login',
-        search: searchParams.toString(),
-      });
-    }
+    const token=getToken();
+    try {await logout();} catch { /* 即使网络中断也清理当前标签页 */ }
+    if(token!==getToken())return;
+    removeToken();
+    const {search,pathname}=window.location;
+    history.replace({pathname:'/user/login',search:new URLSearchParams({redirect:pathname+search}).toString()});
   };
 
   const {styles} = useStyles();

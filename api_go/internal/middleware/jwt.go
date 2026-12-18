@@ -2,7 +2,11 @@ package middleware
 
 import (
 	"context"
+	"crypto/rand"
+	"gorm.io/gorm"
 	"log"
+	"strconv"
+	"strings"
 	"time"
 
 	"ddstarter/api_go/config"
@@ -28,7 +32,8 @@ var (
 
 // AdminUser 携带令牌签发所需的账号编号，管理员身份须另行查库。
 type AdminUser struct {
-	Id int64
+	Id           int64
+	passwordHash string
 }
 
 // NewJwtMiddleware 配置共享签发器和请求头解析器，不从查询参数读取凭据。
@@ -45,7 +50,7 @@ func NewJwtMiddleware() {
 		PayloadFunc: func(data interface{}) jwt.MapClaims {
 			if v, ok := data.(*AdminUser); ok {
 				return jwt.MapClaims{
-					identityKey: v.Id,
+					identityKey: v.Id, "jti": rand.Text(),
 				}
 			}
 			return jwt.MapClaims{}
@@ -57,68 +62,76 @@ func NewJwtMiddleware() {
 }
 
 // Authenticate 供两个入口共用验证码、解密、账号状态和失败限制。
-func Authenticate(ctx context.Context, loginVals *pb.LoginRequest, ip string) (interface{}, error) {
+func Authenticate(ctx context.Context, loginVals *pb.LoginRequest, ip string) (*AdminUser, error) {
 	// 所有环境共用真实验证码校验，避免模板保留固定通行码。
 	if !captcha.VerifyString(loginVals.CaptchaId, loginVals.CaptchaCode) {
-		return "", errors.New("验证码错误")
+		return nil, errors.New("验证码错误")
 	}
 
-	username := loginVals.Username
+	username := strings.TrimSpace(loginVals.Username)
 	password, err := sensitive.DecryptPassword(loginVals.Password)
 	if err != nil {
-		return "", errors.New("账号或密码错误")
+		return nil, errors.New("账号或密码错误")
 	}
-	accountLockKey := config.App.Redis.Key("login:account:" + username)
+	accountLockKey := config.App.Redis.Key("login:account:" + strings.ToLower(username))
 	ipLockKey := config.App.Redis.Key("login:ip:" + ip)
 
-	//- 失败限制：同一用户名连续失败5次后锁定30分钟
-	accountErrCount := int64(0)
-	if accountErrCount, err = cli.RedisClient.Incr(ctx, accountLockKey).Result(); err != nil {
-		cli.Logger.CtxErrorf(ctx, "jwt.Authenticator account.lock.incr err %v", err)
-	} else if accountErrCount == 1 {
-		_, _ = cli.RedisClient.Expire(ctx, accountLockKey, 30*time.Minute).Result()
-	} else if accountErrCount > 5 {
-		return nil, errors.New("重试次数过多，请30分钟后再试")
+	// 两个计数器只记录失败，使用 Lua 保证首个失败和过期时间同时生效。
+	counts, err := cli.RedisClient.MGet(ctx, accountLockKey, ipLockKey).Result()
+	if err != nil {
+		return nil, errors.New("登录服务暂不可用")
 	}
-
-	//- IP限制：同一IP连续失败10次后锁定1小时
-	if ipErrCount, _ := cli.RedisClient.Get(ctx, ipLockKey).Int64(); ipErrCount >= 10 {
-		return nil, errors.New("重试次数过多，请1小时后再试")
+	for i := range counts {
+		if counts[i] == nil {
+			continue
+		}
+		value, _ := counts[i].(string)
+		n, e := strconv.ParseInt(value, 10, 64)
+		if e != nil {
+			return nil, errors.New("登录服务暂不可用")
+		}
+		if n >= []int64{5, 10}[i] {
+			return nil, errors.New("失败次数过多，请稍后再试")
+		}
 	}
-
-	adminUser, err := dao.AdminUser.GetByUserName(ctx, username)
-	if err != nil || adminUser == nil {
-		if err != nil {
-			cli.Logger.CtxErrorf(ctx, "查询登录账号失败 %v", err)
+	user, err := dao.AdminUser.GetByUserName(ctx, username)
+	if err != nil {
+		return nil, errors.New("登录服务暂不可用")
+	}
+	if user == nil || !sensitive.IPasswordImpl.Compare(user.Password, password) {
+		const record = "for i,k in ipairs(KEYS) do if redis.call('INCR',k)==1 then redis.call('EXPIRE',k,ARGV[i]) end end return 1"
+		if err = cli.RedisClient.Eval(ctx, record, []string{accountLockKey, ipLockKey}, 1800, 3600).Err(); err != nil {
+			return nil, errors.New("登录服务暂不可用")
 		}
 		return nil, errors.New("账号或密码错误")
 	}
+	cli.RedisClient.Del(ctx, accountLockKey)
+	return &AdminUser{Id: user.ID, passwordHash: user.Password}, nil
+}
 
-	if sensitive.IPasswordImpl.Compare(adminUser.Password, password) {
-		// 登录成功，释放锁
-		_, _ = cli.RedisClient.Del(ctx, accountLockKey).Result()
-		loginLog := &model.AdminUserLoginLog{
-			UserID: adminUser.ID,
-			IP:     ip,
+// IssueSession 在账号锁内复核登录快照，防止重置口令与签发并发时产生未撤销的旧会话。
+func IssueSession(ctx context.Context, actor *AdminUser, ip string) (string, time.Time, error) {
+	token, expiry, err := AuthMiddleware.TokenGenerator(actor)
+	if err != nil {
+		return "", expiry, err
+	}
+	err = cli.Session(ctx).Transaction(func(tx *gorm.DB) error {
+		var u model.AdminUser
+		if e := tx.Raw("SELECT id,password FROM admin_user WHERE id=? AND status=1 FOR UPDATE", actor.Id).Scan(&u).Error; e != nil {
+			return e
 		}
-		// 记录登录日志ip
-		_ = dao.AdminUserLoginLog.Create(ctx, loginLog)
-
-		return &AdminUser{
-			Id: adminUser.ID,
-		}, nil
-	}
-	// IP 失败计数与账号计数分别过期，避免首次触发后永久阻止同一来源登录。
-	if count, err := cli.RedisClient.Incr(ctx, ipLockKey).Result(); err == nil && count == 1 {
-		_, _ = cli.RedisClient.Expire(ctx, ipLockKey, time.Hour).Result()
-	}
-
-	// 密码错误
-	if accountErrCount >= 5 {
-		return nil, errors.Errorf("密码错误，请30分钟后再试")
-	} else {
-		return nil, errors.Errorf("密码错误,还可以输入%d次", 5-accountErrCount)
-	}
+		if u.ID == 0 || u.Password != actor.passwordHash {
+			return errors.New("登录状态已改变")
+		}
+		if e := tx.Exec("DELETE FROM admin_session WHERE expires_at<=UNIX_TIMESTAMP() LIMIT 100").Error; e != nil {
+			return e
+		}
+		if e := tx.Create(&model.AdminSession{UserID: u.ID, Digest: dao.Fingerprint([]byte(token)), IP: ip, ExpiresAt: expiry.Unix()}).Error; e != nil {
+			return e
+		}
+		return tx.Create(&model.AdminUserLoginLog{UserID: u.ID, IP: ip}).Error
+	})
+	return token, expiry, err
 }
 
 // CtxUserId 读取已验证的账号编号，仅在身份校验成功后调用。

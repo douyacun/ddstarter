@@ -17,7 +17,7 @@ import (
 
 // doListMenus 按条件查询菜单树，角色编辑可请求写操作分类。
 func doListMenus(ctx context.Context, query *pb.ListMenusRequest) (*pb.ListMenusResponse, error) {
-	menuList, err := dao.AdminMenu.Search(ctx, query)
+	menuList, err := dao.AdminMenu.Search(ctx, middleware.CtxUserId(ctx), middleware.CtxIsAdmin(ctx), query)
 	if err != nil {
 		cli.Logger.CtxErrorf(ctx, "AdminMenuList.err %v", err)
 		return nil, bad()
@@ -41,7 +41,9 @@ func doListMenus(ctx context.Context, query *pb.ListMenusRequest) (*pb.ListMenus
 			switch strings.ToUpper(resource.Method) {
 			case "GET", "HEAD", "OPTIONS":
 			default:
-				writes[resource.MenuID] = true
+				if !strings.HasSuffix(resource.Permission, ".list") {
+					writes[resource.MenuID] = true
+				}
 			}
 		}
 		for _, menu := range etyList {
@@ -57,6 +59,12 @@ func doGetMenu(ctx context.Context, req *pb.GetMenuRequest) (*pb.GetMenuResponse
 	id := req.Id
 	if id <= 0 {
 		return nil, bad()
+	}
+	if !middleware.CtxIsAdmin(ctx) {
+		list, e := dao.AdminMenu.Search(ctx, middleware.CtxUserId(ctx), false, &pb.ListMenusRequest{Ids: []int64{id}})
+		if e != nil || len(list) == 0 {
+			return nil, forbidden()
+		}
 	}
 	data, err := dao.AdminMenu.GetById(ctx, id)
 	if err != nil {
@@ -213,8 +221,7 @@ func doDeleteMenu(ctx context.Context, req *pb.DeleteMenuRequest) (*pb.DeleteMen
 
 // doListRoles 分页查询未删除角色，返回摘要和符合条件的总数。
 func doListRoles(ctx context.Context, query *pb.ListRolesRequest) (*pb.ListRolesResponse, error) {
-	query.Current, query.PageSize = page(query.Current, query.PageSize)
-	total, list, err := dao.AdminRole.Search(ctx, query)
+	total, list, err := dao.AdminRole.Search(ctx, middleware.CtxUserId(ctx), middleware.CtxIsAdmin(ctx), query)
 	if err != nil {
 		cli.Logger.CtxErrorf(ctx, "AdminRoleList.err %v", err)
 		return nil, internalError()
@@ -228,6 +235,12 @@ func doGetRole(ctx context.Context, req *pb.GetRoleRequest) (*pb.GetRoleResponse
 	id := req.Id
 	if id <= 0 {
 		return nil, bad()
+	}
+	if !middleware.CtxIsAdmin(ctx) {
+		var n int64
+		if dao.VisibleRoles(cli.Session(ctx).Table("admin_role").Where("id=?", id), middleware.CtxUserId(ctx), false).Count(&n).Error != nil || n == 0 {
+			return nil, forbidden()
+		}
 	}
 	info, err := dao.AdminRole.GetById(ctx, id)
 	if err != nil {

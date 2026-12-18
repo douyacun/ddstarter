@@ -28,6 +28,11 @@ func StartServer(cmd *cobra.Command, args []string) error {
 	if !cli.CfDb.Migrator().HasColumn("admin_menu_resource", "permission") {
 		return errors.New("请先执行 migrate_permissions 和 audit_permissions")
 	}
+	for _, table := range []string{"admin_session", "admin_audit", "admin_option"} {
+		if !cli.CfDb.Migrator().HasTable(table) {
+			return errors.New("后台管理表缺失，请核对并执行 scripts/20261218_后台会话审计和运营管理.sql")
+		}
+	}
 	middleware.NewJwtMiddleware()
 	srv := &http.Server{Addr: config.App.ServerAddr, Handler: internal.NewHandler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second}
 	srv.Protocols = new(http.Protocols)

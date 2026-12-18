@@ -1,4 +1,4 @@
--- 仅用于 MySQL 8+ 独立空库，由 init_db 创建十三张业务表。已有业务库须使用版本化升级脚本。
+-- 仅用于 MySQL 8+ 独立空库，由 init_db 创建十六张业务表。已有业务库须使用版本化升级脚本。
 CREATE TABLE `admin_menu` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '菜单主键',
   `code` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '菜单编码',
@@ -101,7 +101,7 @@ CREATE TABLE member_account (
  account VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE COMMENT '小写登录账号',
  password_hash VARCHAR(128) CHARACTER SET ascii NOT NULL COMMENT '单向口令摘要',
  name VARCHAR(48) NOT NULL COMMENT '会员显示名称',
- status TINYINT NOT NULL DEFAULT 1 COMMENT '1 启用，0 停用',
+ status TINYINT NOT NULL DEFAULT 1 COMMENT '1 启用，0 停用，-1 注销并保留账号',
  assistant TINYINT NOT NULL DEFAULT 0 COMMENT '0 禁止使用助手，1 已授权',
  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '注册时间，北京时间毫秒'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='终端会员主档';
@@ -137,3 +137,38 @@ CREATE TABLE member_file (
  KEY by_member(member_id,ordinal),
  FOREIGN KEY(member_id) REFERENCES member_account(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='会员私有文本文件';
+
+CREATE TABLE admin_session (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY COMMENT '后台会话编号，公开给会话管理页',
+ user_id BIGINT UNSIGNED NOT NULL COMMENT '账号引用 admin_user.id',
+ digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '令牌 SHA256 十六进制摘要',
+ ip VARCHAR(45) NOT NULL COMMENT '登录来源地址，空串表示未知',
+ expires_at BIGINT NOT NULL COMMENT '过期时间，Unix 秒',
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '登录时间，北京时间毫秒',
+ UNIQUE KEY uk_session_digest(digest), KEY by_user(user_id,expires_at), KEY by_expiry(expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='后台有效会话，撤销时删除';
+
+CREATE TABLE admin_audit (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY COMMENT '审计流水号',
+ actor BIGINT UNSIGNED NOT NULL COMMENT '操作者引用 admin_user.id，0 表示未认证',
+ target BIGINT NOT NULL COMMENT '操作目标编号，0 表示无单一目标',
+ operation VARCHAR(160) NOT NULL COMMENT '系统 RPC 全名，兼容入口使用相同名称',
+ result VARCHAR(40) NOT NULL COMMENT 'ok 表示成功，失败记录 Connect 状态名',
+ trace VARCHAR(64) NOT NULL COMMENT '服务端追踪编号',
+ request_id VARCHAR(128) NOT NULL COMMENT '客户端关联编号，空串表示未提供',
+ ip VARCHAR(45) NOT NULL COMMENT '来源地址，空串表示未知',
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '完成时间，北京时间毫秒',
+ KEY by_actor(actor,id), KEY by_operation(operation,id), KEY by_trace(trace)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='后台操作结果，不保存请求正文';
+
+CREATE TABLE admin_option (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY COMMENT '配置或字典项编号',
+ category VARCHAR(48) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'system 为公开系统配置，其他值为字典分组',
+ code VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '分组内唯一编码',
+ label VARCHAR(128) NOT NULL COMMENT '中文名称或字典展示文本',
+ content VARCHAR(1024) NOT NULL COMMENT '公开配置内容或字典值，禁止保存凭据',
+ enabled TINYINT NOT NULL COMMENT '1 启用，0 停用',
+ revision BIGINT NOT NULL DEFAULT 1 COMMENT '乐观锁版本，从 1 开始递增',
+ updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '更新时间，北京时间毫秒',
+ UNIQUE KEY uk_category_code(category,code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统公开配置及分组数据字典';

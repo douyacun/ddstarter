@@ -1,6 +1,8 @@
 syntax = "proto3";
 package member.v1;
 
+import "common/v1/base.proto";
+
 // Profile 本人资料，不包含凭据和外部标识。
 message Profile {
   // 会员编号，与管理员编号独立。
@@ -33,6 +35,8 @@ message RegisterRequest {
   string account = 1;
   // 必填密码，8 到 72 字节，须通过加密连接传输。
   string password = 2;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // RegisterResponse 输出。
@@ -43,6 +47,8 @@ message RegisterResponse {
   int64 expires_at = 2;
   // 登录会员。
   Profile profile = 3;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // LoginRequest 输入。
@@ -51,6 +57,8 @@ message LoginRequest {
   string account = 1;
   // 必填密码，8 到 72 字节，须通过加密连接传输。
   string password = 2;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // LoginResponse 输出。
@@ -61,12 +69,16 @@ message LoginResponse {
   int64 expires_at = 2;
   // 登录会员。
   Profile profile = 3;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // WechatLoginRequest 输入。
 message WechatLoginRequest {
   // 必填微信临时登录凭证，不可重放。
   string code = 1;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // WechatLoginResponse 输出。
@@ -77,54 +89,76 @@ message WechatLoginResponse {
   int64 expires_at = 2;
   // 登录会员。
   Profile profile = 3;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // BindWechatRequest 输入。
 message BindWechatRequest {
   // 必填微信临时登录凭证，不可重放。
   string code = 1;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // BindWechatResponse 输出。
 message BindWechatResponse {
   // 更新后的本人资料。
   Profile profile = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // GetProfileRequest 输入。
-message GetProfileRequest {}
+message GetProfileRequest {
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
+}
 
 // GetProfileResponse 输出。
 message GetProfileResponse {
   // 本人资料。
   Profile profile = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // UpdateProfileRequest 输入。
 message UpdateProfileRequest {
   // 必填显示名称，最多 48 个字符。
   string name = 1;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // UpdateProfileResponse 输出。
 message UpdateProfileResponse {
   // 更新后的本人资料。
   Profile profile = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // LogoutRequest 输入。
 message LogoutRequest {
   // 默认仅当前设备。
   bool all_devices = 1;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // LogoutResponse 输出。
-message LogoutResponse {}
+message LogoutResponse {
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
+}
 
 // ListFilesRequest 输入。
 message ListFilesRequest {
   // 上页游标，缺省为最新一页。
   int64 before = 1;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // ListFilesResponse 输出。
@@ -133,6 +167,8 @@ message ListFilesResponse {
   repeated FileInfo files = 1;
   // 下一页游标，零表示结束。
   int64 next = 2;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // UploadFileRequest 输入。
@@ -143,18 +179,24 @@ message UploadFileRequest {
   string name = 2;
   // 非空 UTF-8 文件，最多 1 MiB。
   bytes content = 3;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // UploadFileResponse 输出。
 message UploadFileResponse {
   // 已保存的文件。
   FileInfo file = 1;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // DownloadFileRequest 输入。
 message DownloadFileRequest {
   // 必填文件编号。
   string id = 1;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
 }
 
 // DownloadFileResponse 输出。
@@ -163,6 +205,8 @@ message DownloadFileResponse {
   FileInfo file = 1;
   // 核验后的文件字节。
   bytes content = 2;
+  // 公共业务结果及请求关联信息。
+  common.v1.BaseResp base_resp = 255;
 }
 
 // MemberService 管理终端会员，设备令牌与后台身份不能互用。

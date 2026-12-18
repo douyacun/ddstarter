@@ -23,20 +23,6 @@ func forbidden() error {
 	return connect.NewError(connect.CodePermissionDenied, errors.New("超出可管理范围"))
 }
 
-// page 规范化从 1 开始的分页参数，默认每页 10 条且最多 10000 条。
-func page(current, size int32) (int32, int32) {
-	if current < 1 {
-		current = 1
-	}
-	if size < 1 {
-		size = 10
-	}
-	if size > 10000 {
-		size = 10000
-	}
-	return current, size
-}
-
 // tree 按权重降序组装菜单，筛选后找不到父级的节点提升到根层。
 func tree(items []*pb.Menu) []*pb.Menu {
 	sort.SliceStable(items, func(i, j int) bool { return items[i].Sequence > items[j].Sequence })
@@ -92,6 +78,14 @@ func guardRole(ctx context.Context, tx *gorm.DB, id int64, menus []*pb.RoleMenu)
 	}
 	if roleID == 0 {
 		return bad()
+	}
+	// 受独立助手授权保护的角色同样属于转授边界，不能只核对菜单集合。
+	var assistant int
+	if err := tx.Raw("SELECT 1 FROM admin_agent_role WHERE role_id=? FOR SHARE", id).Scan(&assistant).Error; err != nil {
+		return internalError()
+	}
+	if assistant == 1 && !middleware.AllowAgent(ctx, tx, true) {
+		return forbidden()
 	}
 	var existing []int64
 	if e := tx.Raw("SELECT menu_id FROM admin_role_menu WHERE role_id=? ORDER BY menu_id FOR SHARE", id).Scan(&existing).Error; e != nil {

@@ -16,7 +16,7 @@ type MemberAccount struct {
 	Account      string    `gorm:"column:account;not null;comment:小写登录账号" json:"account"`                                         // 小写登录账号
 	PasswordHash string    `gorm:"column:password_hash;not null;comment:单向口令摘要" json:"password_hash"`                             // 单向口令摘要
 	Name         string    `gorm:"column:name;not null;comment:会员显示名称" json:"name"`                                               // 会员显示名称
-	Status       int32     `gorm:"column:status;not null;default:1;comment:1 启用，0 停用" json:"status"`                              // 1 启用，0 停用
+	Status       int32     `gorm:"column:status;not null;default:1;comment:1 启用，0 停用，-1 注销并保留账号" json:"status"`                   // 1 启用，0 停用，-1 注销并保留账号
 	Assistant    int32     `gorm:"column:assistant;not null;comment:0 禁止使用助手，1 已授权" json:"assistant"`                             // 0 禁止使用助手，1 已授权
 	CreatedAt    time.Time `gorm:"column:created_at;not null;default:CURRENT_TIMESTAMP(3);comment:注册时间，北京时间毫秒" json:"created_at"` // 注册时间，北京时间毫秒
 }

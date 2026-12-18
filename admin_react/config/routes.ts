@@ -63,6 +63,12 @@ export default [
         name: 'user',
         component: './system/User',
       },
+      { path: '/system/logins', code: 'logins', access: 'showLogins', name: 'logins', component: './system/Operations' },
+      { path: '/system/audits', code: 'audits', access: 'showAudits', name: 'audits', component: './system/Operations' },
+      { path: '/system/sessions', code: 'sessions', access: 'showSessions', name: 'sessions', component: './system/Operations' },
+      { path: '/system/members', code: 'members', access: 'showMembers', name: 'members', component: './system/Operations' },
+      { path: '/system/settings', code: 'settings', access: 'showSettings', name: 'settings', component: './system/Operations' },
+      { path: '/system/dictionary', code: 'dictionary', access: 'showDictionary', name: 'dictionary', component: './system/Operations' },
     ],
   },
   {

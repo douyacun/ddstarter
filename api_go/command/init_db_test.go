@@ -22,7 +22,7 @@ func TestInitInput(t *testing.T) {
 			t.Fatal("无效密码应在建表前拒绝")
 		}
 	}
-	if strings.Count(scripts.Schema, "CREATE TABLE ") != 13 || strings.Contains(strings.ToUpper(scripts.Schema), "DROP ") {
+	if strings.Count(scripts.Schema, "CREATE TABLE ") != 16 || strings.Contains(strings.ToUpper(scripts.Schema), "DROP ") {
 		t.Fatal("初始化只允许创建基础表")
 	}
 }
@@ -63,7 +63,7 @@ func TestInitDBMySQL(t *testing.T) {
 	if err := db.First(&admin, 1).Error; err != nil || admin.IsAdmin != 1 || !sensitive.IPasswordImpl.Compare(admin.Password, password) {
 		t.Fatal("管理员初始化或重复执行保护失败")
 	}
-	for table, want := range map[string]int64{"member_account": 0, "member_session": 0, "member_file": 0, "member_identity": 0, "admin_agent_role": 0, "admin_agent_confirmation": 0, "admin_user": 1, "admin_user_role": 1, "admin_user_login_log": 0, "admin_role": 1, "admin_menu": 17, "admin_menu_resource": 17, "admin_role_menu": 17} {
+	for table, want := range map[string]int64{"member_account": 0, "member_session": 0, "member_file": 0, "member_identity": 0, "admin_agent_role": 0, "admin_agent_confirmation": 0, "admin_user": 1, "admin_user_role": 1, "admin_user_login_log": 0, "admin_role": 1, "admin_menu": 28, "admin_menu_resource": 28, "admin_role_menu": 28, "admin_session": 0, "admin_audit": 0, "admin_option": 2} {
 		var got int64
 		if err := db.Table(table).Count(&got).Error; err != nil || got != want {
 			t.Fatalf("%s 记录数 %d，预期 %d，错误 %v", table, got, want, err)

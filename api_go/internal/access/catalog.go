@@ -31,13 +31,13 @@ var code = regexp.MustCompile("^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$")
 
 // register 注册单个方法，缺失访问模式或重复路由时拒绝建立目录。
 func (c Catalog) register(name string, a *common.Access) error {
-	// 仅登录型 RPC 可以不提供 REST 别名。按权限编码授权的操作还需使用路由资源映射。
+	// 纯 RPC 权限资源直接使用 POST 与完整方法名，不额外注册 REST。
 	if a == nil {
 		return fmt.Errorf("%s 缺少授权声明", name)
 	}
 	rpcOnly := a.Method == "" && a.Path == ""
 	if rpcOnly {
-		if _, ok := a.Mode.(*common.Access_Authenticated); !ok {
+		if _, ok := a.Mode.(*common.Access_Authenticated); !ok && a.GetPermission() == "" {
 			return fmt.Errorf("%s 纯 RPC 需要显式登录授权", name)
 		}
 	} else if a.Method == "" || !strings.HasPrefix(a.Path, "/api/v1/") {
@@ -94,4 +94,11 @@ func build() Catalog {
 var System = build()
 
 // Permission 根据 HTTP 方法和路由模板精确查询，未映射或无需操作权限时返回空串。
-func Permission(method, path string) string { return System.Routes[method+" "+path].Permission }
+func Permission(method, path string) string {
+	if method == "POST" {
+		if op, ok := System.Methods[path]; ok && op.Path == "" {
+			return op.Permission
+		}
+	}
+	return System.Routes[method+" "+path].Permission
+}

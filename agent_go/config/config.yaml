@@ -1,0 +1,16 @@
+# 项目助手入口。引擎启动时校验模型、技能和工具选择，修改后重启生效。
+version: 3
+models:
+  flash: deepseek-flash
+  pro: deepseek-v4-pro
+# 实例共享并发槽位。以下预算分别限制单轮时长、模型调用次数、单次输出和完整对话轮次。
+runtime:
+  workers: 3
+  timeout_seconds: 120
+  max_llm_calls: 5
+  max_output_tokens: 2048
+  context_turns: 6
+# 入口按展示顺序列出文件名（省略 .yaml），子助手只由各自的父节点引用。
+entries:
+  - admin
+  - member
