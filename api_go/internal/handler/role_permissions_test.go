@@ -3,9 +3,12 @@ package handler
 import (
 	"context"
 	"crypto/rand"
+	agentpb "ddstarter/api_go/gen/agent/v1"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"reflect"
 	"regexp"
@@ -17,25 +20,16 @@ import (
 	pb "ddstarter/api_go/gen/system/v1"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
+	"ddstarter/api_go/internal/delegation"
 	"ddstarter/api_go/internal/middleware"
 	"ddstarter/api_go/internal/model"
 
-	"github.com/casbin/casbin/v2"
-	casbinmodel "github.com/casbin/casbin/v2/model"
-	"github.com/casbin/casbin/v2/persist"
-	gormadapter "github.com/casbin/gorm-adapter/v3"
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/app/server"
 	"github.com/cloudwego/hertz/pkg/common/ut"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
-
-type unavailablePolicyStore struct{ persist.Adapter }
-
-func (unavailablePolicyStore) LoadPolicy(casbinmodel.Model) error {
-	return errors.New("模拟策略加载失败")
-}
 
 func TestRoleVersion(t *testing.T) {
 	r := &model.AdminRole{ID: 7, Status: 1}
@@ -64,8 +58,8 @@ func TestRolePermissionsMySQL(t *testing.T) {
 	if err := db.Raw("SELECT DATABASE()").Scan(&name).Error; err != nil || name != "prime_role_test" {
 		t.Fatal("仅限 prime_role_test")
 	}
-	oldDB, old := cli.CfDb, middleware.Enforcer
-	t.Cleanup(func() { cli.CfDb = oldDB; middleware.Enforcer = old })
+	oldDB := cli.CfDb
+	t.Cleanup(func() { cli.CfDb = oldDB })
 	cli.CfDb = db
 	exec := func(sql string, args ...any) {
 		t.Helper()
@@ -89,16 +83,7 @@ func TestRolePermissionsMySQL(t *testing.T) {
 	exec("INSERT INTO admin_user(id,username,status) VALUES(41,'deleted',-1),(42,'enabled',1),(43,'disabled',0)")
 	exec("INSERT INTO admin_user_role(user_id,role_id) VALUES(41,7),(42,7),(43,7)")
 	exec("INSERT INTO admin_menu(id,code,name,description,sequence,type,path,properties,status) VALUES (3,'a','A','',1,'page','/a','',1),(8,'b','B','',2,'page','/b','',1)")
-	exec("INSERT INTO admin_menu_resource(menu_id,path,method) VALUES(3,'/shared','GET'),(8,'/shared','GET'),(8,'/edit','PUT')")
-	adapter, err := gormadapter.NewAdapterByDB(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	middleware.Enforcer, err = casbin.NewSyncedEnforcer("../../config/rbac_model.conf", adapter)
-	if err != nil {
-		t.Fatal(err)
-	}
-
+	exec("INSERT INTO admin_menu_resource(menu_id,path,method,permission) VALUES(3,'/api/v1/roles','GET','system.role.list'),(8,'/api/v1/roles','GET','system.role.list'),(8,'/api/v1/roles/:id','PUT','system.role.update')")
 	must := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -112,7 +97,7 @@ func TestRolePermissionsMySQL(t *testing.T) {
 	// 使用真实签名身份走兼容适配器，避免绕过服务级鉴权。
 	oldApp, oldJWT := config.App, middleware.AuthMiddleware
 	t.Cleanup(func() { config.App = oldApp; middleware.AuthMiddleware = oldJWT })
-	config.App = &config.Config{Authorization: "rbac"}
+	config.App = &config.Config{}
 	config.App.Middleware.Jwt.Key = rand.Text() + rand.Text()
 	middleware.NewJwtMiddleware()
 	exec("INSERT INTO admin_user(id,username,status,is_admin) VALUES (99,'operator',1,1)")
@@ -162,13 +147,13 @@ func TestRolePermissionsMySQL(t *testing.T) {
 			t.Fatalf("菜单数 %d，预期 %d", len(list), n)
 		}
 		for _, item := range []struct {
-			path, method string
-			want         bool
-		}{{"/shared", "GET", n > 0}, {"/edit", "PUT", write}} {
-			ok, err := middleware.Enforcer.Enforce("7", item.path, item.method)
+			code string
+			want bool
+		}{{"system.role.list", n > 0}, {"system.role.update", write}} {
+			ok, err := middleware.Allowed(db, 42, item.code, false)
 			must(err)
 			if ok != item.want {
-				t.Fatalf("%s 策略应为 %v", item.path, item.want)
+				t.Fatalf("%s 权限应为 %v", item.code, item.want)
 			}
 		}
 	}
@@ -194,7 +179,7 @@ func TestRolePermissionsMySQL(t *testing.T) {
 	role.Code = "copy"
 	role.Version = ""
 	send("POST", "/roles", role, 200)
-	menu := &pb.Menu{Id: 3, Status: 0, Resources: []*pb.MenuResource{{Path: "/shared", Method: "GET"}}}
+	menu := &pb.Menu{Id: 3, Status: 0, Resources: []*pb.MenuResource{{Path: "/api/v1/roles", Method: "GET"}}}
 	send("PUT", "/menus/3", menu, 200)
 	check(0, false)
 	menu.Status = 1
@@ -202,7 +187,7 @@ func TestRolePermissionsMySQL(t *testing.T) {
 	check(1, false)
 	menu.Resources = nil
 	send("PUT", "/menus/3", menu, 200)
-	if ok, err := middleware.Enforcer.Enforce("7", "/shared", "GET"); err != nil || ok {
+	if ok, err := middleware.Allowed(db, 42, "system.role.list", false); err != nil || ok {
 		t.Fatal("资源删除未生效")
 	}
 
@@ -223,14 +208,9 @@ func TestRolePermissionsMySQL(t *testing.T) {
 		t.Fatalf("并发更新响应 %d %d", a, b)
 	}
 
-	// 提交成功后模拟刷新失败。响应必须表明已落库，重复编码不能创建第二条。
-	middleware.Enforcer.SetAdapter(unavailablePolicyStore{adapter})
+	// 提交后重试相同编码，数据库只保留一个有效角色。
 	role.Code = "retry"
-	response := send("POST", "/roles", role, 200)
-	middleware.Enforcer.SetAdapter(adapter)
-	if !strings.Contains(response, `"policy_refresh_pending":true`) {
-		t.Fatal(response)
-	}
+	send("POST", "/roles", role, 200)
 	if !strings.Contains(send("POST", "/roles", role, 409), "ROLE_CODE_EXISTS") {
 		t.Fatal("重复编码应返回明确冲突")
 	}
@@ -239,7 +219,6 @@ func TestRolePermissionsMySQL(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("重复创建 %d", count)
 	}
-	must(middleware.ReloadPolicies())
 	exec("UPDATE admin_role SET status=-1 WHERE code='retry'")
 	send("POST", "/roles", role, 200)
 
@@ -263,7 +242,7 @@ func TestRolePermissionsMySQL(t *testing.T) {
 	}
 
 	// 先持有绑定事务的菜单共享锁。确认请求已到达 UPDATE，再提交新绑定。
-	// 若菜单处理器在 UPDATE 之前查询角色，提交后会遗漏刚绑定的角色。
+	// 使用新绑定的账号核对提交后可见的菜单权限。
 	for _, method := range []string{"PUT", "DELETE"} {
 		id := int64(101)
 		if method == "DELETE" {
@@ -275,7 +254,7 @@ func TestRolePermissionsMySQL(t *testing.T) {
 		must(lockRoleMenus(tx, []*pb.RoleMenu{{MenuId: 8}}))
 		must(tx.Exec("INSERT INTO admin_role(id,code,status) VALUES(?,?,1)", id, method).Error)
 		must(tx.Exec("INSERT INTO admin_role_menu(role_id,menu_id) VALUES(?,8)", id).Error)
-		must(tx.Exec("INSERT INTO casbin_rule(ptype,v0,v1,v2,v3,v4,v5) VALUES('p',?,'/old','GET','','','')", id).Error)
+		must(tx.Exec("INSERT INTO admin_user_role(user_id,role_id) VALUES(42,?)", id).Error)
 		reached := make(chan struct{}, 1)
 		hook := "test:menu_" + method
 		must(db.Callback().Update().Before("gorm:update").Register(hook, func(q *gorm.DB) {
@@ -283,7 +262,7 @@ func TestRolePermissionsMySQL(t *testing.T) {
 				reached <- struct{}{}
 			}
 		}))
-		body, err := json.Marshal(&pb.Menu{Id: 8, Status: 1, Resources: []*pb.MenuResource{{Method: "GET", Path: "/new"}}})
+		body, err := json.Marshal(&pb.Menu{Id: 8, Status: 1, Resources: []*pb.MenuResource{{Method: "GET", Path: "/api/v1/roles/:id"}}})
 		must(err)
 		done := make(chan string, 1)
 		go func() {
@@ -301,11 +280,12 @@ func TestRolePermissionsMySQL(t *testing.T) {
 		if !strings.Contains(result, `"success":true`) {
 			t.Fatal(result)
 		}
-		var paths []string
-		must(db.Table("casbin_rule").Where("ptype='p' AND v0=?", id).Pluck("v1", &paths).Error)
-		if method == "PUT" && (len(paths) != 1 || paths[0] != "/new") || method == "DELETE" && len(paths) > 0 {
-			t.Fatalf("%s 后策略异常 %v", method, paths)
+		allowed, err := middleware.Allowed(db, 42, "system.role.read", false)
+		must(err)
+		if allowed != (method == "PUT") {
+			t.Fatalf("%s 后新增绑定授权异常", method)
 		}
+
 	}
 }
 
@@ -365,25 +345,83 @@ func checkAgentTools(t *testing.T, exec func(string, ...any)) {
 	if !middleware.AllowAgent(ordinary, cli.CfDb, false) {
 		t.Fatal("入口角色授权无效")
 	}
+	// 普通账号仅有查询权限。列举后撤掉菜单，执行时必须重新查库。
+	exec("INSERT INTO admin_menu_resource(menu_id,path,method,permission) VALUES (3,'/api/v1/roles/:id','GET','system.role.read')")
+	exec("INSERT INTO admin_role_menu(role_id,menu_id) VALUES (7,3)")
+	if list := businessTools.list(ordinary); len(list) != 1 || list[0]["name"] != "read_role" {
+		t.Fatal("工具权限未按交集过滤", list)
+	}
+	// 对同一条持久化卡片校验入口开关、会员边界、工具权限及撤权后的历史补发。
+	token, _, err := middleware.AuthMiddleware.TokenGenerator(&middleware.AdminUser{Id: 42})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := http.Header{"Authorization": []string{"Bearer " + token}}
+	ui := func() *agentpb.RunEvent {
+		return &agentpb.RunEvent{Sequence: 7, Payload: &agentpb.RunEvent_Ui{Ui: &agentpb.UIMessage{ToolName: "read_role"}}}
+	}
+	t.Setenv("DDSTARTER_AGENT_A2UI", "0")
+	event := ui()
+	if authorizeUIEvent(t.Context(), h, event) != nil || event.GetUi() != nil || event.Sequence != 7 {
+		t.Fatal("关闭后仍显示界面或丢失游标")
+	}
+	t.Setenv("DDSTARTER_AGENT_A2UI", "1")
+	if authorizeUIEvent(t.Context(), h, ui()) != nil || authorizeUI(t.Context(), h, "draft_role_menus") == nil || authorizeUI(context.WithValue(t.Context(), memberChannel{}, true), h, "read_role") == nil {
+		t.Fatal("界面权限未绑定实际工具或入口")
+	}
+	// 经真实 MCP 入口验证签名、参数分发与撤权，不能仅依赖进程内的工具列表。
+	call := func() *httptest.ResponseRecorder {
+		t.Helper()
+		const body = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_role","arguments":{"id":88}}}`
+		req := httptest.NewRequest("POST", "/internal/agent/mcp", strings.NewReader(body))
+		delegation.Sign(req.Header, req.URL.Path, "42", rand.Text(), []byte(body))
+		w := httptest.NewRecorder()
+		businessCallback(w, req)
+		return w
+	}
+	if w := call(); w.Code != 200 || !strings.Contains(w.Body.String(), `"structuredContent":{"id":88`) {
+		t.Fatal("查询角色工具未返回结构化结果", w.Body)
+	}
+	exec("DELETE FROM admin_role_menu WHERE role_id=7 AND menu_id=3")
+	snapshot := &agentpb.Run{Ui: &agentpb.UICapability{Version: "v0.9"}, Tools: []*agentpb.ToolStatus{{Name: "read_role"}}}
+	if authorizeHistory(t.Context(), h, snapshot) == nil {
+		t.Fatal("撤权后仍可读取界面运行摘要")
+	}
+	if authorizeUIEvent(t.Context(), h, ui()) == nil {
+		t.Fatal("撤权后仍可重放卡片")
+	}
+	if w := call(); w.Code != 200 || !strings.Contains(w.Body.String(), `"isError":true`) {
+		t.Fatal("撤权后仍可调用工具")
+	}
+	exec("DELETE FROM admin_menu_resource WHERE permission='system.role.read'")
 	exec("DELETE FROM admin_agent_role WHERE role_id=7")
-	if middleware.AllowAgent(ordinary, cli.CfDb, false) {
+	if middleware.AllowAgent(ordinary, cli.CfDb, false) || call().Code != 403 {
 		t.Fatal("入口撤权未生效")
 	}
 	ctx := middleware.DelegatedActor(t.Context(), 99)
-	if len(roleTools(ctx)) != 2 {
+	if len(businessTools.list(ctx)) != 2 {
 		t.Fatal("管理员未看到读写工具")
 	}
-	if len(roleTools(middleware.DelegatedActor(t.Context(), 43))) != 0 {
+	if len(businessTools.list(middleware.DelegatedActor(t.Context(), 43))) != 0 {
 		t.Fatal("停用账号仍可列举工具")
+	}
+	for _, input := range []string{`{"id":88,"actor":99}`, `{"id":88,"menus":[]}`, `{"id":0}`, `null`} {
+		if _, e := businessTools.call(ctx, rand.Text(), "read_role", json.RawMessage(input)); e == nil {
+			t.Fatal("非法参数仍可调用", input)
+		}
+	}
+	if _, e := businessTools.call(ctx, rand.Text(), "not_registered", json.RawMessage(`{}`)); e == nil {
+		t.Fatal("未注册工具被调用")
 	}
 	draft := func() (string, []byte) {
 		t.Helper()
-		r, e := callRoleTool(ctx, "", "read_role", toolRequest{ID: 88})
+		run := rand.Text()
+		r, e := businessTools.call(ctx, run, "read_role", json.RawMessage(`{"id":88}`))
 		if e != nil {
 			t.Fatal(e)
 		}
-		run := rand.Text()
-		d, e := callRoleTool(ctx, run, "draft_role_menus", toolRequest{ID: 88, Version: r["version"].(string), Menus: []int64{3}})
+		args, _ := json.Marshal(roleDraftInput{ID: 88, Version: r["version"].(string), Menus: []int64{3}})
+		d, e := businessTools.call(ctx, run, "draft_role_menus", args)
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -392,7 +430,7 @@ func checkAgentTools(t *testing.T, exec func(string, ...any)) {
 	}
 	run, b := draft()
 	exec("UPDATE admin_user SET status=0 WHERE id=99")
-	if _, e := callRoleTool(ctx, run, "read_role", toolRequest{ID: 88}); e == nil || commitDecision(ctx, 99, run, b) != "denied" {
+	if _, e := businessTools.call(ctx, run, "read_role", json.RawMessage(`{"id":88}`)); e == nil || commitDecision(ctx, 99, run, b) != "denied" {
 		t.Fatal("撤权未阻止调用")
 	}
 	exec("UPDATE admin_user SET status=1 WHERE id=99")
@@ -423,4 +461,46 @@ func checkAgentTools(t *testing.T, exec func(string, ...any)) {
 	}
 	exec("DELETE FROM admin_role_menu WHERE role_id=88")
 	exec("DELETE FROM admin_role WHERE id=88")
+}
+
+// TestToolRegistration 用不同参数结构验证通用分发边界，禁止配置覆盖同名工具。
+func TestToolRegistration(t *testing.T) {
+	type input struct {
+		Text string `json:"text"`
+	}
+	fn := toolHandler(func(_ context.Context, run string, q input) (object, error) {
+		return object{"text": q.Text, "run": run}, nil
+	})
+	out, e := fn(t.Context(), "example", json.RawMessage(`{"text":"示例"}`))
+	if e != nil || out["text"] != "示例" || out["run"] != "example" {
+		t.Fatal("工具参数解析异常")
+	}
+	defer func() {
+		if recover() == nil {
+			t.Fatal("重复工具注册没有被拒绝")
+		}
+	}()
+	registerTools(roleTools(), roleTools())
+}
+
+// TestMemberCatalogGate 会员展示开关不影响后台，撤销时保留补发游标。
+func TestMemberCatalogGate(t *testing.T) {
+	ctx := context.WithValue(t.Context(), memberChannel{}, true)
+	t.Setenv("DDSTARTER_AGENT_A2UI", "1")
+	t.Setenv("DDSTARTER_MEMBER_A2UI", "1")
+	event := func(name string) *agentpb.RunEvent {
+		return &agentpb.RunEvent{Sequence: 5, Payload: &agentpb.RunEvent_Ui{Ui: &agentpb.UIMessage{ToolName: name}}}
+	}
+	good, bad := event("member_text"), event("read_role")
+	if authorizeUIEvent(ctx, nil, good) != nil || good.GetUi() == nil || authorizeUIEvent(ctx, nil, bad) != nil || bad.GetUi() != nil || authorizeUI(ctx, nil, "read_role") == nil {
+		t.Fatal("会员目录权限错误")
+	}
+	r := &agentpb.Run{Ui: &agentpb.UICapability{Version: "v0.9", CatalogId: memberTextCatalog}}
+	if authorizeHistory(ctx, nil, r) != nil || r.Ui == nil {
+		t.Fatal("无法恢复本人卡片")
+	}
+	t.Setenv("DDSTARTER_MEMBER_A2UI", "0")
+	if authorizeUIEvent(ctx, nil, good) != nil || good.GetUi() != nil || good.Sequence != 5 || authorizeHistory(ctx, nil, r) != nil || r.Ui != nil {
+		t.Fatal("关闭未退回文本")
+	}
 }

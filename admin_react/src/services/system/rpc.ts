@@ -53,11 +53,6 @@ export function result<T>(data: T, total?: bigint) {
   return { success: true, data, total: total === undefined ? undefined : numberOf(total) };
 }
 
-/** 透传已提交但策略刷新待恢复的状态。 */
-export function saved(data: { policyRefreshPending: boolean }) {
-  return result({ policy_refresh_pending: data.policyRefreshPending });
-}
-
 /** 规范化分页参数，页码从 1 开始。 */
 export function pagination(p: API.PaginationParam) {
   return { current: Number(p.current ?? 1), pageSize: Number(p.pageSize ?? 10) };

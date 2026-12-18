@@ -1,27 +1,25 @@
 package main
 
-import (
-	"bufio"
-	"fmt"
-	"os"
-	"strings"
-)
-
 // usage 保留各命令的调用形式，按新项目从创建到交付的顺序展示。
 const usage = `DDStarter ` + version + `  ·  多端项目脚手架
 用法  ddstarter <命令> [参数]
 
 开始新项目（在项目父目录执行）
+  config list|set|reset    个人默认值，详见 ddstarter config --help
   create [ID]              创建项目。省略 ID 可进入交互向导
   help create              查看所有创建参数、默认值、组合约束和示例
   常用创建参数              --name 名称  --module Go模块前缀  --targets 应用和功能
                            --platforms 移动平台  --git mono|separate|none  --deploy docker|none
                            --dry-run 仅预览  --yes 直接创建
-  doctor [--targets 列表]   检查模板及选中应用的开发工具
+  doctor [--targets 列表]   检查模板或本地项目、工具版本和配置状态
+  self upgrade|rollback    升级或回退 CLI 本身，详见 ddstarter help self
+  completion bash|zsh      输出当前 Shell 的补全脚本
   version                  显示 CLI 版本，项目内还显示模板信息
 
 开发与验证（在含 ddstarter.yaml 的项目根目录执行）
-  add 目标 [--yes]          增补应用或功能，移动端另传 --platforms
+  info                     查看项目、模板摘要、应用和部署信息
+  setup --dry-run|--yes    按锁文件安装依赖，可选 --infra、--init-db，详见 ddstarter help setup
+  add [目标] [--yes]          省略目标进入增补菜单，已有应用保留
   check                    检查声明、目录、模块路径及关键文件
   dev [--targets 列表]      启动开发服务，多平台移动端用 --platforms 选一个
   build [--targets 列表]    构建应用，可用 --platforms 限定移动平台
@@ -46,9 +44,13 @@ const usage = `DDStarter ` + version + `  ·  多端项目脚手架
 // createUsage 同时供 help create 和 create --help 使用。展示固定版本，避免为了看帮助而读取项目或下载模板。
 const createUsage = `ddstarter create [ID] [选项]  ·  在当前目录下新建独立项目
 
-  ddstarter create                    在终端逐步选择，回车接受方括号中的默认值
+  ddstarter create                    方向键移动，空格多选，回车确认，q 取消
+                                      简易终端可用编号选择，例如 1,2
   ddstarter create ID [选项]           ID 必须放在选项前，写入前默认询问确认
   ddstarter create --config 文件 [选项]  从项目声明读取配置
+
+  菜单按 b 返回、q 取消，文本输入 :back 或 :q。确认前可查看文件清单。
+  使用 ddstarter config --help 查看个人默认值。显式选项优先，--config 不合并个人配置。
 
 项目身份
   ID                   输出目录名，例如 mall。小写字母开头，限小写字母、数字和连字符，
@@ -62,6 +64,10 @@ const createUsage = `ddstarter create [ID] [选项]  ·  在当前目录下新�
                        省略 ID 时从 project.id 读取。不能使用缩进式 YAML。
 
 应用与功能
+  --preset 预设         management 管理系统，ai AI 应用，site 企业官网，saas 会员网站，
+                       app 移动应用，tool 桌面工具，all 全端，custom 自定义。
+                       app 默认 weixin，all 默认三平台，可用 --platforms 修改。
+                       --preset 与 --config、--targets 互斥。
   --targets 列表        默认 api,admin。英文逗号分隔，不加空格、不重复。
                        应用至少选一个，member 和 agent 是附加功能。
                        例 api,admin,web,mobile,desktop,member,agent
@@ -84,7 +90,7 @@ const createUsage = `ddstarter create [ID] [选项]  ·  在当前目录下新�
   --source 来源         默认从 Codeup 获取固定模板，首次下载需要 SSH 读权限。
                        在模板仓根目录默认读取本地源码。也可指定本地模板目录、
                        ` + codeupSource + ` 或自建 HTTPS 模板 ZIP 地址。
-  --template-version 版本  当前支持 ` + templateVersion + `，指模板版本，和 CLI 版本分别管理。
+  --template-version 版本  默认 ` + templateVersion + `，兼容 ` + legacyVersion + `，已有项目沿用创建时的模板。
                        显式指定版本可在维护仓选择发行版。
   --sha256 摘要         模板 ZIP 的 64 位小写十六进制 SHA-256。自建站需同时提供
                        --template-version 和 --sha256，Codeup 自动校验内置摘要。
@@ -105,6 +111,7 @@ const createUsage = `ddstarter create [ID] [选项]  ·  在当前目录下新�
 示例
   # 预览 API 和管理后台，确认后将 --dry-run 换成 --yes
   ddstarter create mall --name 商城 --module example.com/mall --dry-run
+  ddstarter create portal-demo --preset site --dry-run
   # 只创建网站，无需 Go 模块
   ddstarter create portal --targets web --git none --yes
   # 管理后台对接已有服务
@@ -133,42 +140,25 @@ const gitHelp = `    mono      所有应用和契约共用一个 Git 仓库
     separate  各应用独立建仓，根目录管理项目声明、契约与部署配置
     none      不初始化 Git，适合已有仓库或临时验证`
 
-// createWizard 按已选应用询问相关参数。显式传入的值作为默认值，空输入不会覆盖用户选择。
-func createWizard(in *bufio.Reader, o *options, c *config) {
-	fmt.Fprintln(os.Stderr, "创建项目 · 回车接受默认值，完整选项见 ddstarter help create")
-	o.source = ask(in, "模板来源（codeup://ddstarter、本地目录或已指定版本与摘要的 HTTPS 地址）", defaultSource(*o, *c))
-	c.Project.ID = ask(in, "项目 ID（新目录名，小写字母开头，限小写字母、数字和连字符，最多 63 位）", "")
-	if c.Project.Name == "" {
-		c.Project.Name = c.Project.ID
-	}
-	c.Project.Name = ask(in, "显示名称（可用中文）", c.Project.Name)
-	fmt.Fprintln(os.Stderr, targetHelp)
-	c.Targets = strings.Split(ask(in, "应用和功能（英文逗号分隔）", strings.Join(c.Targets, ",")), ",")
-	if has(*c, "api") {
-		if c.Project.Module == "" {
-			c.Project.Module = "example.com/" + c.Project.ID
-		}
-		c.Project.Module = ask(in, "Go 模块前缀（自动追加 /api_go）", c.Project.Module)
-	} else if has(*c, "member") || has(*c, "admin") {
-		o.apiURL = ask(in, "已有 API 源地址（例如 https://api.example.org）", o.apiURL)
-	}
-	if has(*c, "mobile") {
-		fmt.Fprintln(os.Stderr, platformHelp)
-		if o.platforms == "" {
-			o.platforms = "weixin"
-		}
-		o.platforms = ask(in, "移动平台（英文逗号分隔）", o.platforms)
-	}
-	fmt.Fprintln(os.Stderr, gitHelp)
-	c.Git = ask(in, "Git 布局", c.Git)
-	if has(*c, "api") || has(*c, "admin") || has(*c, "web") {
-		// 保留自动模式的空值，避免仅查看向导就改变默认项目声明。
-		value := c.Deploy
-		if value == "" {
-			value = "docker"
-		}
-		if selected := ask(in, "部署配置（docker 生成容器文件，none 跳过）", value); selected != value {
-			c.Deploy = selected
-		}
-	}
+var commandHelp = map[string]string{
+	"setup": `ddstarter setup [--targets api,admin] [--infra] [--init-db] [--skip-deps] --dry-run|--yes
+  默认按锁文件恢复项目已选应用的依赖。--targets 可选 api、admin、web、mobile、desktop，用逗号分隔。
+  --infra      为 Docker 项目补齐缺失的本地私有配置，启动 MySQL 和 Redis 并等待健康
+  --init-db    使用 API 的 init_db 仅初始化空库，执行前设置 DDSTARTER_ADMIN_PASSWORD
+               与 --infra 同用时限定本地配置，单独使用时按 API 配置及环境变量连接
+  --skip-deps  已安装依赖时仅执行上述服务或数据库步骤
+  --dry-run    只预览，无需口令。--yes 确认执行，--json 输出结构化结果`,
+	"info":   "ddstarter info [--json]  离线显示项目、CLI、模板摘要、应用、平台和部署方式",
+	"doctor": "ddstarter doctor [--targets api,admin] [--json]  项目内检查已生成文件、开发工具和配置状态。项目外检查模板，指定 --source 或 --template-version 可切换到模板检查。",
+	"self": `ddstarter self upgrade --version X.Y.Z --sha256 二进制摘要 [--binary 本地文件 | --offline] --dry-run|--yes
+ddstarter self rollback [--sha256 旧版二进制摘要] --dry-run|--yes
+  --version  指定 CLI 正式版本，默认从 Codeup 对应标签构建
+  --sha256   从可信发行清单独立核对当前平台的二进制 SHA-256，旧安装器缺少回退摘要时也要提供
+  --binary   使用本地发行文件，不联网。--offline 仅使用已安装版本
+  --prefix   安装前缀绝对路径，默认 ~/.local。只切换受管链接，回退使用上一次切换记录
+  --dry-run  仅查看切换计划，--yes 确认，--json 输出结构化结果。不会更新项目或模板`,
+	"completion": `ddstarter completion bash|zsh  输出补全脚本，不修改 Shell 配置
+  Bash  source <(ddstarter completion bash)
+  Zsh   autoload -Uz compinit && compinit
+        source <(ddstarter completion zsh)`,
 }

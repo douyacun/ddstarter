@@ -18,7 +18,7 @@ import (
 )
 
 // System 串联身份校验、授权和应用逻辑，调用方必须传入原请求头。
-// 各方法由 invoke 按 Proto 声明统一授权，兼容和回切约定见 M2 使用与迁移说明。
+// 各方法由 invoke 按 Proto 声明统一授权，兼容入口约定见 M2 使用与迁移说明。
 type System struct{}
 type traceKey struct{}
 
@@ -58,7 +58,7 @@ func invoke[Q, R any](ctx context.Context, method string, req *connect.Request[Q
 		}
 		actor = middleware.CtxUserId(ctx)
 	}
-	ctx, err = middleware.Authorize(middleware.WithTarget(ctx, target), method, cli.CfDb.WithContext(ctx), false)
+	ctx, err = middleware.Authorize(ctx, method, cli.CfDb.WithContext(ctx), false)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +101,7 @@ func (System) UpdateRole(ctx context.Context, req *connect.Request[pb.UpdateRole
 	return invoke(ctx, rpc.RoleServiceUpdateRoleProcedure, req, doUpdateRole)
 }
 
-// DeleteRole 软删除角色并撤销其菜单策略。
+// DeleteRole 软删除角色并撤销其菜单绑定。
 func (System) DeleteRole(ctx context.Context, req *connect.Request[pb.DeleteRoleRequest]) (*connect.Response[pb.DeleteRoleResponse], error) {
 	return invoke(ctx, rpc.RoleServiceDeleteRoleProcedure, req, doDeleteRole)
 }
@@ -121,12 +121,12 @@ func (System) CreateMenu(ctx context.Context, req *connect.Request[pb.CreateMenu
 	return invoke(ctx, rpc.MenuServiceCreateMenuProcedure, req, doCreateMenu)
 }
 
-// UpdateMenu 更新菜单及资源绑定，重建受影响的角色策略。
+// UpdateMenu 更新菜单及资源绑定。
 func (System) UpdateMenu(ctx context.Context, req *connect.Request[pb.UpdateMenuRequest]) (*connect.Response[pb.UpdateMenuResponse], error) {
 	return invoke(ctx, rpc.MenuServiceUpdateMenuProcedure, req, doUpdateMenu)
 }
 
-// DeleteMenu 软删除菜单并移除资源，刷新关联角色策略。
+// DeleteMenu 软删除菜单并移除资源。
 func (System) DeleteMenu(ctx context.Context, req *connect.Request[pb.DeleteMenuRequest]) (*connect.Response[pb.DeleteMenuResponse], error) {
 	return invoke(ctx, rpc.MenuServiceDeleteMenuProcedure, req, doDeleteMenu)
 }

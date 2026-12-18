@@ -20,7 +20,7 @@ func TestConfigIsolation(t *testing.T) {
 	if err := first.Validate(true); err != nil {
 		t.Fatal(err)
 	}
-	if first.CfMysql.Port != "3333" || first.Redis.Key("login") != "first:login" || first.Authorization != "rbac" {
+	if first.CfMysql.Port != "3333" || first.Redis.Key("login") != "first:login" {
 		t.Fatal("环境覆盖或默认路径错误")
 	}
 	t.Setenv("DDSTARTER_MIDDLEWARE_JWT_KEY", "")
@@ -53,5 +53,18 @@ func TestConfigValidation(t *testing.T) {
 	c.CfMysql.Port = "65536"
 	if c.Validate(false) == nil {
 		t.Fatal("端口越界")
+	}
+}
+
+// TestRetiredAuthorization 避免旧部署在未核对绑定时静默切换授权方式。
+func TestRetiredAuthorization(t *testing.T) {
+	old := App
+	t.Cleanup(func() { App = old })
+	for _, mode := range []string{"", "rbac", "other", "rbac,role=other"} {
+		t.Setenv("DDSTARTER_AUTHORIZATION", mode)
+		err := LoadConfig("config.example.yml")
+		if (err == nil) != (mode == "" || mode == "rbac") {
+			t.Fatalf("旧配置 %q 校验异常 %v", mode, err)
+		}
 	}
 }

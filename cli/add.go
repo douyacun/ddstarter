@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -55,9 +56,17 @@ func add(id string, o options, r *result) error {
 	if id == "" {
 		id = o.targets
 	}
+	if id == "" && o.interactive() {
+		return (choiceMenu{bufio.NewReader(os.Stdin), os.Stderr, true}).add(initial, old, o, r)
+	}
 	if id == "" {
 		return invalid("请指定增补目标")
 	}
+	return planAdd(initial, old, id, o, r, nil)
+}
+
+// planAdd 共用原模板摘要、差异计算与冲突保护，交互确认针对本次即将提交的同一份计划。
+func planAdd(initial []byte, old config, id string, o options, r *result, menu *choiceMenu) error {
 	// 本地项目没有发行包摘要，不能偷偷切换为官方远程版本。
 	if old.Archive == "" && o.source == "" {
 		return invalid("本地项目增补请使用 --source 指定原模板目录")
@@ -151,7 +160,15 @@ func add(id string, o options, r *result) error {
 	if len(after) == 0 {
 		return check(".", old)
 	}
-	if !o.yes {
+	if menu != nil {
+		if err := menu.confirm(next, r.Changes, "增补"); err != nil {
+			return err
+		}
+		current, err := read(".", declaration)
+		if err != nil || !bytes.Equal(current, initial) {
+			return conflict("确认期间项目声明已变化，请重新增补")
+		}
+	} else if !o.yes {
 		return invalid("请预览后使用 --yes 执行增补")
 	}
 	return applyChanges(old, next, before, after)
@@ -251,4 +268,95 @@ func applyChanges(old, next config, before, after files) (err error) {
 		written = append(written, p)
 	}
 	return check(".", next)
+}
+
+// remaining 仅展示尚未安装的应用或平台，防止把重选当成卸载。
+func remaining(all, installed []string) []string {
+	return slices.DeleteFunc(slices.Clone(all), func(v string) bool { return slices.Contains(installed, v) })
+}
+
+// add 增补时固定原项目的来源、模块和服务地址，已安装的移动端还能继续选择剩余平台。
+func (m choiceMenu) add(initial []byte, old config, o options, r *result) error {
+	ps := remaining(platforms, old.Platforms)
+	available := remaining(targets, old.Targets)
+	if has(old, "mobile") && len(ps) > 0 {
+		available = append(available, "mobile")
+	}
+	if len(available) == 0 {
+		r.Message = "所有应用、功能和平台均已安装"
+		return nil
+	}
+	fmt.Fprintln(m.out, "已安装（保留）", strings.Join(old.Targets, ", "), "· b 返回，q 取消")
+	if len(old.Platforms) > 0 {
+		fmt.Fprintln(m.out, "已有平台", strings.Join(old.Platforms, ", "), "· 选择 mobile 仅补平台")
+	}
+	if old.Archive == "" && o.source == "" {
+		path, e := m.input("原模板目录", ".", nil)
+		if e != nil {
+			return e
+		}
+		o.source = path
+	}
+	var picked []string
+	for {
+		selected, e := m.choose("选择增补项", available, picked, true)
+		if e != nil {
+			return e
+		}
+		picked = selected
+		c := old
+		c.Targets = append(slices.Clone(old.Targets), picked...)
+		if err := validateFeatures(c); err != nil {
+			m.warn(err)
+			continue
+		}
+		if has(c, "api") && c.Project.Module == "" && o.module == "" {
+			p, _, err := readPreferences()
+			if err != nil {
+				return err
+			}
+			prefix := p["modulePrefix"]
+			if prefix == "" {
+				prefix = "example.com"
+			}
+			o.module, e = m.input("Go 模块前缀", prefix+"/"+c.Project.ID, moduleInput)
+		} else if !has(c, "api") && (has(c, "admin") || has(c, "member")) && c.APIURL == "" && o.apiURL == "" {
+			o.apiURL, e = m.input("已有 API 源地址", "", addressInput)
+		}
+		if e == errBack {
+			continue
+		}
+		if e != nil {
+			return e
+		}
+		opts := o
+		if !has(c, "api") {
+			opts.module = ""
+		}
+		if has(c, "api") || (!has(c, "admin") && !has(c, "member")) {
+			opts.apiURL = ""
+		}
+		if slices.Contains(picked, "mobile") {
+			defaults := ps[:1]
+			if o.platforms != "" {
+				defaults = strings.Split(o.platforms, ",")
+			}
+			chosen, err := m.choose("新增平台", ps, defaults, true)
+			if err == errBack {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			opts.platforms = strings.Join(chosen, ",")
+			o.platforms = opts.platforms
+		} else {
+			opts.platforms = ""
+		}
+		e = planAdd(initial, old, strings.Join(picked, ","), opts, r, &m)
+		if e == errBack {
+			continue
+		}
+		return e
+	}
 }

@@ -25,15 +25,6 @@ func (a *_adminRoleMenu) FindByRoleIds(ctx context.Context, roleIds ...int64) (A
 	return list, nil
 }
 
-// FindByMenuIds 按菜单编号批量读取绑定，使用调用方上下文中的事务。
-func (a *_adminRoleMenu) FindByMenuIds(ctx context.Context, menuIds ...int64) (AdminRoleMenuList, error) {
-	list := make(AdminRoleMenuList, 0)
-	if err := cli.Session(ctx).Where("role_id > 0 and menu_id in ?", menuIds).Find(&list).Error; err != nil {
-		return list, errors.Wrapf(err, "AdminRoleMenu.FindByMenuIds")
-	}
-	return list, nil
-}
-
 // BatchCreate 批量写入角色菜单绑定，空集合不执行写入。
 func (a *_adminRoleMenu) BatchCreate(ctx context.Context, list AdminRoleMenuList) error {
 	if err := cli.Session(ctx).Model(&model.AdminRoleMenu{}).Create(list).Error; err != nil {
@@ -85,15 +76,6 @@ func (list AdminRoleMenuList) GetMenuIdList() []int64 {
 	res := make([]int64, 0, len(list))
 	for _, v := range list {
 		res = append(res, v.MenuID)
-	}
-	return res
-}
-
-// GetRoleIds 提取需要重建兼容策略的角色编号。
-func (list AdminRoleMenuList) GetRoleIds() []int64 {
-	res := make([]int64, 0, len(list))
-	for _, v := range list {
-		res = append(res, v.RoleID)
 	}
 	return res
 }

@@ -1,26 +1,19 @@
-// Package middleware 核验请求身份、操作权限及兼容策略。
+// Package middleware 核验请求身份与操作权限。
 package middleware
 
 import (
 	"context"
-	"database/sql"
 	"errors"
-	"fmt"
-	"log/slog"
 	"os"
 	"sort"
-	"strconv"
-	"strings"
 	"time"
 
-	"ddstarter/api_go/config"
 	"ddstarter/api_go/internal/access"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/model"
 	"ddstarter/api_go/internal/utils"
 
 	"connectrpc.com/connect"
-	"github.com/casbin/casbin/v2"
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/spf13/cast"
 	"gorm.io/gorm"
@@ -35,28 +28,6 @@ const grantsFrom = ` FROM admin_user u
  JOIN admin_menu_resource mr ON mr.menu_id=m.id
  WHERE u.id=? AND u.status=1`
 const granted = "SELECT 1" + grantsFrom + " AND mr.permission=? LIMIT 1"
-
-// Mode 按权限编码选择模块覆盖或全局模式。启动时传空串校验整份配置。
-func Mode(permission string) (string, error) {
-	tokens := strings.Split(config.App.Authorization, ",")
-	mode := tokens[0]
-	valid := func(s string) bool { return s == "rbac" || s == "shadow" || s == "casbin" }
-	if !valid(mode) {
-		return "", errors.New("authorization 须为 rbac、shadow 或 casbin")
-	}
-	seen := map[string]bool{}
-	for _, token := range tokens[1:] {
-		k, v, ok := strings.Cut(token, "=")
-		if !ok || seen[k] || (k != "role" && k != "menu" && k != "user") || !valid(v) {
-			return "", fmt.Errorf("无效授权模块 %s", k)
-		}
-		seen[k] = true
-		if strings.HasPrefix(permission, "system."+k+".") {
-			mode = v
-		}
-	}
-	return mode, nil
-}
 
 // Allowed 查询有效授权是否存在，敏感写入传入事务并设置 lock，数据库错误必须拒绝操作。
 func Allowed(db *gorm.DB, uid int64, permission string, lock bool) (bool, error) {
@@ -82,12 +53,6 @@ func Identity(ctx context.Context, header string) (context.Context, error) {
 }
 
 type actionKey struct{}
-type targetKey struct{}
-
-// WithTarget 由入口传入已解码的目标编号，兼容旧库对具体资源路径的限制。
-func WithTarget(ctx context.Context, id int64) context.Context {
-	return context.WithValue(ctx, targetKey{}, id)
-}
 
 func denied() error {
 	return connect.NewError(connect.CodePermissionDenied, errors.New("无操作权限"))
@@ -124,43 +89,11 @@ func Authorize(ctx context.Context, procedure string, db *gorm.DB, lock bool) (c
 	if op.Permission == "" || user.IsAdmin == 1 {
 		return ctx, nil
 	}
-	mode, e := Mode(op.Permission)
-	if e != nil {
+	allow, err := Allowed(db, user.ID, op.Permission, lock)
+	if err != nil {
 		return ctx, unavailable()
 	}
-	var old, next bool
-	compare := func(tx *gorm.DB) error {
-		if mode != "rbac" {
-			legacy, err := legacySnapshot(tx, lock)
-			if err != nil {
-				return err
-			}
-			id, _ := ctx.Value(targetKey{}).(int64)
-			old, err = legacy.Enforce(strconv.FormatInt(user.ID, 10), strings.Replace(op.Path, ":id", strconv.FormatInt(id, 10), 1), op.Method)
-			if err != nil {
-				return err
-			}
-		}
-		if mode != "casbin" {
-			var err error
-			next, err = Allowed(tx, user.ID, op.Permission, lock)
-			return err
-		}
-		return nil
-	}
-	// 影子比较只执行一次业务，两个判定必须看到同一份已提交的授权数据。
-	if mode == "shadow" && !lock {
-		e = db.Transaction(compare, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
-	} else {
-		e = compare(db)
-	}
-	if e != nil {
-		return ctx, unavailable()
-	}
-	if mode == "shadow" && old != next {
-		slog.WarnContext(ctx, "权限差异", "user", user.ID, "permission", op.Permission, "casbin", old, "rbac", next)
-	}
-	if mode == "rbac" && !next || mode != "rbac" && !old {
+	if !allow {
 		return ctx, denied()
 	}
 	return ctx, nil
@@ -189,7 +122,7 @@ func Auth() app.HandlerFunc {
 				return
 			}
 		}
-		ctx, err := Authorize(WithTarget(ctx, cast.ToInt64(c.Param("id"))), op.Procedure, cli.Session(ctx), false)
+		ctx, err := Authorize(ctx, op.Procedure, cli.Session(ctx), false)
 		if err != nil {
 			utils.UnAuthResp(c, 403, "无法授权")
 			c.Abort()
@@ -227,29 +160,12 @@ func EffectivePermissions(ctx context.Context) ([]string, error) {
 			held[code] = true
 		}
 	}
-	var legacy *casbin.Enforcer
 	var out []string
 	for _, op := range access.System.Methods {
 		if op.Permission == "" {
 			continue
 		}
-		mode, e := Mode(op.Permission)
-		if e != nil {
-			return nil, unavailable()
-		}
 		allow := CtxIsAdmin(ctx) || held[op.Permission]
-		if !CtxIsAdmin(ctx) && mode != "rbac" {
-			if legacy == nil {
-				legacy, e = legacySnapshot(cli.Session(ctx), false)
-				if e != nil {
-					return nil, unavailable()
-				}
-			}
-			allow, e = legacy.Enforce(strconv.FormatInt(actor, 10), strings.Replace(op.Path, ":id", "1", 1), op.Method)
-			if e != nil {
-				return nil, unavailable()
-			}
-		}
 		if allow {
 			out = append(out, op.Permission)
 		}

@@ -1,13 +1,16 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -34,13 +37,55 @@ func TestDeepSeek(t *testing.T) {
 	}
 	s := testEngine(t)
 	t.Setenv("DEEPSEEK_API_KEY", key)
+	checkSampleTool(t, s)
+}
+
+// TestToolSelection 通过真实 ADK 和 MCP、合成模型验证工具过滤和单轮调用预算，禁止访问外部模型。
+func TestToolSelection(t *testing.T) {
+	s := testEngine(t)
+	s.cfg.Runtime.MaxLLMCalls = 2
+	var calls atomic.Int32
+	s.modelTransport = transport(func(req *http.Request) (*http.Response, error) {
+		b, err := io.ReadAll(req.Body)
+		if err != nil || bytes.Contains(b, []byte("hidden_number")) || !bytes.Contains(b, []byte("sample_number")) {
+			t.Error("模型可用工具不符合配置")
+			return nil, invalid
+		}
+		delta := `{"role":"assistant","content":"42"}`
+		reason := "stop"
+		if calls.Add(1) == 1 {
+			delta = `{"role":"assistant","tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"sample_number","arguments":"{}"}}]}`
+			reason = "tool_calls"
+		}
+		stream := `data: {"id":"sample","object":"chat.completion.chunk","choices":[{"index":0,"delta":` + delta + `,"finish_reason":null}]}
+
+data: {"id":"sample","object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":"` + reason + `"}],"usage":{"prompt_tokens":8,"completion_tokens":2,"total_tokens":10}}
+
+data: [DONE]
+
+`
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(stream)), Request: req}, nil
+	})
+	checkSampleTool(t, s)
+	if calls.Load() != 2 {
+		t.Fatal("调用次数不符合预算")
+	}
+}
+
+// checkSampleTool 用同一组合成工具核对离线模型和显式开启的付费联调，未选择的工具不得进入模型。
+func checkSampleTool(t *testing.T, s *engine) {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var m struct {
 			ID     json.RawMessage
 			Method string
-			Params struct{ ProtocolVersion string }
+			Params struct {
+				ProtocolVersion string
+				Name            string
+			}
 		}
-		if json.NewDecoder(r.Body).Decode(&m) != nil {
+		body, err := io.ReadAll(r.Body)
+		if err != nil || delegation.Verify(r.Header, r.URL.Path, body) != 1 || r.Header.Get("X-Run") == "" || json.Unmarshal(body, &m) != nil {
 			w.WriteHeader(400)
 			return
 		}
@@ -54,8 +99,13 @@ func TestDeepSeek(t *testing.T) {
 		case "initialize":
 			out = obj{"protocolVersion": m.Params.ProtocolVersion, "capabilities": obj{"tools": obj{}}, "serverInfo": obj{"name": "synthetic", "version": "1.0.0"}}
 		case "tools/list":
-			out = obj{"tools": []obj{{"name": "sample_number", "description": "Return the example number", "inputSchema": obj{"type": "object", "properties": obj{}}}}}
+			out = obj{"tools": []obj{{"name": "hidden_number", "description": "未授权工具", "inputSchema": obj{"type": "object", "properties": obj{}}}, {"name": "sample_number", "description": "Return the example number", "inputSchema": obj{"type": "object", "properties": obj{}}}}}
 		case "tools/call":
+			if m.Params.Name != "sample_number" {
+				t.Error("调用了未选择工具")
+				w.WriteHeader(403)
+				return
+			}
 			out = obj{"content": []obj{{"type": "text", "text": "42"}}}
 		default:
 			w.WriteHeader(202)

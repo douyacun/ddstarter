@@ -17,7 +17,6 @@ import {
 import { useEffect, useState } from 'react';
 import { fetchMenu } from '@/services/system/menu';
 import { addRole, getRole, updateRole } from '@/services/system/role';
-import { showPolicyResult } from '../../policyFeedback';
 import {
   changes,
   flatten,
@@ -174,7 +173,7 @@ export default function RoleModal({
       const res =
         edit && id ? await updateRole(id, preview) : await addRole(preview);
       if (!res.success) throw Error();
-      showPolicyResult(res.data, '角色已保存');
+      message.success('角色已保存');
       onSuccess();
     } catch (error) {
       const reason = (error as { response?: { data?: { errorName?: string } } })

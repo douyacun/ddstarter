@@ -2,6 +2,8 @@
 
 2026-12-16 · 桌面框架选用 Tauri。建议以 Tauri 2 + Rust + React + TypeScript + Vite 为基础，目录名为 `desktop_tauri/`。M4 已完成本地实现，实际范围见[M4 多端模板使用说明](M4多端模板使用说明.md)和[M4 发布清单及验收记录](progress/2026-12-M4-history.md)。
 
+B34 维护版已接入独立会员文本目录。见[使用说明](M4多端模板使用说明.md)和[双模式验收记录](progress/2026-12-B34-B35-history.md)。
+
 关联[总体架构](ConnectRPC架构决策与实施方案.md)、[权限设计](ConnectRPC权限设计.md)、[Agent 协议](Agent架构与实施方案.md)与[网站模板](网站模板架构与实施方案.md)。
 
 ## 1. 模板定位

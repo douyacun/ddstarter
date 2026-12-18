@@ -1,5 +1,5 @@
 import type { User } from '@/gen/system/v1/system_pb';
-import { id, numberOf, pagination, result, saved, users } from './rpc';
+import { id, numberOf, pagination, result, users } from './rpc';
 
 /** 将账号和角色投影为表单数据，不回填密码。 */
 export function userView(u: User): API.User {
@@ -28,15 +28,15 @@ export async function getUser(key: number) {
 
 /** 新建账号。 */
 export async function addUser(u: API.User) {
-  return saved(await users.createUser(input(u)));
+  return result(await users.createUser(input(u)));
 }
 
 /** 按编号更新账号。 */
 export async function updateUser(key: number, u: API.User) {
-  return saved(await users.updateUser({ ...input(u), id: id(key) }));
+  return result(await users.updateUser({ ...input(u), id: id(key) }));
 }
 
 /** 按编号删除账号。 */
 export async function delUser(key: number) {
-  return saved(await users.deleteUser({ id: id(key) }));
+  return result(await users.deleteUser({ id: id(key) }));
 }

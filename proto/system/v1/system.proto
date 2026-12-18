@@ -193,8 +193,8 @@ message CreateRoleRequest {
 
 // CreateRole 响应。
 message CreateRoleResponse {
-  // 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
-  bool policy_refresh_pending = 1;
+  // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+  bool policy_refresh_pending = 1 [deprecated = true];
 }
 
 // UpdateRole 请求。
@@ -219,8 +219,8 @@ message UpdateRoleRequest {
 
 // UpdateRole 响应。
 message UpdateRoleResponse {
-  // 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
-  bool policy_refresh_pending = 1;
+  // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+  bool policy_refresh_pending = 1 [deprecated = true];
 }
 
 // DeleteRole 请求。
@@ -231,8 +231,8 @@ message DeleteRoleRequest {
 
 // DeleteRole 响应。
 message DeleteRoleResponse {
-  // 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
-  bool policy_refresh_pending = 1;
+  // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+  bool policy_refresh_pending = 1 [deprecated = true];
 }
 
 // RoleService 后台角色及授权管理。
@@ -269,7 +269,7 @@ service RoleService {
       path: "/api/v1/roles/:id"
     };
   }
-  // DeleteRole 软删除角色并撤销其菜单策略。需要 system.role.delete 权限。
+  // DeleteRole 软删除角色并撤销其菜单绑定。需要 system.role.delete 权限。
   rpc DeleteRole(DeleteRoleRequest) returns (DeleteRoleResponse) {
     option (common.v1.access) = {
       permission: "system.role.delete"
@@ -335,8 +335,8 @@ message CreateMenuRequest {
 
 // CreateMenu 响应。
 message CreateMenuResponse {
-  // 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
-  bool policy_refresh_pending = 1;
+  // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+  bool policy_refresh_pending = 1 [deprecated = true];
 }
 
 // UpdateMenu 请求。
@@ -367,8 +367,8 @@ message UpdateMenuRequest {
 
 // UpdateMenu 响应。
 message UpdateMenuResponse {
-  // 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
-  bool policy_refresh_pending = 1;
+  // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+  bool policy_refresh_pending = 1 [deprecated = true];
 }
 
 // DeleteMenu 请求。
@@ -379,8 +379,8 @@ message DeleteMenuRequest {
 
 // DeleteMenu 响应。
 message DeleteMenuResponse {
-  // 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
-  bool policy_refresh_pending = 1;
+  // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+  bool policy_refresh_pending = 1 [deprecated = true];
 }
 
 // MenuService 导航和操作资源管理。
@@ -409,7 +409,7 @@ service MenuService {
       path: "/api/v1/menus"
     };
   }
-  // UpdateMenu 更新菜单及资源绑定，重建受影响的角色策略。需要 system.menu.update 权限。
+  // UpdateMenu 更新菜单及资源绑定。需要 system.menu.update 权限。
   rpc UpdateMenu(UpdateMenuRequest) returns (UpdateMenuResponse) {
     option (common.v1.access) = {
       permission: "system.menu.update"
@@ -417,7 +417,7 @@ service MenuService {
       path: "/api/v1/menus/:id"
     };
   }
-  // DeleteMenu 软删除菜单并移除资源，刷新关联角色策略。需要 system.menu.delete 权限。
+  // DeleteMenu 软删除菜单并移除资源。需要 system.menu.delete 权限。
   rpc DeleteMenu(DeleteMenuRequest) returns (DeleteMenuResponse) {
     option (common.v1.access) = {
       permission: "system.menu.delete"
@@ -483,8 +483,8 @@ message CreateUserRequest {
 
 // CreateUser 响应。
 message CreateUserResponse {
-  // 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
-  bool policy_refresh_pending = 1;
+  // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+  bool policy_refresh_pending = 1 [deprecated = true];
 }
 
 // UpdateUser 请求。
@@ -511,8 +511,8 @@ message UpdateUserRequest {
 
 // UpdateUser 响应。
 message UpdateUserResponse {
-  // 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
-  bool policy_refresh_pending = 1;
+  // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+  bool policy_refresh_pending = 1 [deprecated = true];
 }
 
 // DeleteUser 请求。
@@ -523,8 +523,8 @@ message DeleteUserRequest {
 
 // DeleteUser 响应。
 message DeleteUserResponse {
-  // 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
-  bool policy_refresh_pending = 1;
+  // 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+  bool policy_refresh_pending = 1 [deprecated = true];
 }
 
 // UserService 后台账号及分组管理。

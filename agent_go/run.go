@@ -40,7 +40,7 @@ func (s *engine) load(ctx context.Context, u, id string, tx *sql.Tx) (*pb.Run, s
 }
 
 // change 只有实际变化才推进游标；决议重放只返回已有结果。
-func (s *engine) change(ctx context.Context, u, id, delta string, fn func(*pb.Run, string) (bool, error)) (*pb.Run, error) {
+func (s *engine) change(ctx context.Context, u, id, delta string, fn func(*pb.Run, string) (bool, error), ui ...*pb.UIMessage) (*pb.Run, error) {
 	tx, e := s.db.BeginTx(ctx, nil)
 	if e != nil {
 		return nil, busy
@@ -50,12 +50,17 @@ func (s *engine) change(ctx context.Context, u, id, delta string, fn func(*pb.Ru
 	if e != nil {
 		return nil, e
 	}
+	previous := r.State
 	write, e := fn(r, rev)
 	if e != nil {
 		return nil, e
 	}
 	if write {
-		e = save(ctx, tx, r, delta)
+		// 会员结果仅在首次完成时追加，终态前的三帧允许各端从固定游标恢复。
+		if previous == "running" && r.State == "completed" && supportsMemberUI(u, r.Ui) {
+			ui = memberFrames(r)
+		}
+		e = save(ctx, tx, r, delta, ui...)
 	}
 	return r, e
 }
@@ -149,7 +154,7 @@ func (s *engine) StreamEvents(ctx context.Context, q *connect.Request[pb.StreamE
 		for pos < r.Sequence {
 			var b []byte
 			event := new(pb.RunEvent)
-			if s.db.QueryRowContext(ctx, "SELECT payload FROM run_events WHERE rid=? AND seq=?", id, pos+1).Scan(&b) != nil || proto.Unmarshal(b, event) != nil {
+			if s.db.QueryRowContext(ctx, "SELECT payload FROM run_events WHERE rid=? AND seq=?", id, pos+1).Scan(&b) != nil || proto.Unmarshal(b, event) != nil || event.RunId != id || event.Sequence != pos+1 {
 				return busy
 			}
 			if e = stream.Send(&pb.StreamEventsResponse{Event: event}); e != nil {
@@ -190,11 +195,11 @@ func (s *engine) recoverRuns(ctx context.Context) error {
 	}
 }
 
-// work 扫描持久任务，模型并发由固定槽位限制。确认回执失败时下轮继续核对。
+// work 扫描持久任务，模型并发由配置的槽位限制。确认回执失败时下轮继续核对。
 func (s *engine) work(ctx context.Context) {
 	tick := time.NewTicker(300 * time.Millisecond)
 	defer tick.Stop()
-	slots := make(chan struct{}, 3)
+	slots := make(chan struct{}, s.cfg.Runtime.Workers)
 	var cursor int64
 	for {
 		select {
@@ -238,7 +243,12 @@ func (s *engine) work(ctx context.Context) {
 			default:
 				continue
 			}
-			run, cancel := context.WithTimeout(ctx, 2*time.Minute)
+			// 决议核对不消耗模型预算，避免短模型超时阻止已提交回执恢复。
+			timeout := time.Duration(s.cfg.Runtime.TimeoutSeconds) * time.Second
+			if t.state == "deciding" {
+				timeout = 2 * time.Minute
+			}
+			run, cancel := context.WithTimeout(ctx, timeout)
 			if _, loaded := s.active.LoadOrStore(t.id, context.CancelFunc(cancel)); loaded {
 				cancel()
 				<-slots
@@ -345,7 +355,7 @@ func (s *engine) decide(ctx context.Context, u, id string) {
 			r.Text += "\n操作已提交。"
 		case "denied":
 			r.State = "failed"
-			r.Reason = "授权、有效期或角色版本已变化，未执行操作"
+			r.Reason = "授权、有效期或业务版本已变化，未执行操作"
 		default:
 			return false, nil
 		}

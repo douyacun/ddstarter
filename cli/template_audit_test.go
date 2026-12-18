@@ -65,3 +65,57 @@ func TestAdminProjectIdentity(t *testing.T) {
 		}
 	}
 }
+
+// TestAssistantAdd 先从无助手项目移除路由和页面，再通过正式增补流程恢复完整工作台。
+func TestAssistantAdd(t *testing.T) {
+	src := testRoot(t)
+	must(t, run([]string{"create", "plain", "--module", "example.org/plain", "--source", src, "--targets", "api,admin", "--git", "none", "--yes"}, &result{}))
+	t.Chdir("plain")
+	for _, enabled := range []bool{false, true} {
+		if enabled {
+			must(t, run([]string{"add", "agent", "--source", src, "--yes"}, &result{}))
+		}
+		routes, e := os.ReadFile("admin_react/config/routes.ts")
+		must(t, e)
+		if strings.Contains(string(routes), "./Assistant") != enabled {
+			t.Fatal("助手路由与选择不一致")
+		}
+		for _, file := range []string{"index.tsx", "surface.ts", "Card.tsx"} {
+			_, e = os.Stat("admin_react/src/pages/Assistant/" + file)
+			if enabled && e != nil || !enabled && !os.IsNotExist(e) {
+				t.Fatal("助手文件未按目标裁剪", file)
+			}
+		}
+	}
+}
+
+// TestMemberSurface 验证分仓可独立编译，且三个端使用相同的目录校验与回退规则。
+func TestMemberSurface(t *testing.T) {
+	src := testRoot(t)
+	read := func(path string) string { b, e := os.ReadFile(filepath.Join(src, path)); must(t, e); return string(b) }
+	for _, p := range []string{"desktop_tauri/src/", "web_nextjs/components/"} {
+		if read(p+"memberSurface.ts") != read("mobile_uniapp/src/assistant/memberSurface.ts") || read(p+"MemberResult.tsx") != read("web_nextjs/components/MemberResult.tsx") {
+			t.Fatal("会员目录适配器分叉", p)
+		}
+	}
+	must(t, run([]string{"create", "cards", "--module", "example.org/cards", "--source", src, "--targets", "api,member,web,mobile,desktop", "--platforms", "weixin", "--git", "none", "--yes"}, &result{}))
+	t.Chdir("cards")
+	for _, enabled := range []bool{false, true} {
+		if enabled {
+			must(t, run([]string{"add", "agent", "--source", src, "--yes"}, &result{}))
+		}
+		for _, path := range []string{"web_nextjs/components/desk.tsx", "desktop_tauri/src/Member.tsx"} {
+			data, e := os.ReadFile(path)
+			must(t, e)
+			if strings.Contains(string(data), "MemberResult") != enabled || strings.Contains(string(data), "ui: capability") != enabled {
+				t.Fatal("会员工作台引用未按功能裁剪", path)
+			}
+		}
+		for _, path := range []string{"mobile_uniapp/src/assistant/memberSurface.ts", "web_nextjs/components/MemberResult.tsx", "desktop_tauri/src/MemberResult.tsx"} {
+			_, e := os.Stat(path)
+			if enabled && e != nil || !enabled && !os.IsNotExist(e) {
+				t.Fatal("会员工作台文件未按功能裁剪", path)
+			}
+		}
+	}
+}

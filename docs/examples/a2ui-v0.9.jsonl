@@ -1,0 +1,6 @@
+{"createSurface":{"catalogId":"urn:ddstarter:admin:roles:1","surfaceId":"demo-read_role"},"version":"v0.9"}
+{"updateComponents":{"components":[{"component":"RoleResult","draft":{"event":{"context":{"menus":{"path":"/result/menus"}},"name":"draft_role_menus"}},"id":"root","refresh":{"event":{"name":"read_role"}},"value":{"path":"/result"}}],"surfaceId":"demo-read_role"},"version":"v0.9"}
+{"updateDataModel":{"path":"/result","surfaceId":"demo-read_role","value":{"id":88,"name":"示例","version":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","menus":[3]}},"version":"v0.9"}
+{"createSurface":{"catalogId":"urn:ddstarter:admin:roles:1","surfaceId":"demo-draft_role_menus"},"version":"v0.9"}
+{"updateComponents":{"components":[{"component":"MenuDiff","id":"root","value":{"path":"/result"}}],"surfaceId":"demo-draft_role_menus"},"version":"v0.9"}
+{"updateDataModel":{"path":"/result","surfaceId":"demo-draft_role_menus","value":{"after":[8],"approvalId":"example","before":[3]}},"version":"v0.9"}

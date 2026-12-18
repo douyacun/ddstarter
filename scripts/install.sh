@@ -4,12 +4,12 @@ set -eu
 umask 077
 repo=git@codeup.aliyun.com:601282d657a5c7b95a42b958/douyacun/ddstarter.git
 prefix=$HOME/.local
-version=1.3.1
+version=1.4.1
 offline=no
 rollback=no
 selected=no
 fail() { printf '%s\n' "$*" >&2; exit 1; }
-usage() { echo '用法 sh scripts/install.sh [--prefix 绝对路径] [--version 1.3.1|1.3.0|1.2.2|1.2.1 | --rollback] [--offline]'; }
+usage() { echo '用法 sh scripts/install.sh [--prefix 绝对路径] [--version 1.4.1|1.3.1|1.3.0|1.2.2|1.2.1 | --rollback] [--offline]'; }
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --prefix) [ "$#" -ge 2 ] || fail '缺少安装目录'; prefix=$2; shift;;
@@ -62,6 +62,9 @@ case "$version/$platform" in
   1.3.1/darwin-arm64) expected=e6092aa1568f4719a31382add434a0e3f60c9141ccb632c473f632c339d85f43;;
   1.3.1/linux-amd64) expected=b238dab8bc5b695c479a25be4258ffca1c67dd179ad7536bbab76b5d61d800c3;;
   1.3.1/linux-arm64) expected=b12312b7d05859cf999cfa69e5ce03e155606db096ac8c598db8b8cedc3f62c2;;
+  1.4.1/darwin-arm64) expected=00a138e4eb9188c1cbe7a6c7e23bcb760cd58edbd6addb960c588bb3edf79ee7;;
+  1.4.1/linux-amd64) expected=93e89623e38596fcc651b5762b354a370d1dedac0b924bdbc0d67536322f61e3;;
+  1.4.1/linux-arm64) expected=ca529387ff68c67c17093fae1562ced9dee34cfa3ebb0a7891fddc23511e9335;;
   *) fail '所选版本不在发行清单中';;
 esac
 digest() {
@@ -72,7 +75,7 @@ current=
 if [ -L "$entry" ]; then
   target=$(readlink "$entry")
   case "$target" in
-    "$root"/1.2.1/ddstarter|"$root"/1.2.2/ddstarter|"$root"/1.3.0/ddstarter|"$root"/1.3.1/ddstarter) current=$(basename "$(dirname "$target")");;
+    "$root"/1.2.1/ddstarter|"$root"/1.2.2/ddstarter|"$root"/1.3.0/ddstarter|"$root"/1.3.1/ddstarter|"$root"/1.4.1/ddstarter) current=$(basename "$(dirname "$target")");;
     *) fail "保留非本安装器管理的链接 $entry";;
   esac
 elif [ -e "$entry" ]; then

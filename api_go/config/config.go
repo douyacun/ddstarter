@@ -16,13 +16,12 @@ var App = &Config{}
 
 // Config 是一次加载得到的应用配置，启动后按只读方式使用。
 type Config struct {
-	Authorization string     `mapstructure:"authorization"` // 默认模式及模块覆盖，例如 shadow,role=rbac。
-	Env           string     `mapstructure:"env"`           // debug、test 或 prod，生产环境关闭兼容文档。
-	ServerAddr    string     `mapstructure:"server_addr"`   // HTTP 和 gRPC 共用的监听地址。
-	Log           Log        `mapstructure:"log"`
-	CfMysql       Mysql      `mapstructure:"mysql"`
-	Middleware    Middleware `mapstructure:"middleware"`
-	Redis         Redis      `mapstructure:"redis"`
+	Env        string     `mapstructure:"env"`         // debug、test 或 prod，生产环境关闭兼容文档。
+	ServerAddr string     `mapstructure:"server_addr"` // HTTP 和 gRPC 共用的监听地址。
+	Log        Log        `mapstructure:"log"`
+	CfMysql    Mysql      `mapstructure:"mysql"`
+	Middleware Middleware `mapstructure:"middleware"`
+	Redis      Redis      `mapstructure:"redis"`
 }
 
 // Log 控制服务日志级别。
@@ -79,14 +78,13 @@ func LoadConfig(path string) error {
 	v.SetEnvPrefix("DDSTARTER")
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	v.AllowEmptyEnv(true)
-	v.SetDefault("authorization", "casbin")
 	v.SetDefault("redis.prefix", "ddstarter")
 	// 显式绑定以支持未在旧版 YAML 中声明的配置项。
 	for _, key := range []string{
 		"authorization", "env", "server_addr", "log.level",
 		"mysql.host", "mysql.port", "mysql.user", "mysql.password", "mysql.db_name",
 		"redis.addr", "redis.port", "redis.db", "redis.password", "redis.prefix",
-		"middleware.jwt.key", "middleware.jwt.skip_paths", "middleware.casbin.skip_paths",
+		"middleware.jwt.key", "middleware.jwt.skip_paths",
 	} {
 		if err := v.BindEnv(key); err != nil {
 			return err
@@ -94,6 +92,10 @@ func LoadConfig(path string) error {
 	}
 	if err := v.ReadInConfig(); err != nil {
 		return fmt.Errorf("读取配置失败: %w", err)
+	}
+	// 旧部署若仍指定其他授权方式，须先核对有效绑定，避免静默改变授权范围。
+	if mode := v.GetString("authorization"); mode != "" && mode != "rbac" {
+		return fmt.Errorf("仅支持轻量 RBAC，请核对权限绑定并移除旧 authorization 配置")
 	}
 	var next Config
 	if err := v.Unmarshal(&next); err != nil {

@@ -47,6 +47,9 @@ const (
 	AgentServiceGetSessionProcedure = "/agent.v1.AgentService/GetSession"
 	// AgentServiceCreateRunProcedure is the fully-qualified name of the AgentService's CreateRun RPC.
 	AgentServiceCreateRunProcedure = "/agent.v1.AgentService/CreateRun"
+	// AgentServiceSubmitUIActionProcedure is the fully-qualified name of the AgentService's
+	// SubmitUIAction RPC.
+	AgentServiceSubmitUIActionProcedure = "/agent.v1.AgentService/SubmitUIAction"
 	// AgentServiceGetRunProcedure is the fully-qualified name of the AgentService's GetRun RPC.
 	AgentServiceGetRunProcedure = "/agent.v1.AgentService/GetRun"
 	// AgentServiceStreamEventsProcedure is the fully-qualified name of the AgentService's StreamEvents
@@ -77,6 +80,8 @@ type AgentServiceClient interface {
 	GetSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.GetSessionResponse], error)
 	// CreateRun 提交一轮对话，重复请求复用原任务，参数变化返回冲突。
 	CreateRun(context.Context, *connect.Request[v1.CreateRunRequest]) (*connect.Response[v1.CreateRunResponse], error)
+	// SubmitUIAction 只支持重新查询或生成待确认草案。
+	SubmitUIAction(context.Context, *connect.Request[v1.SubmitUIActionRequest]) (*connect.Response[v1.SubmitUIActionResponse], error)
 	// GetRun 按归属读取运行快照。
 	GetRun(context.Context, *connect.Request[v1.GetRunRequest]) (*connect.Response[v1.GetRunResponse], error)
 	// StreamEvents 从连续游标后追赶并订阅事件，断开不取消执行。
@@ -138,6 +143,12 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("CreateRun")),
 			connect.WithClientOptions(opts...),
 		),
+		submitUIAction: connect.NewClient[v1.SubmitUIActionRequest, v1.SubmitUIActionResponse](
+			httpClient,
+			baseURL+AgentServiceSubmitUIActionProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("SubmitUIAction")),
+			connect.WithClientOptions(opts...),
+		),
 		getRun: connect.NewClient[v1.GetRunRequest, v1.GetRunResponse](
 			httpClient,
 			baseURL+AgentServiceGetRunProcedure,
@@ -179,18 +190,19 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // agentServiceClient implements AgentServiceClient.
 type agentServiceClient struct {
-	listEvents    *connect.Client[v1.ListEventsRequest, v1.ListEventsResponse]
-	listAgents    *connect.Client[v1.ListAgentsRequest, v1.ListAgentsResponse]
-	createSession *connect.Client[v1.CreateSessionRequest, v1.CreateSessionResponse]
-	listSessions  *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
-	getSession    *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
-	createRun     *connect.Client[v1.CreateRunRequest, v1.CreateRunResponse]
-	getRun        *connect.Client[v1.GetRunRequest, v1.GetRunResponse]
-	streamEvents  *connect.Client[v1.StreamEventsRequest, v1.StreamEventsResponse]
-	cancelRun     *connect.Client[v1.CancelRunRequest, v1.CancelRunResponse]
-	confirmRun    *connect.Client[v1.ConfirmRunRequest, v1.ConfirmRunResponse]
-	uploadFile    *connect.Client[v1.UploadFileRequest, v1.UploadFileResponse]
-	downloadFile  *connect.Client[v1.DownloadFileRequest, v1.DownloadFileResponse]
+	listEvents     *connect.Client[v1.ListEventsRequest, v1.ListEventsResponse]
+	listAgents     *connect.Client[v1.ListAgentsRequest, v1.ListAgentsResponse]
+	createSession  *connect.Client[v1.CreateSessionRequest, v1.CreateSessionResponse]
+	listSessions   *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	getSession     *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
+	createRun      *connect.Client[v1.CreateRunRequest, v1.CreateRunResponse]
+	submitUIAction *connect.Client[v1.SubmitUIActionRequest, v1.SubmitUIActionResponse]
+	getRun         *connect.Client[v1.GetRunRequest, v1.GetRunResponse]
+	streamEvents   *connect.Client[v1.StreamEventsRequest, v1.StreamEventsResponse]
+	cancelRun      *connect.Client[v1.CancelRunRequest, v1.CancelRunResponse]
+	confirmRun     *connect.Client[v1.ConfirmRunRequest, v1.ConfirmRunResponse]
+	uploadFile     *connect.Client[v1.UploadFileRequest, v1.UploadFileResponse]
+	downloadFile   *connect.Client[v1.DownloadFileRequest, v1.DownloadFileResponse]
 }
 
 // ListEvents calls agent.v1.AgentService.ListEvents.
@@ -221,6 +233,11 @@ func (c *agentServiceClient) GetSession(ctx context.Context, req *connect.Reques
 // CreateRun calls agent.v1.AgentService.CreateRun.
 func (c *agentServiceClient) CreateRun(ctx context.Context, req *connect.Request[v1.CreateRunRequest]) (*connect.Response[v1.CreateRunResponse], error) {
 	return c.createRun.CallUnary(ctx, req)
+}
+
+// SubmitUIAction calls agent.v1.AgentService.SubmitUIAction.
+func (c *agentServiceClient) SubmitUIAction(ctx context.Context, req *connect.Request[v1.SubmitUIActionRequest]) (*connect.Response[v1.SubmitUIActionResponse], error) {
+	return c.submitUIAction.CallUnary(ctx, req)
 }
 
 // GetRun calls agent.v1.AgentService.GetRun.
@@ -267,6 +284,8 @@ type AgentServiceHandler interface {
 	GetSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.GetSessionResponse], error)
 	// CreateRun 提交一轮对话，重复请求复用原任务，参数变化返回冲突。
 	CreateRun(context.Context, *connect.Request[v1.CreateRunRequest]) (*connect.Response[v1.CreateRunResponse], error)
+	// SubmitUIAction 只支持重新查询或生成待确认草案。
+	SubmitUIAction(context.Context, *connect.Request[v1.SubmitUIActionRequest]) (*connect.Response[v1.SubmitUIActionResponse], error)
 	// GetRun 按归属读取运行快照。
 	GetRun(context.Context, *connect.Request[v1.GetRunRequest]) (*connect.Response[v1.GetRunResponse], error)
 	// StreamEvents 从连续游标后追赶并订阅事件，断开不取消执行。
@@ -324,6 +343,12 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(agentServiceMethods.ByName("CreateRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentServiceSubmitUIActionHandler := connect.NewUnaryHandler(
+		AgentServiceSubmitUIActionProcedure,
+		svc.SubmitUIAction,
+		connect.WithSchema(agentServiceMethods.ByName("SubmitUIAction")),
+		connect.WithHandlerOptions(opts...),
+	)
 	agentServiceGetRunHandler := connect.NewUnaryHandler(
 		AgentServiceGetRunProcedure,
 		svc.GetRun,
@@ -374,6 +399,8 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceGetSessionHandler.ServeHTTP(w, r)
 		case AgentServiceCreateRunProcedure:
 			agentServiceCreateRunHandler.ServeHTTP(w, r)
+		case AgentServiceSubmitUIActionProcedure:
+			agentServiceSubmitUIActionHandler.ServeHTTP(w, r)
 		case AgentServiceGetRunProcedure:
 			agentServiceGetRunHandler.ServeHTTP(w, r)
 		case AgentServiceStreamEventsProcedure:
@@ -417,6 +444,10 @@ func (UnimplementedAgentServiceHandler) GetSession(context.Context, *connect.Req
 
 func (UnimplementedAgentServiceHandler) CreateRun(context.Context, *connect.Request[v1.CreateRunRequest]) (*connect.Response[v1.CreateRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent.v1.AgentService.CreateRun is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) SubmitUIAction(context.Context, *connect.Request[v1.SubmitUIActionRequest]) (*connect.Response[v1.SubmitUIActionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent.v1.AgentService.SubmitUIAction is not implemented"))
 }
 
 func (UnimplementedAgentServiceHandler) GetRun(context.Context, *connect.Request[v1.GetRunRequest]) (*connect.Response[v1.GetRunResponse], error) {

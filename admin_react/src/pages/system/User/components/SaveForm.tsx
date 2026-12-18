@@ -1,4 +1,3 @@
-import { showPolicyResult } from '../../policyFeedback';
 import type { ProFormInstance } from '@ant-design/pro-components';
 import {
   ModalForm,
@@ -76,7 +75,6 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
           ? await Util.encryptPassword(values.password)
           : undefined;
 
-        let saved;
         if (props.id) {
           if (userData?.roles) {
             const roles = values.roles!;
@@ -90,12 +88,12 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
             }
             values.roles = roles;
           }
-          saved = await updateUser(props.id, values);
+          await updateUser(props.id, values);
         } else {
-          saved = await addUser(values);
+          await addUser(values);
         }
 
-        showPolicyResult(saved.data,
+        message.success(
           intl.formatMessage({ id: 'component.message.success.save' }),
         );
         props.onSuccess();

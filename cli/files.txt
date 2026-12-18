@@ -55,10 +55,13 @@ admin_react/src/locales/zh-CN/settingDrawer.ts
 admin_react/src/locales/zh-CN/settings.ts
 admin_react/src/manifest.json
 admin_react/src/pages/404.tsx
+admin_react/src/pages/Assistant/Card.tsx
 admin_react/src/pages/Assistant/events.test.ts
 admin_react/src/pages/Assistant/events.ts
 admin_react/src/pages/Assistant/index.less
 admin_react/src/pages/Assistant/index.tsx
+admin_react/src/pages/Assistant/surface.test.ts
+admin_react/src/pages/Assistant/surface.ts
 admin_react/src/pages/Welcome.tsx
 admin_react/src/pages/system/Menu/components/MenuForm.tsx
 admin_react/src/pages/system/Menu/components/ResourceForm.tsx
@@ -72,7 +75,6 @@ admin_react/src/pages/system/Role/permissions.ts
 admin_react/src/pages/system/User/components/RoleSelect.tsx
 admin_react/src/pages/system/User/components/SaveForm.tsx
 admin_react/src/pages/system/User/index.tsx
-admin_react/src/pages/system/policyFeedback.ts
 admin_react/src/pages/user/login/index.less
 admin_react/src/pages/user/login/index.tsx
 admin_react/src/pages/user/profile/index.tsx
@@ -98,6 +100,7 @@ admin_react/tests/setupTests.jsx
 admin_react/tsconfig.json
 admin_react/types/index.d.ts
 agent/config.yaml
+agent/skills/common.md
 agent/skills/member.md
 agent/skills/roles.md
 api_go/.dockerignore
@@ -115,7 +118,6 @@ api_go/command/server.go
 api_go/config/config.example.yml
 api_go/config/config.go
 api_go/config/config_test.go
-api_go/config/rbac_model.conf
 api_go/docs/docs.go
 api_go/docs/swagger.json
 api_go/docs/swagger.yaml
@@ -145,6 +147,7 @@ api_go/internal/dao/agent.go
 api_go/internal/dao/member.go
 api_go/internal/delegation/sign.go
 api_go/internal/handler/agent.go
+api_go/internal/handler/agent_registry.go
 api_go/internal/handler/agent_tools.go
 api_go/internal/handler/current.go
 api_go/internal/handler/login.go
@@ -161,7 +164,6 @@ api_go/internal/handler/users.go
 api_go/internal/health.go
 api_go/internal/health_test.go
 api_go/internal/http.go
-api_go/internal/middleware/casbin.go
 api_go/internal/middleware/jwt.go
 api_go/internal/middleware/permission.go
 api_go/internal/model/admin_agent_confirmation.gen.go
@@ -315,6 +317,8 @@ desktop_tauri/src-tauri/src/cloud.rs
 desktop_tauri/src-tauri/src/main.rs
 desktop_tauri/src-tauri/tauri.conf.json
 desktop_tauri/src/Member.tsx
+desktop_tauri/src/MemberResult.tsx
+desktop_tauri/src/memberSurface.ts
 desktop_tauri/src/env.d.ts
 desktop_tauri/src/main.tsx
 desktop_tauri/src/style.css
@@ -328,6 +332,7 @@ mobile_uniapp/retain.mjs
 mobile_uniapp/src/App.vue
 mobile_uniapp/src/account/index.vue
 mobile_uniapp/src/assistant/index.vue
+mobile_uniapp/src/assistant/memberSurface.ts
 mobile_uniapp/src/env.d.ts
 mobile_uniapp/src/gen/rpc.ts
 mobile_uniapp/src/main.ts
@@ -357,6 +362,8 @@ web_nextjs/app/robots.ts
 web_nextjs/components.json
 web_nextjs/components/cleaner.tsx
 web_nextjs/components/desk.tsx
+web_nextjs/components/MemberResult.tsx
+web_nextjs/components/memberSurface.ts
 web_nextjs/components/ui/button.tsx
 web_nextjs/lib/backend.ts
 web_nextjs/lib/utils.ts

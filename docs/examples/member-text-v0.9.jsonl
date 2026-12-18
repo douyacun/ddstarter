@@ -1,0 +1,3 @@
+{"createSurface":{"catalogId":"urn:ddstarter:member:text:1","surfaceId":"demo-member_text"},"version":"v0.9"}
+{"updateComponents":{"components":[{"component":"TextResult","id":"root","value":{"path":"/result"}}],"surfaceId":"demo-member_text"},"version":"v0.9"}
+{"updateDataModel":{"path":"/result","surfaceId":"demo-member_text","value":{"characters":4,"lines":2}},"version":"v0.9"}

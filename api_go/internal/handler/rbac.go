@@ -26,7 +26,7 @@ func doListMenus(ctx context.Context, query *pb.ListMenusRequest) (*pb.ListMenus
 
 	// 角色编辑额外返回菜单资源分类，不影响普通导航。
 	if query.ForRole {
-		// 与角色策略使用同一份菜单资源；查询失败不能把未知权限展示成只读。
+		// 与角色授权使用同一份菜单资源；查询失败不能把未知权限展示成只读。
 		ids := make([]int64, 0, len(etyList))
 		for _, menu := range etyList {
 			ids = append(ids, menu.Id)
@@ -119,7 +119,7 @@ func doCreateMenu(ctx context.Context, req *pb.CreateMenuRequest) (*pb.CreateMen
 	return &pb.CreateMenuResponse{}, nil
 }
 
-// doUpdateMenu 更新菜单及资源绑定，重建受影响的角色策略。
+// doUpdateMenu 更新菜单及资源绑定。
 func doUpdateMenu(ctx context.Context, ety *pb.UpdateMenuRequest) (*pb.UpdateMenuResponse, error) {
 
 	if ety.Id <= 0 {
@@ -136,13 +136,6 @@ func doUpdateMenu(ctx context.Context, ety *pb.UpdateMenuRequest) (*pb.UpdateMen
 
 	if err := dao.AdminMenu.Update(ctx, ety); err != nil {
 		cli.Logger.CtxErrorf(ctx, "AdminMenuEdit.deleteByMenuId.err %v", err)
-		return nil, internalError()
-	}
-
-	// UPDATE 已持有菜单行的排他锁。此后再建立读快照，才能看见先提交的角色绑定。
-	roleMenu, err := dao.AdminRoleMenu.FindByMenuIds(ctx, ety.Id)
-	if err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminMenuEdit.FindByMenuIds.err %v", err)
 		return nil, internalError()
 	}
 
@@ -188,11 +181,10 @@ func doUpdateMenu(ctx context.Context, ety *pb.UpdateMenuRequest) (*pb.UpdateMen
 		}
 	}
 
-	pending, e := finishRolePolicies(ctx, tx, roleMenu.GetRoleIds()...)
-	return &pb.UpdateMenuResponse{PolicyRefreshPending: pending}, e
+	return &pb.UpdateMenuResponse{}, commitBindings(ctx, tx)
 }
 
-// doDeleteMenu 软删除菜单并移除资源，刷新关联角色策略。
+// doDeleteMenu 软删除菜单并移除资源。
 func doDeleteMenu(ctx context.Context, req *pb.DeleteMenuRequest) (*pb.DeleteMenuResponse, error) {
 	id := req.Id
 	if id <= 0 {
@@ -212,19 +204,11 @@ func doDeleteMenu(ctx context.Context, req *pb.DeleteMenuRequest) (*pb.DeleteMen
 		return nil, internalError()
 	}
 
-	// UPDATE 已持有菜单行的排他锁。此后再建立读快照，才能看见先提交的角色绑定。
-	roleMenu, err := dao.AdminRoleMenu.FindByMenuIds(ctx, id)
-	if err != nil {
-		cli.Logger.CtxErrorf(ctx, "AdminMenuEdit.FindByMenuIds.err %v", err)
-		return nil, internalError()
-	}
-
 	if err := dao.AdminMenuResource.DeleteByMenuId(ctx, id); err != nil {
 		cli.Logger.CtxErrorf(ctx, "删除菜单资源失败 %v", err)
 		return nil, internalError()
 	}
-	pending, e := finishRolePolicies(ctx, tx, roleMenu.GetRoleIds()...)
-	return &pb.DeleteMenuResponse{PolicyRefreshPending: pending}, e
+	return &pb.DeleteMenuResponse{}, commitBindings(ctx, tx)
 }
 
 // doListRoles 分页查询未删除角色，返回摘要和符合条件的总数。
@@ -310,8 +294,7 @@ func doCreateRole(ctx context.Context, req *pb.CreateRoleRequest) (*pb.CreateRol
 		}
 	}
 
-	pending, e := finishRolePolicies(ctx, tx, ety.Id)
-	return &pb.CreateRoleResponse{PolicyRefreshPending: pending}, e
+	return &pb.CreateRoleResponse{}, commitBindings(ctx, tx)
 }
 
 // doUpdateRole 按版本替换角色与菜单绑定，版本失效返回 Aborted，编码重复返回 AlreadyExists。
@@ -331,11 +314,10 @@ func doUpdateRole(ctx context.Context, ety *pb.UpdateRoleRequest) (*pb.UpdateRol
 	if err := applyRoleUpdate(ctx, tx, ety); err != nil {
 		return nil, err
 	}
-	pending, e := finishRolePolicies(ctx, tx, ety.Id)
-	return &pb.UpdateRoleResponse{PolicyRefreshPending: pending}, e
+	return &pb.UpdateRoleResponse{}, commitBindings(ctx, tx)
 }
 
-// applyRoleUpdate 共享手工和已确认的角色更新。调用方负责同事务提交策略与回执。
+// applyRoleUpdate 共享手工和已确认的角色更新。调用方负责同事务提交角色绑定与回执。
 func applyRoleUpdate(ctx context.Context, tx *gorm.DB, ety *pb.UpdateRoleRequest) error {
 	id := ety.Id
 	if err := guardRole(ctx, tx, ety.Id, ety.Menus); err != nil {
@@ -409,7 +391,7 @@ func applyRoleUpdate(ctx context.Context, tx *gorm.DB, ety *pb.UpdateRoleRequest
 	return nil
 }
 
-// doDeleteRole 软删除角色并撤销其菜单策略。
+// doDeleteRole 软删除角色并撤销其菜单绑定。
 func doDeleteRole(ctx context.Context, req *pb.DeleteRoleRequest) (*pb.DeleteRoleResponse, error) {
 	id := req.Id
 	if id <= 0 {
@@ -435,8 +417,7 @@ func doDeleteRole(ctx context.Context, req *pb.DeleteRoleRequest) (*pb.DeleteRol
 		cli.Logger.CtxErrorf(ctx, "AdminRoleDelete.err %v", err)
 		return nil, internalError()
 	}
-	pending, e := finishRolePolicies(ctx, tx, id)
-	return &pb.DeleteRoleResponse{PolicyRefreshPending: pending}, e
+	return &pb.DeleteRoleResponse{}, commitBindings(ctx, tx)
 }
 
 // 写入绑定之前按主键顺序取得共享锁，与菜单更新和删除互斥。
@@ -460,29 +441,11 @@ func lockRoleMenus(tx *gorm.DB, menus []*pb.RoleMenu) error {
 	return nil
 }
 
-// finishRolePolicies 提交策略后刷新本地执行器，返回 true 表示已落库但刷新待恢复。
-func finishRolePolicies(ctx context.Context, tx *gorm.DB, roles ...int64) (bool, error) {
-	if err := commitRolePolicies(tx, roles...); err != nil {
-		cli.Logger.CtxErrorf(ctx, "提交角色策略失败 %v", err)
-		return false, internalError()
+// commitBindings 提交授权变更与同一事务内的业务数据，失败时不返回成功回执。
+func commitBindings(ctx context.Context, tx *gorm.DB) error {
+	if err := tx.Commit().Error; err != nil {
+		cli.Logger.CtxErrorf(ctx, "提交授权变更失败 %v", err)
+		return internalError()
 	}
-	// 已提交时不能让客户端重试创建。单独告知策略刷新状态。
-	if len(roles) > 0 {
-		if err := middleware.ReloadPolicies(); err != nil {
-			if cli.Logger != nil {
-				cli.Logger.CtxErrorf(ctx, "数据已提交，策略刷新失败 %v", err)
-			}
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
-// commitRolePolicies 同一事务按有效绑定重建受影响角色的资源，保留其他启用菜单提供的相同授权。
-func commitRolePolicies(tx *gorm.DB, roles ...int64) error {
-	if err := dao.RebuildRolePolicies(tx, roles...); err != nil {
-		tx.Rollback()
-		return err
-	}
-	return tx.Commit().Error
+	return nil
 }

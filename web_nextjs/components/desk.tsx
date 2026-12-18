@@ -5,6 +5,8 @@ import { MemberService, type FileInfo } from '@/src/gen/member/v1/member_pb';
 import { AgentService, type Run } from '@/src/gen/agent/v1/agent_pb';
 import { useEffect, useState, useRef } from 'react';
 import project from '@/project.json';
+import MemberResult from './MemberResult';
+import { capability } from './memberSurface';
 import { Button } from './ui/button';
 import { saveText } from './cleaner';
 const transport = createConnectTransport({
@@ -313,6 +315,8 @@ function Chat() {
             if (event.payload.case === 'snapshot') x = event.payload.value;
             else if (event.payload.case === 'delta')
               x = { ...x, text: x.text + event.payload.value, sequence: event.sequence };
+            else if (['ui', 'usage', 'artifact'].includes(event.payload.case || ''))
+              x = { ...x, sequence: event.sequence };
             else break;
             setRun(x);
             if (!['queued', 'running'].includes(x.state)) return;
@@ -331,6 +335,15 @@ function Chat() {
     void watch(run);
     return () => ctrl.abort();
   }, [run?.runId, active, retry]);
+  // 身份失效时立即卸载原任务，阻止后续界面继续显示私有正文。
+  function denied(e: unknown) {
+    if (![Code.PermissionDenied, Code.Unauthenticated].includes(ConnectError.from(e).code))
+      return false;
+    setRun(undefined);
+    setText('');
+    reset();
+    return true;
+  }
   async function send() {
     if (busy || active || !text.trim()) return;
     loading(true);
@@ -345,13 +358,14 @@ function Chat() {
       const x = await agent.createRun({
         sessionId: session.current,
         prompt: text,
+        ui: capability,
         requestId: request.current,
       });
       setRun(x.run);
       request.current = '';
       setText('');
-    } catch {
-      fail('暂时无法发送，请原样重试');
+    } catch (e) {
+      if (!denied(e)) fail('暂时无法发送，请原样重试');
     } finally {
       loading(false);
     }
@@ -364,6 +378,28 @@ function Chat() {
         <article className="whitespace-pre-wrap break-words">
           <strong>{run.prompt}</strong>
           <p>{run.text || run.reason || (active ? '正在生成…' : '已停止')}</p>
+          {/* member-surface */}
+          <MemberResult
+            key={run.runId}
+            run={run}
+            canUse={!busy && !text}
+            useDraft={(v) => {
+              request.current = '';
+              setText(v);
+            }}
+            onError={denied}
+            load={async (runId, after) =>
+              (await agent.listEvents({ runId, afterSequence: BigInt(after) })).events.map(
+                ({ runId, sequence, payload }) => ({
+                  runId,
+                  sequence,
+                  ui: payload.case === 'ui' ? payload.value : undefined,
+                  snapshot: payload.case === 'snapshot' ? payload.value : undefined,
+                })
+              )
+            }
+          />
+          {/* /member-surface */}
         </article>
       )}
       {error && (
@@ -397,7 +433,9 @@ function Chat() {
             agent
               .cancelRun({ runId: run.runId })
               .then((x) => setRun(x.run))
-              .catch(() => fail('请核对任务状态'))
+              .catch((e) => {
+                if (!denied(e)) fail('请核对任务状态');
+              })
           }
         >
           停止

@@ -478,7 +478,9 @@ type Run struct {
 	// 已核验的文件引用。
 	Files []*FileRef `protobuf:"bytes,12,rep,name=files,proto3" json:"files,omitempty"`
 	// 提交时刻，Unix 毫秒。
-	CreatedAt     int64 `protobuf:"varint,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	CreatedAt int64 `protobuf:"varint,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// 已协商的界面能力，缺省沿用文本。
+	Ui            *UICapability `protobuf:"bytes,14,opt,name=ui,proto3" json:"ui,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -604,6 +606,13 @@ func (x *Run) GetCreatedAt() int64 {
 	return 0
 }
 
+func (x *Run) GetUi() *UICapability {
+	if x != nil {
+		return x.Ui
+	}
+	return nil
+}
+
 // 重放和实时订阅共用事件格式。
 type RunEvent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -620,6 +629,7 @@ type RunEvent struct {
 	//	*RunEvent_Tool
 	//	*RunEvent_Usage
 	//	*RunEvent_Artifact
+	//	*RunEvent_Ui
 	Payload       isRunEvent_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -728,6 +738,15 @@ func (x *RunEvent) GetArtifact() *FileRef {
 	return nil
 }
 
+func (x *RunEvent) GetUi() *UIMessage {
+	if x != nil {
+		if x, ok := x.Payload.(*RunEvent_Ui); ok {
+			return x.Ui
+		}
+	}
+	return nil
+}
+
 type isRunEvent_Payload interface {
 	isRunEvent_Payload()
 }
@@ -757,6 +776,11 @@ type RunEvent_Artifact struct {
 	Artifact *FileRef `protobuf:"bytes,8,opt,name=artifact,proto3,oneof"`
 }
 
+type RunEvent_Ui struct {
+	// 完整的 A2UI 指令，与文本共用连续游标。
+	Ui *UIMessage `protobuf:"bytes,9,opt,name=ui,proto3,oneof"`
+}
+
 func (*RunEvent_Snapshot) isRunEvent_Payload() {}
 
 func (*RunEvent_Delta) isRunEvent_Payload() {}
@@ -766,6 +790,8 @@ func (*RunEvent_Tool) isRunEvent_Payload() {}
 func (*RunEvent_Usage) isRunEvent_Payload() {}
 
 func (*RunEvent_Artifact) isRunEvent_Payload() {}
+
+func (*RunEvent_Ui) isRunEvent_Payload() {}
 
 // ListAgents 入参。
 type ListAgentsRequest struct {
@@ -1181,7 +1207,9 @@ type CreateRunRequest struct {
 	// 非空文本。
 	Prompt string `protobuf:"bytes,3,opt,name=prompt,proto3" json:"prompt,omitempty"`
 	// 已上传到本会话的不可变文件编号。
-	FileIds       []string `protobuf:"bytes,4,rep,name=file_ids,json=fileIds,proto3" json:"file_ids,omitempty"`
+	FileIds []string `protobuf:"bytes,4,rep,name=file_ids,json=fileIds,proto3" json:"file_ids,omitempty"`
+	// 客户端声明的可选能力，不授予业务权限。
+	Ui            *UICapability `protobuf:"bytes,5,opt,name=ui,proto3" json:"ui,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1240,6 +1268,13 @@ func (x *CreateRunRequest) GetPrompt() string {
 func (x *CreateRunRequest) GetFileIds() []string {
 	if x != nil {
 		return x.FileIds
+	}
+	return nil
+}
+
+func (x *CreateRunRequest) GetUi() *UICapability {
+	if x != nil {
+		return x.Ui
 	}
 	return nil
 }
@@ -2015,6 +2050,372 @@ func (x *ListEventsResponse) GetEvents() []*RunEvent {
 	return nil
 }
 
+// UICapability 为当前入口选择一份受控组件目录。
+type UICapability struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 首期 v0.9。
+	Version string `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	// 包含版本的本地目录标识，禁止网络加载。
+	CatalogId     string `protobuf:"bytes,2,opt,name=catalog_id,json=catalogId,proto3" json:"catalog_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UICapability) Reset() {
+	*x = UICapability{}
+	mi := &file_agent_v1_agent_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UICapability) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UICapability) ProtoMessage() {}
+
+func (x *UICapability) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_v1_agent_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UICapability.ProtoReflect.Descriptor instead.
+func (*UICapability) Descriptor() ([]byte, []int) {
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *UICapability) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *UICapability) GetCatalogId() string {
+	if x != nil {
+		return x.CatalogId
+	}
+	return ""
+}
+
+// UIMessage 只包含一条指令，按运行事件序号依次应用。
+type UIMessage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// UTF-8 JSON，最多 16 KiB。
+	Payload []byte `protobuf:"bytes,1,opt,name=payload,proto3" json:"payload,omitempty"`
+	// 不含敏感数据的降级文本。
+	Fallback string `protobuf:"bytes,2,opt,name=fallback,proto3" json:"fallback,omitempty"`
+	// 由引擎绑定的工具名，网关补发时重新核对业务权限。
+	ToolName      string `protobuf:"bytes,3,opt,name=tool_name,json=toolName,proto3" json:"tool_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UIMessage) Reset() {
+	*x = UIMessage{}
+	mi := &file_agent_v1_agent_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UIMessage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UIMessage) ProtoMessage() {}
+
+func (x *UIMessage) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_v1_agent_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UIMessage.ProtoReflect.Descriptor instead.
+func (*UIMessage) Descriptor() ([]byte, []int) {
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *UIMessage) GetPayload() []byte {
+	if x != nil {
+		return x.Payload
+	}
+	return nil
+}
+
+func (x *UIMessage) GetFallback() string {
+	if x != nil {
+		return x.Fallback
+	}
+	return ""
+}
+
+func (x *UIMessage) GetToolName() string {
+	if x != nil {
+		return x.ToolName
+	}
+	return ""
+}
+
+// UIAction 是 v0.9 action 在本目录下的强类型投影。
+type UIAction struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 仅允许 read_role 和 draft_role_menus。
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// 原卡片唯一标识。
+	SurfaceId string `protobuf:"bytes,2,opt,name=surface_id,json=surfaceId,proto3" json:"surface_id,omitempty"`
+	// 原动作组件编号。
+	SourceComponentId string `protobuf:"bytes,3,opt,name=source_component_id,json=sourceComponentId,proto3" json:"source_component_id,omitempty"`
+	// 客户端 RFC3339 时间，仅作交互标记。
+	Timestamp string `protobuf:"bytes,4,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	// 仅草案提交时传入，角色和资源版本来自原事件。
+	Context       *UIContext `protobuf:"bytes,5,opt,name=context,proto3" json:"context,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UIAction) Reset() {
+	*x = UIAction{}
+	mi := &file_agent_v1_agent_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UIAction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UIAction) ProtoMessage() {}
+
+func (x *UIAction) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_v1_agent_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UIAction.ProtoReflect.Descriptor instead.
+func (*UIAction) Descriptor() ([]byte, []int) {
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *UIAction) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *UIAction) GetSurfaceId() string {
+	if x != nil {
+		return x.SurfaceId
+	}
+	return ""
+}
+
+func (x *UIAction) GetSourceComponentId() string {
+	if x != nil {
+		return x.SourceComponentId
+	}
+	return ""
+}
+
+func (x *UIAction) GetTimestamp() string {
+	if x != nil {
+		return x.Timestamp
+	}
+	return ""
+}
+
+func (x *UIAction) GetContext() *UIContext {
+	if x != nil {
+		return x.Context
+	}
+	return nil
+}
+
+// UIContext 显式空列表表示清空菜单，与未提供上下文区分。
+type UIContext struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 完整菜单编号列表，最多 200 个正整数。
+	Menus         []int64 `protobuf:"varint,1,rep,packed,name=menus,proto3" json:"menus,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UIContext) Reset() {
+	*x = UIContext{}
+	mi := &file_agent_v1_agent_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UIContext) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UIContext) ProtoMessage() {}
+
+func (x *UIContext) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_v1_agent_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UIContext.ProtoReflect.Descriptor instead.
+func (*UIContext) Descriptor() ([]byte, []int) {
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *UIContext) GetMenus() []int64 {
+	if x != nil {
+		return x.Menus
+	}
+	return nil
+}
+
+// SubmitUIActionRequest 绑定来源运行、界面修订与幂等键。
+type SubmitUIActionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 来源运行，服务端核对归属。
+	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// 原界面最后一条 UI 事件序号。
+	Revision int64 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	// 同一会话唯一，同键异参拒绝。
+	RequestId string `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// 已解析的交互事件。
+	Action        *UIAction `protobuf:"bytes,4,opt,name=action,proto3" json:"action,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubmitUIActionRequest) Reset() {
+	*x = SubmitUIActionRequest{}
+	mi := &file_agent_v1_agent_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitUIActionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitUIActionRequest) ProtoMessage() {}
+
+func (x *SubmitUIActionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_v1_agent_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitUIActionRequest.ProtoReflect.Descriptor instead.
+func (*SubmitUIActionRequest) Descriptor() ([]byte, []int) {
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *SubmitUIActionRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *SubmitUIActionRequest) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *SubmitUIActionRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *SubmitUIActionRequest) GetAction() *UIAction {
+	if x != nil {
+		return x.Action
+	}
+	return nil
+}
+
+// SubmitUIActionResponse 返回新运行或同一次提交的既有运行。
+type SubmitUIActionResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 客户端用现有事件接口追赶结果。
+	Run           *Run `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubmitUIActionResponse) Reset() {
+	*x = SubmitUIActionResponse{}
+	mi := &file_agent_v1_agent_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitUIActionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitUIActionResponse) ProtoMessage() {}
+
+func (x *SubmitUIActionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_v1_agent_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitUIActionResponse.ProtoReflect.Descriptor instead.
+func (*SubmitUIActionResponse) Descriptor() ([]byte, []int) {
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *SubmitUIActionResponse) GetRun() *Run {
+	if x != nil {
+		return x.Run
+	}
+	return nil
+}
+
 var File_agent_v1_agent_proto protoreflect.FileDescriptor
 
 const file_agent_v1_agent_proto_rawDesc = "" +
@@ -2056,7 +2457,7 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"elapsed_ms\x18\x05 \x01(\x03R\telapsedMsB\x0f\n" +
 	"\r_input_tokensB\x10\n" +
-	"\x0e_output_tokens\"\x9b\x03\n" +
+	"\x0e_output_tokens\"\xc3\x03\n" +
 	"\x03Run\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
 	"\n" +
@@ -2074,7 +2475,8 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x05usage\x18\v \x03(\v2\x0f.agent.v1.UsageR\x05usage\x12'\n" +
 	"\x05files\x18\f \x03(\v2\x11.agent.v1.FileRefR\x05files\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\r \x01(\x03R\tcreatedAt\"\xa3\x02\n" +
+	"created_at\x18\r \x01(\x03R\tcreatedAt\x12&\n" +
+	"\x02ui\x18\x0e \x01(\v2\x16.agent.v1.UICapabilityR\x02ui\"\xca\x02\n" +
 	"\bRunEvent\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1a\n" +
 	"\bsequence\x18\x02 \x01(\x03R\bsequence\x12\x0e\n" +
@@ -2083,7 +2485,8 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x05delta\x18\x05 \x01(\tH\x00R\x05delta\x12*\n" +
 	"\x04tool\x18\x06 \x01(\v2\x14.agent.v1.ToolStatusH\x00R\x04tool\x12'\n" +
 	"\x05usage\x18\a \x01(\v2\x0f.agent.v1.UsageH\x00R\x05usage\x12/\n" +
-	"\bartifact\x18\b \x01(\v2\x11.agent.v1.FileRefH\x00R\bartifactB\t\n" +
+	"\bartifact\x18\b \x01(\v2\x11.agent.v1.FileRefH\x00R\bartifact\x12%\n" +
+	"\x02ui\x18\t \x01(\v2\x13.agent.v1.UIMessageH\x00R\x02uiB\t\n" +
 	"\apayload\"\x13\n" +
 	"\x11ListAgentsRequest\"?\n" +
 	"\x12ListAgentsResponse\x12)\n" +
@@ -2106,14 +2509,15 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x12GetSessionResponse\x12*\n" +
 	"\x04item\x18\x01 \x01(\v2\x16.agent.v1.ConversationR\x04item\x12!\n" +
 	"\x04runs\x18\x02 \x03(\v2\r.agent.v1.RunR\x04runs\x12\x12\n" +
-	"\x04next\x18\x03 \x01(\x03R\x04next\"\x83\x01\n" +
+	"\x04next\x18\x03 \x01(\x03R\x04next\"\xab\x01\n" +
 	"\x10CreateRunRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x02 \x01(\tR\trequestId\x12\x16\n" +
 	"\x06prompt\x18\x03 \x01(\tR\x06prompt\x12\x19\n" +
-	"\bfile_ids\x18\x04 \x03(\tR\afileIds\"4\n" +
+	"\bfile_ids\x18\x04 \x03(\tR\afileIds\x12&\n" +
+	"\x02ui\x18\x05 \x01(\v2\x16.agent.v1.UICapabilityR\x02ui\"4\n" +
 	"\x11CreateRunResponse\x12\x1f\n" +
 	"\x03run\x18\x01 \x01(\v2\r.agent.v1.RunR\x03run\"&\n" +
 	"\rGetRunRequest\x12\x15\n" +
@@ -2157,7 +2561,32 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12%\n" +
 	"\x0eafter_sequence\x18\x02 \x01(\x03R\rafterSequence\"@\n" +
 	"\x12ListEventsResponse\x12*\n" +
-	"\x06events\x18\x01 \x03(\v2\x12.agent.v1.RunEventR\x06events2\x85\a\n" +
+	"\x06events\x18\x01 \x03(\v2\x12.agent.v1.RunEventR\x06events\"G\n" +
+	"\fUICapability\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\x12\x1d\n" +
+	"\n" +
+	"catalog_id\x18\x02 \x01(\tR\tcatalogId\"^\n" +
+	"\tUIMessage\x12\x18\n" +
+	"\apayload\x18\x01 \x01(\fR\apayload\x12\x1a\n" +
+	"\bfallback\x18\x02 \x01(\tR\bfallback\x12\x1b\n" +
+	"\ttool_name\x18\x03 \x01(\tR\btoolName\"\xba\x01\n" +
+	"\bUIAction\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"surface_id\x18\x02 \x01(\tR\tsurfaceId\x12.\n" +
+	"\x13source_component_id\x18\x03 \x01(\tR\x11sourceComponentId\x12\x1c\n" +
+	"\ttimestamp\x18\x04 \x01(\tR\ttimestamp\x12-\n" +
+	"\acontext\x18\x05 \x01(\v2\x13.agent.v1.UIContextR\acontext\"!\n" +
+	"\tUIContext\x12\x14\n" +
+	"\x05menus\x18\x01 \x03(\x03R\x05menus\"\x95\x01\n" +
+	"\x15SubmitUIActionRequest\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\x03R\brevision\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x03 \x01(\tR\trequestId\x12*\n" +
+	"\x06action\x18\x04 \x01(\v2\x12.agent.v1.UIActionR\x06action\"9\n" +
+	"\x16SubmitUIActionResponse\x12\x1f\n" +
+	"\x03run\x18\x01 \x01(\v2\r.agent.v1.RunR\x03run2\xda\a\n" +
 	"\fAgentService\x12G\n" +
 	"\n" +
 	"ListEvents\x12\x1b.agent.v1.ListEventsRequest\x1a\x1c.agent.v1.ListEventsResponse\x12G\n" +
@@ -2167,7 +2596,8 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\fListSessions\x12\x1d.agent.v1.ListSessionsRequest\x1a\x1e.agent.v1.ListSessionsResponse\x12G\n" +
 	"\n" +
 	"GetSession\x12\x1b.agent.v1.GetSessionRequest\x1a\x1c.agent.v1.GetSessionResponse\x12D\n" +
-	"\tCreateRun\x12\x1a.agent.v1.CreateRunRequest\x1a\x1b.agent.v1.CreateRunResponse\x12;\n" +
+	"\tCreateRun\x12\x1a.agent.v1.CreateRunRequest\x1a\x1b.agent.v1.CreateRunResponse\x12S\n" +
+	"\x0eSubmitUIAction\x12\x1f.agent.v1.SubmitUIActionRequest\x1a .agent.v1.SubmitUIActionResponse\x12;\n" +
 	"\x06GetRun\x12\x17.agent.v1.GetRunRequest\x1a\x18.agent.v1.GetRunResponse\x12O\n" +
 	"\fStreamEvents\x12\x1d.agent.v1.StreamEventsRequest\x1a\x1e.agent.v1.StreamEventsResponse0\x01\x12D\n" +
 	"\tCancelRun\x12\x1a.agent.v1.CancelRunRequest\x1a\x1b.agent.v1.CancelRunResponse\x12G\n" +
@@ -2189,92 +2619,106 @@ func file_agent_v1_agent_proto_rawDescGZIP() []byte {
 	return file_agent_v1_agent_proto_rawDescData
 }
 
-var file_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_agent_v1_agent_proto_goTypes = []any{
-	(*Assistant)(nil),             // 0: agent.v1.Assistant
-	(*Conversation)(nil),          // 1: agent.v1.Conversation
-	(*FileRef)(nil),               // 2: agent.v1.FileRef
-	(*Approval)(nil),              // 3: agent.v1.Approval
-	(*ToolStatus)(nil),            // 4: agent.v1.ToolStatus
-	(*Usage)(nil),                 // 5: agent.v1.Usage
-	(*Run)(nil),                   // 6: agent.v1.Run
-	(*RunEvent)(nil),              // 7: agent.v1.RunEvent
-	(*ListAgentsRequest)(nil),     // 8: agent.v1.ListAgentsRequest
-	(*ListAgentsResponse)(nil),    // 9: agent.v1.ListAgentsResponse
-	(*CreateSessionRequest)(nil),  // 10: agent.v1.CreateSessionRequest
-	(*CreateSessionResponse)(nil), // 11: agent.v1.CreateSessionResponse
-	(*ListSessionsRequest)(nil),   // 12: agent.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),  // 13: agent.v1.ListSessionsResponse
-	(*GetSessionRequest)(nil),     // 14: agent.v1.GetSessionRequest
-	(*GetSessionResponse)(nil),    // 15: agent.v1.GetSessionResponse
-	(*CreateRunRequest)(nil),      // 16: agent.v1.CreateRunRequest
-	(*CreateRunResponse)(nil),     // 17: agent.v1.CreateRunResponse
-	(*GetRunRequest)(nil),         // 18: agent.v1.GetRunRequest
-	(*GetRunResponse)(nil),        // 19: agent.v1.GetRunResponse
-	(*StreamEventsRequest)(nil),   // 20: agent.v1.StreamEventsRequest
-	(*StreamEventsResponse)(nil),  // 21: agent.v1.StreamEventsResponse
-	(*CancelRunRequest)(nil),      // 22: agent.v1.CancelRunRequest
-	(*CancelRunResponse)(nil),     // 23: agent.v1.CancelRunResponse
-	(*ConfirmRunRequest)(nil),     // 24: agent.v1.ConfirmRunRequest
-	(*ConfirmRunResponse)(nil),    // 25: agent.v1.ConfirmRunResponse
-	(*UploadFileRequest)(nil),     // 26: agent.v1.UploadFileRequest
-	(*UploadFileResponse)(nil),    // 27: agent.v1.UploadFileResponse
-	(*DownloadFileRequest)(nil),   // 28: agent.v1.DownloadFileRequest
-	(*DownloadFileResponse)(nil),  // 29: agent.v1.DownloadFileResponse
-	(*ListEventsRequest)(nil),     // 30: agent.v1.ListEventsRequest
-	(*ListEventsResponse)(nil),    // 31: agent.v1.ListEventsResponse
+	(*Assistant)(nil),              // 0: agent.v1.Assistant
+	(*Conversation)(nil),           // 1: agent.v1.Conversation
+	(*FileRef)(nil),                // 2: agent.v1.FileRef
+	(*Approval)(nil),               // 3: agent.v1.Approval
+	(*ToolStatus)(nil),             // 4: agent.v1.ToolStatus
+	(*Usage)(nil),                  // 5: agent.v1.Usage
+	(*Run)(nil),                    // 6: agent.v1.Run
+	(*RunEvent)(nil),               // 7: agent.v1.RunEvent
+	(*ListAgentsRequest)(nil),      // 8: agent.v1.ListAgentsRequest
+	(*ListAgentsResponse)(nil),     // 9: agent.v1.ListAgentsResponse
+	(*CreateSessionRequest)(nil),   // 10: agent.v1.CreateSessionRequest
+	(*CreateSessionResponse)(nil),  // 11: agent.v1.CreateSessionResponse
+	(*ListSessionsRequest)(nil),    // 12: agent.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),   // 13: agent.v1.ListSessionsResponse
+	(*GetSessionRequest)(nil),      // 14: agent.v1.GetSessionRequest
+	(*GetSessionResponse)(nil),     // 15: agent.v1.GetSessionResponse
+	(*CreateRunRequest)(nil),       // 16: agent.v1.CreateRunRequest
+	(*CreateRunResponse)(nil),      // 17: agent.v1.CreateRunResponse
+	(*GetRunRequest)(nil),          // 18: agent.v1.GetRunRequest
+	(*GetRunResponse)(nil),         // 19: agent.v1.GetRunResponse
+	(*StreamEventsRequest)(nil),    // 20: agent.v1.StreamEventsRequest
+	(*StreamEventsResponse)(nil),   // 21: agent.v1.StreamEventsResponse
+	(*CancelRunRequest)(nil),       // 22: agent.v1.CancelRunRequest
+	(*CancelRunResponse)(nil),      // 23: agent.v1.CancelRunResponse
+	(*ConfirmRunRequest)(nil),      // 24: agent.v1.ConfirmRunRequest
+	(*ConfirmRunResponse)(nil),     // 25: agent.v1.ConfirmRunResponse
+	(*UploadFileRequest)(nil),      // 26: agent.v1.UploadFileRequest
+	(*UploadFileResponse)(nil),     // 27: agent.v1.UploadFileResponse
+	(*DownloadFileRequest)(nil),    // 28: agent.v1.DownloadFileRequest
+	(*DownloadFileResponse)(nil),   // 29: agent.v1.DownloadFileResponse
+	(*ListEventsRequest)(nil),      // 30: agent.v1.ListEventsRequest
+	(*ListEventsResponse)(nil),     // 31: agent.v1.ListEventsResponse
+	(*UICapability)(nil),           // 32: agent.v1.UICapability
+	(*UIMessage)(nil),              // 33: agent.v1.UIMessage
+	(*UIAction)(nil),               // 34: agent.v1.UIAction
+	(*UIContext)(nil),              // 35: agent.v1.UIContext
+	(*SubmitUIActionRequest)(nil),  // 36: agent.v1.SubmitUIActionRequest
+	(*SubmitUIActionResponse)(nil), // 37: agent.v1.SubmitUIActionResponse
 }
 var file_agent_v1_agent_proto_depIdxs = []int32{
 	3,  // 0: agent.v1.Run.approval:type_name -> agent.v1.Approval
 	4,  // 1: agent.v1.Run.tools:type_name -> agent.v1.ToolStatus
 	5,  // 2: agent.v1.Run.usage:type_name -> agent.v1.Usage
 	2,  // 3: agent.v1.Run.files:type_name -> agent.v1.FileRef
-	6,  // 4: agent.v1.RunEvent.snapshot:type_name -> agent.v1.Run
-	4,  // 5: agent.v1.RunEvent.tool:type_name -> agent.v1.ToolStatus
-	5,  // 6: agent.v1.RunEvent.usage:type_name -> agent.v1.Usage
-	2,  // 7: agent.v1.RunEvent.artifact:type_name -> agent.v1.FileRef
-	0,  // 8: agent.v1.ListAgentsResponse.items:type_name -> agent.v1.Assistant
-	1,  // 9: agent.v1.CreateSessionResponse.item:type_name -> agent.v1.Conversation
-	1,  // 10: agent.v1.ListSessionsResponse.items:type_name -> agent.v1.Conversation
-	1,  // 11: agent.v1.GetSessionResponse.item:type_name -> agent.v1.Conversation
-	6,  // 12: agent.v1.GetSessionResponse.runs:type_name -> agent.v1.Run
-	6,  // 13: agent.v1.CreateRunResponse.run:type_name -> agent.v1.Run
-	6,  // 14: agent.v1.GetRunResponse.run:type_name -> agent.v1.Run
-	7,  // 15: agent.v1.StreamEventsResponse.event:type_name -> agent.v1.RunEvent
-	6,  // 16: agent.v1.CancelRunResponse.run:type_name -> agent.v1.Run
-	6,  // 17: agent.v1.ConfirmRunResponse.run:type_name -> agent.v1.Run
-	2,  // 18: agent.v1.UploadFileResponse.file:type_name -> agent.v1.FileRef
-	2,  // 19: agent.v1.DownloadFileResponse.file:type_name -> agent.v1.FileRef
-	7,  // 20: agent.v1.ListEventsResponse.events:type_name -> agent.v1.RunEvent
-	30, // 21: agent.v1.AgentService.ListEvents:input_type -> agent.v1.ListEventsRequest
-	8,  // 22: agent.v1.AgentService.ListAgents:input_type -> agent.v1.ListAgentsRequest
-	10, // 23: agent.v1.AgentService.CreateSession:input_type -> agent.v1.CreateSessionRequest
-	12, // 24: agent.v1.AgentService.ListSessions:input_type -> agent.v1.ListSessionsRequest
-	14, // 25: agent.v1.AgentService.GetSession:input_type -> agent.v1.GetSessionRequest
-	16, // 26: agent.v1.AgentService.CreateRun:input_type -> agent.v1.CreateRunRequest
-	18, // 27: agent.v1.AgentService.GetRun:input_type -> agent.v1.GetRunRequest
-	20, // 28: agent.v1.AgentService.StreamEvents:input_type -> agent.v1.StreamEventsRequest
-	22, // 29: agent.v1.AgentService.CancelRun:input_type -> agent.v1.CancelRunRequest
-	24, // 30: agent.v1.AgentService.ConfirmRun:input_type -> agent.v1.ConfirmRunRequest
-	26, // 31: agent.v1.AgentService.UploadFile:input_type -> agent.v1.UploadFileRequest
-	28, // 32: agent.v1.AgentService.DownloadFile:input_type -> agent.v1.DownloadFileRequest
-	31, // 33: agent.v1.AgentService.ListEvents:output_type -> agent.v1.ListEventsResponse
-	9,  // 34: agent.v1.AgentService.ListAgents:output_type -> agent.v1.ListAgentsResponse
-	11, // 35: agent.v1.AgentService.CreateSession:output_type -> agent.v1.CreateSessionResponse
-	13, // 36: agent.v1.AgentService.ListSessions:output_type -> agent.v1.ListSessionsResponse
-	15, // 37: agent.v1.AgentService.GetSession:output_type -> agent.v1.GetSessionResponse
-	17, // 38: agent.v1.AgentService.CreateRun:output_type -> agent.v1.CreateRunResponse
-	19, // 39: agent.v1.AgentService.GetRun:output_type -> agent.v1.GetRunResponse
-	21, // 40: agent.v1.AgentService.StreamEvents:output_type -> agent.v1.StreamEventsResponse
-	23, // 41: agent.v1.AgentService.CancelRun:output_type -> agent.v1.CancelRunResponse
-	25, // 42: agent.v1.AgentService.ConfirmRun:output_type -> agent.v1.ConfirmRunResponse
-	27, // 43: agent.v1.AgentService.UploadFile:output_type -> agent.v1.UploadFileResponse
-	29, // 44: agent.v1.AgentService.DownloadFile:output_type -> agent.v1.DownloadFileResponse
-	33, // [33:45] is the sub-list for method output_type
-	21, // [21:33] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	32, // 4: agent.v1.Run.ui:type_name -> agent.v1.UICapability
+	6,  // 5: agent.v1.RunEvent.snapshot:type_name -> agent.v1.Run
+	4,  // 6: agent.v1.RunEvent.tool:type_name -> agent.v1.ToolStatus
+	5,  // 7: agent.v1.RunEvent.usage:type_name -> agent.v1.Usage
+	2,  // 8: agent.v1.RunEvent.artifact:type_name -> agent.v1.FileRef
+	33, // 9: agent.v1.RunEvent.ui:type_name -> agent.v1.UIMessage
+	0,  // 10: agent.v1.ListAgentsResponse.items:type_name -> agent.v1.Assistant
+	1,  // 11: agent.v1.CreateSessionResponse.item:type_name -> agent.v1.Conversation
+	1,  // 12: agent.v1.ListSessionsResponse.items:type_name -> agent.v1.Conversation
+	1,  // 13: agent.v1.GetSessionResponse.item:type_name -> agent.v1.Conversation
+	6,  // 14: agent.v1.GetSessionResponse.runs:type_name -> agent.v1.Run
+	32, // 15: agent.v1.CreateRunRequest.ui:type_name -> agent.v1.UICapability
+	6,  // 16: agent.v1.CreateRunResponse.run:type_name -> agent.v1.Run
+	6,  // 17: agent.v1.GetRunResponse.run:type_name -> agent.v1.Run
+	7,  // 18: agent.v1.StreamEventsResponse.event:type_name -> agent.v1.RunEvent
+	6,  // 19: agent.v1.CancelRunResponse.run:type_name -> agent.v1.Run
+	6,  // 20: agent.v1.ConfirmRunResponse.run:type_name -> agent.v1.Run
+	2,  // 21: agent.v1.UploadFileResponse.file:type_name -> agent.v1.FileRef
+	2,  // 22: agent.v1.DownloadFileResponse.file:type_name -> agent.v1.FileRef
+	7,  // 23: agent.v1.ListEventsResponse.events:type_name -> agent.v1.RunEvent
+	35, // 24: agent.v1.UIAction.context:type_name -> agent.v1.UIContext
+	34, // 25: agent.v1.SubmitUIActionRequest.action:type_name -> agent.v1.UIAction
+	6,  // 26: agent.v1.SubmitUIActionResponse.run:type_name -> agent.v1.Run
+	30, // 27: agent.v1.AgentService.ListEvents:input_type -> agent.v1.ListEventsRequest
+	8,  // 28: agent.v1.AgentService.ListAgents:input_type -> agent.v1.ListAgentsRequest
+	10, // 29: agent.v1.AgentService.CreateSession:input_type -> agent.v1.CreateSessionRequest
+	12, // 30: agent.v1.AgentService.ListSessions:input_type -> agent.v1.ListSessionsRequest
+	14, // 31: agent.v1.AgentService.GetSession:input_type -> agent.v1.GetSessionRequest
+	16, // 32: agent.v1.AgentService.CreateRun:input_type -> agent.v1.CreateRunRequest
+	36, // 33: agent.v1.AgentService.SubmitUIAction:input_type -> agent.v1.SubmitUIActionRequest
+	18, // 34: agent.v1.AgentService.GetRun:input_type -> agent.v1.GetRunRequest
+	20, // 35: agent.v1.AgentService.StreamEvents:input_type -> agent.v1.StreamEventsRequest
+	22, // 36: agent.v1.AgentService.CancelRun:input_type -> agent.v1.CancelRunRequest
+	24, // 37: agent.v1.AgentService.ConfirmRun:input_type -> agent.v1.ConfirmRunRequest
+	26, // 38: agent.v1.AgentService.UploadFile:input_type -> agent.v1.UploadFileRequest
+	28, // 39: agent.v1.AgentService.DownloadFile:input_type -> agent.v1.DownloadFileRequest
+	31, // 40: agent.v1.AgentService.ListEvents:output_type -> agent.v1.ListEventsResponse
+	9,  // 41: agent.v1.AgentService.ListAgents:output_type -> agent.v1.ListAgentsResponse
+	11, // 42: agent.v1.AgentService.CreateSession:output_type -> agent.v1.CreateSessionResponse
+	13, // 43: agent.v1.AgentService.ListSessions:output_type -> agent.v1.ListSessionsResponse
+	15, // 44: agent.v1.AgentService.GetSession:output_type -> agent.v1.GetSessionResponse
+	17, // 45: agent.v1.AgentService.CreateRun:output_type -> agent.v1.CreateRunResponse
+	37, // 46: agent.v1.AgentService.SubmitUIAction:output_type -> agent.v1.SubmitUIActionResponse
+	19, // 47: agent.v1.AgentService.GetRun:output_type -> agent.v1.GetRunResponse
+	21, // 48: agent.v1.AgentService.StreamEvents:output_type -> agent.v1.StreamEventsResponse
+	23, // 49: agent.v1.AgentService.CancelRun:output_type -> agent.v1.CancelRunResponse
+	25, // 50: agent.v1.AgentService.ConfirmRun:output_type -> agent.v1.ConfirmRunResponse
+	27, // 51: agent.v1.AgentService.UploadFile:output_type -> agent.v1.UploadFileResponse
+	29, // 52: agent.v1.AgentService.DownloadFile:output_type -> agent.v1.DownloadFileResponse
+	40, // [40:53] is the sub-list for method output_type
+	27, // [27:40] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_agent_v1_agent_proto_init() }
@@ -2289,6 +2733,7 @@ func file_agent_v1_agent_proto_init() {
 		(*RunEvent_Tool)(nil),
 		(*RunEvent_Usage)(nil),
 		(*RunEvent_Artifact)(nil),
+		(*RunEvent_Ui)(nil),
 	}
 	file_agent_v1_agent_proto_msgTypes[24].OneofWrappers = []any{}
 	type x struct{}
@@ -2297,7 +2742,7 @@ func file_agent_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agent_v1_agent_proto_rawDesc), len(file_agent_v1_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   32,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -25,6 +25,8 @@ func expectCode(t *testing.T, e error, code int) {
 }
 func testRoot(t *testing.T) string {
 	t.Helper()
+	// 隔离本机个人偏好和离线模板缓存，避免开发机配置影响脚本回归。
+	t.Setenv("HOME", t.TempDir())
 	src, e := filepath.Abs("..")
 	must(t, e)
 	t.Chdir(t.TempDir())
@@ -171,5 +173,30 @@ func TestModelConflictRestoresPreviousFile(t *testing.T) {
 	must(t, e)
 	if string(a) != "a" || string(b) != "other" {
 		t.Fatal("回滚不正确")
+	}
+}
+
+// TestAssistantSelection 生成单入口或双入口项目时，技能目录、引用和工具同时裁剪。
+func TestAssistantSelection(t *testing.T) {
+	src := testRoot(t)
+	for _, tc := range []struct {
+		id, targets   string
+		admin, member bool
+	}{
+		{"panel", "api,admin,agent", true, false}, {"reader", "api,member,agent", false, true}, {"both", "api,admin,member,agent", true, true},
+	} {
+		var r result
+		must(t, run([]string{"create", tc.id, "--targets", tc.targets, "--source", src, "--git", "none", "--module", "example.com/" + tc.id, "--yes"}, &r))
+		b, err := read(tc.id, "agent/config.yaml")
+		must(t, err)
+		for skill, expected := range map[string]bool{"common": true, "member": tc.member, "roles": tc.admin} {
+			_, err := read(tc.id, "agent/skills/"+skill+".md")
+			if (err == nil) != expected || strings.Contains(string(b), skill+".md") != expected {
+				t.Fatalf("%s 技能裁剪不一致 %s", tc.id, skill)
+			}
+		}
+		if strings.Contains(string(b), "draft_role_menus") != tc.admin || strings.Contains(string(b), "audience: member") != tc.member {
+			t.Fatal("助手入口混用", tc.id)
+		}
 	}
 }

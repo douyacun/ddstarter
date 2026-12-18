@@ -1,8 +1,17 @@
 import { invoke } from '@tauri-apps/api/core';
 import { useState, useRef, useEffect } from 'react';
+import MemberResult from './MemberResult';
+import { capability } from './memberSurface';
 import project from '../project.json';
 
-type Run = { runId: string; state: string; text?: string; reason?: string };
+type Run = {
+  runId: string;
+  state: string;
+  sequence?: string;
+  ui?: { version?: string; catalogId?: string };
+  text?: string;
+  reason?: string;
+};
 type FileInfo = { id: string; name: string };
 type Response = {
   profile?: { assistant?: boolean };
@@ -10,9 +19,18 @@ type Response = {
   content?: string;
   item?: { sessionId: string };
   run?: Run;
+  items?: { sessionId: string }[];
+  runs?: Run[];
+  events?: {
+    runId?: string;
+    sequence?: string;
+    ui?: { payload?: string; toolName?: string };
+    snapshot?: Run;
+  }[];
 };
 // 每次调用都经过 Rust 侧白名单。会员文本与本地文件工作区始终分开。
 const call = (method: string, body: object = {}) => invoke<Response>('request', { method, body });
+/** 会员云端独立维护文本和草稿，不读取原生工作区的文件或预览。 */
 export default function Member() {
   const [user, setUser] = useState(''),
     [password, setPassword] = useState(''),
@@ -24,6 +42,7 @@ export default function Member() {
   const [run, show] = useState<Run>(),
     [sending, send] = useState(false);
   const session = useRef(''),
+    sessionKey = useRef(''),
     request = useRef(''),
     upload = useRef('');
   const active = run && ['running', 'queued'].includes(run.state);
@@ -32,8 +51,16 @@ export default function Member() {
     list([]);
     edit('');
     show(undefined);
+    send(false);
+    sessionKey.current = '';
     session.current = request.current = upload.current = '';
     setPassword('');
+  }
+  function denied(e: unknown) {
+    if (!['登录已失效，请重新登录', '助手权限已变化'].includes(String(e))) return false;
+    reset();
+    tell(String(e));
+    return true;
   }
   async function action(fn: () => Promise<void>) {
     wait(true);
@@ -41,7 +68,7 @@ export default function Member() {
     try {
       await fn();
     } catch (e) {
-      if (String(e) === '登录已失效，请重新登录') reset();
+      denied(e);
       tell(String(e));
     } finally {
       wait(false);
@@ -53,8 +80,17 @@ export default function Member() {
   async function auth(method: string) {
     const data = await call(method, { account: user, password });
     setPassword('');
-    login(data.profile || (await call('GetProfile')).profile);
+    const me = data.profile || (await call('GetProfile')).profile;
+    login(me);
     await refresh();
+    if (project.agent && me?.assistant) {
+      session.current = (await call('ListSessions')).items?.[0]?.sessionId || '';
+      if (session.current) {
+        const current = (await call('GetSession', { sessionId: session.current })).runs?.[0];
+        show(current);
+        send(true);
+      }
+    }
   }
   function change(value: string) {
     edit(value);
@@ -78,7 +114,10 @@ export default function Member() {
   // 弱网重试复用请求编号。轮询单次运行快照，退出和切换任务后忽略旧响应。
   async function ask() {
     session.current ||= (
-      await call('CreateSession', { agent: 'member', requestId: crypto.randomUUID() })
+      await call('CreateSession', {
+        agent: 'member',
+        requestId: (sessionKey.current ||= crypto.randomUUID()),
+      })
     ).item!.sessionId;
     request.current ||= crypto.randomUUID();
     show(
@@ -87,6 +126,7 @@ export default function Member() {
           sessionId: session.current,
           requestId: request.current,
           prompt: text,
+          ui: capability,
         })
       ).run
     );
@@ -94,7 +134,7 @@ export default function Member() {
     send(true);
   }
   useEffect(() => {
-    if (!active || !sending || !run) return;
+    if (!active || !sending || !run || busy) return;
     let stale = false;
     const timer = setTimeout(
       () =>
@@ -105,10 +145,7 @@ export default function Member() {
           .catch((e) => {
             if (!stale) {
               send(false);
-              if (String(e) === '登录已失效，请重新登录') {
-                reset();
-                tell(String(e));
-              } else tell('连接中断，请重试');
+              if (!denied(e)) tell('连接中断，请重试');
             }
           }),
       850
@@ -117,7 +154,7 @@ export default function Member() {
       stale = true;
       clearTimeout(timer);
     };
-  }, [run, active, sending]);
+  }, [run, active, sending, busy]);
   return (
     <>
       <h1>会员空间</h1>
@@ -238,6 +275,18 @@ export default function Member() {
             {run && (
               <article>
                 <pre>{run.text || run.reason || (active ? '生成中…' : '已结束')}</pre>
+                {/* member-surface */}
+                <MemberResult
+                  key={run.runId}
+                  run={run}
+                  canUse={!busy && !text}
+                  useDraft={change}
+                  onError={denied}
+                  load={async (runId, after) =>
+                    (await call('ListEvents', { runId, afterSequence: String(after) })).events ?? []
+                  }
+                />
+                {/* /member-surface */}
               </article>
             )}
           </>

@@ -1,5 +1,3 @@
-# 新库使用 rbac。旧库先执行 migrate_permissions，再以 shadow 核对。
-authorization: rbac
 # 本地 debug 测试 test 线上 prod
 env: debug
 server_addr: 127.0.0.1:8080

@@ -99,6 +99,16 @@ func relay[Q, R any](ctx context.Context, q *connect.Request[Q], call func(conte
 	if e != nil {
 		return nil, agentError(e)
 	}
+	// 已生成的界面可能被重新打开。入口有效不代表仍能查看其业务结果。
+	switch msg := any(res.Msg).(type) {
+	case interface{ GetRun() *pb.Run }:
+		e = authorizeHistory(ctx, q.Header(), msg.GetRun())
+	case *pb.GetSessionResponse:
+		e = authorizeHistory(ctx, q.Header(), msg.Runs...)
+	}
+	if e != nil {
+		return nil, e
+	}
 	return connect.NewResponse(res.Msg), nil
 }
 
@@ -119,6 +129,9 @@ func (g gateway) StreamEvents(ctx context.Context, q *connect.Request[pb.StreamE
 	defer stream.Close()
 	for stream.Receive() {
 		if _, e = assistantUser(ctx, q.Header()); e != nil {
+			return e
+		}
+		if e = authorizeUIEvent(ctx, q.Header(), stream.Msg().Event); e != nil {
 			return e
 		}
 		if e = out.Send(stream.Msg()); e != nil {
@@ -150,6 +163,9 @@ func (g gateway) GetSession(ctx context.Context, q *connect.Request[pb.GetSessio
 
 // CreateRun 经统一授权提交一轮对话，重复请求复用原任务，参数变化返回冲突。
 func (g gateway) CreateRun(ctx context.Context, q *connect.Request[pb.CreateRunRequest]) (*connect.Response[pb.CreateRunResponse], error) {
+	if !uiEnabled(ctx) && !(memberUIEnabled(ctx) && q.Msg.Ui.GetVersion() == "v0.9" && q.Msg.Ui.GetCatalogId() == memberTextCatalog) {
+		q.Msg.Ui = nil
+	}
 	return relay(ctx, q, g.client.CreateRun)
 }
 
@@ -180,5 +196,108 @@ func (g gateway) DownloadFile(ctx context.Context, q *connect.Request[pb.Downloa
 
 // ListEvents 每页重新验证主体，移动端无需持有长期流连接。
 func (g gateway) ListEvents(ctx context.Context, q *connect.Request[pb.ListEventsRequest]) (*connect.Response[pb.ListEventsResponse], error) {
-	return relay(ctx, q, g.client.ListEvents)
+	res, e := relay(ctx, q, g.client.ListEvents)
+	if e != nil {
+		return nil, e
+	}
+	for _, event := range res.Msg.Events {
+		if e = authorizeUIEvent(ctx, q.Header(), event); e != nil {
+			return nil, e
+		}
+	}
+	return res, nil
+}
+
+const memberTextCatalog = "urn:ddstarter:member:text:1"
+
+// memberUIEnabled 会员展示独立启用，不能通过此开关获得任何后台工具权限。
+func memberUIEnabled(ctx context.Context) bool {
+	return ctx.Value(memberChannel{}) == true && os.Getenv("DDSTARTER_MEMBER_A2UI") == "1"
+}
+
+// uiEnabled 仅允许管理端启用角色卡与业务动作。
+func uiEnabled(ctx context.Context) bool {
+	return ctx.Value(memberChannel{}) != true && os.Getenv("DDSTARTER_AGENT_A2UI") == "1"
+}
+
+// authorizeUIEvent 补发与直播使用同一判定，关闭后保留原序号，禁止重放旧卡片。
+func authorizeUIEvent(ctx context.Context, h http.Header, event *pb.RunEvent) error {
+	if event.GetUi() == nil {
+		return authorizeHistory(ctx, h, event.GetSnapshot())
+	}
+	// 外层已按会员身份鉴权。只允许无动作的文本投影，未知来源降级为空增量。
+	if memberUIEnabled(ctx) && event.GetUi().GetToolName() == "member_text" {
+		return nil
+	}
+	if !uiEnabled(ctx) {
+		event.Payload = &pb.RunEvent_Delta{Delta: ""}
+		return nil
+	}
+	return authorizeUI(ctx, h, event.GetUi().GetToolName())
+}
+
+// authorizeUI 以当前身份核对工具注册表。交互入口无法绕过后台业务权限。
+func authorizeUI(ctx context.Context, h http.Header, name string) error {
+	if !uiEnabled(ctx) {
+		return forbidden()
+	}
+	return authorizeRoleTool(ctx, h, name)
+}
+
+// authorizeHistory 角色草案要求读写两项权限，普通查询只需读。单页复用一次最严格的检查。
+// 关闭 UI 后仍核对已发出的卡片所属运行，防止从历史快照读到已撤权的业务摘要。
+func authorizeHistory(ctx context.Context, h http.Header, runs ...*pb.Run) error {
+	name := ""
+	for _, run := range runs {
+		if run.GetUi() == nil {
+			continue
+		}
+		if ctx.Value(memberChannel{}) == true {
+			if run.Ui.CatalogId != memberTextCatalog || run.Ui.Version != "v0.9" || len(run.Tools) > 0 || run.Approval != nil {
+				return forbidden()
+			}
+			if !memberUIEnabled(ctx) {
+				run.Ui = nil
+			}
+			continue
+		}
+		for _, tool := range run.Tools {
+			if tool.Name == "draft_role_menus" {
+				return authorizeRoleTool(ctx, h, tool.Name)
+			}
+			if tool.Name == "read_role" {
+				name = tool.Name
+			}
+		}
+	}
+	if name == "" {
+		return nil
+	}
+	return authorizeRoleTool(ctx, h, name)
+}
+
+// authorizeRoleTool 使用本次请求的后台身份，避免会员账号与同编号管理员混用。
+func authorizeRoleTool(ctx context.Context, h http.Header, name string) error {
+	if ctx.Value(memberChannel{}) == true {
+		return forbidden()
+	}
+	ctx, e := middleware.Identity(ctx, h.Get("Authorization"))
+	if e != nil {
+		return e
+	}
+	for _, tool := range businessTools {
+		if tool.name == name && (name == "read_role" || name == "draft_role_menus") {
+			_, e = tool.authorize(ctx)
+			return e
+		}
+	}
+	return forbidden()
+}
+
+// SubmitUIAction 只转发受限交互。实际调用工具仍需重新校验委托，写入仍须 ConfirmRun。
+func (g gateway) SubmitUIAction(ctx context.Context, q *connect.Request[pb.SubmitUIActionRequest]) (*connect.Response[pb.SubmitUIActionResponse], error) {
+	if e := authorizeUI(ctx, q.Header(), q.Msg.GetAction().GetName()); e != nil {
+		return nil, e
+	}
+	return relay(ctx, q, g.client.SubmitUIAction)
 }

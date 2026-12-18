@@ -45,7 +45,8 @@
     "@bufbuild/protobuf": "2.5.1",
     "@connectrpc/connect": "2.0.2",
     "@connectrpc/connect-web": "2.0.2",
-    "@ant-design/x": "2.10.0"
+    "@ant-design/x": "2.10.0",
+    "@ant-design/x-card": "2.10.0"
   },
   "devDependencies": {
     "@ant-design/pro-cli": "^3.3.0",

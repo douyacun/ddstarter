@@ -182,13 +182,24 @@ func (s *engine) GetSession(ctx context.Context, q *connect.Request[pb.GetSessio
 }
 
 // save 在调用方事务中原子发布快照和事件，慢订阅者只持有自己的游标。
-func save(ctx context.Context, tx *sql.Tx, r *pb.Run, delta string) error {
+func save(ctx context.Context, tx *sql.Tx, r *pb.Run, delta string, ui ...*pb.UIMessage) error {
 	// 退出运行时清理未完成的工具状态，避免重连后仍显示正在执行。
 	if r.State != "running" {
 		for _, v := range r.Tools {
 			if v.State == "running" {
 				v.State = "interrupted"
 			}
+		}
+	}
+	// 组件与数据先顺序写入，最后的快照和它们一起提交。任何失败均由调用者回滚。
+	for _, msg := range ui {
+		r.Sequence++
+		b, err := proto.Marshal(&pb.RunEvent{RunId: r.RunId, Sequence: r.Sequence, At: time.Now().UnixMilli(), Payload: &pb.RunEvent_Ui{Ui: msg}})
+		if err != nil {
+			return busy
+		}
+		if _, err = tx.ExecContext(ctx, "INSERT INTO run_events VALUES(?,?,?)", r.RunId, r.Sequence, b); err != nil {
+			return busy
 		}
 	}
 	r.Sequence++
@@ -223,7 +234,11 @@ func (s *engine) CreateRun(ctx context.Context, q *connect.Request[pb.CreateRunR
 	if e != nil {
 		return nil, e
 	}
-	m := q.Msg
+	return s.createRun(ctx, u, q.Msg, string(delegation.Body(q.Msg)), nil)
+}
+
+// createRun 统一对话与交互的幂等边界。直接动作在提交后由唯一创建者执行，不投递给模型工作线程。
+func (s *engine) createRun(ctx context.Context, u string, m *pb.CreateRunRequest, input string, fresh *bool) (*connect.Response[pb.CreateRunResponse], error) {
 	if !keyPattern.MatchString(m.RequestId) || strings.TrimSpace(m.Prompt) == "" || len(m.Prompt) > 12000 || len(m.FileIds) > 3 {
 		return nil, invalid
 	}
@@ -239,7 +254,7 @@ func (s *engine) CreateRun(ctx context.Context, q *connect.Request[pb.CreateRunR
 	if !s.cfg.find(name).visible(u) {
 		return nil, conflict
 	}
-	hash := digest(delegation.Body(m))
+	hash := digest([]byte(input))
 	var old string
 	var b []byte
 	e = tx.QueryRowContext(ctx, "SELECT digest,snapshot FROM runs WHERE sid=? AND request_key=?", m.SessionId, m.RequestId).Scan(&old, &b)
@@ -261,6 +276,12 @@ func (s *engine) CreateRun(ctx context.Context, q *connect.Request[pb.CreateRunR
 		return nil, conflict
 	}
 	r := &pb.Run{RunId: rand.Text(), SessionId: m.SessionId, RequestId: m.RequestId, Prompt: m.Prompt, CreatedAt: time.Now().UnixMilli(), State: "queued"}
+	if supportsUI(u, m.Ui) || supportsMemberUI(u, m.Ui) {
+		r.Ui = &pb.UICapability{Version: "v0.9", CatalogId: m.Ui.CatalogId}
+	}
+	if fresh != nil {
+		r.State = "running"
+	}
 	for _, id := range m.FileIds {
 		f, _, err := s.read(ctx, u, m.SessionId, id)
 		if err != nil {
@@ -279,6 +300,9 @@ func (s *engine) CreateRun(ctx context.Context, q *connect.Request[pb.CreateRunR
 	}
 	if e = save(ctx, tx, r, ""); e != nil {
 		return nil, e
+	}
+	if fresh != nil {
+		*fresh = true
 	}
 	return connect.NewResponse(&pb.CreateRunResponse{Run: r}), nil
 }

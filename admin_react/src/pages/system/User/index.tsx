@@ -1,4 +1,3 @@
-import { showPolicyResult } from '../policyFeedback';
 import {PageContainer} from '@ant-design/pro-components';
 import React, {useRef, useReducer} from 'react';
 import {useIntl} from '@umijs/max';
@@ -26,7 +25,7 @@ interface State {
   id?: number;
 }
 
-/** 展示账号分页列表与角色，写入后根据策略刷新状态反馈结果。 */
+/** 展示账号分页列表与角色，提交成功后刷新列表。 */
 const User: React.FC = () => {
   const intl = useIntl();
   const actionRef = useRef<ActionType>(null);
@@ -157,7 +156,7 @@ const User: React.FC = () => {
             onConfirm={async () => {
               const res = await delUser(record.id!);
               if (res.success) {
-                showPolicyResult(res.data, intl.formatMessage({id: 'component.message.success.delete'}));
+                message.success(intl.formatMessage({id: 'component.message.success.delete'}));
                 actionRef.current?.reload();
               }
             }}

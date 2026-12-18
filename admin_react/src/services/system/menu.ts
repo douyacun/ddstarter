@@ -1,5 +1,5 @@
 import type { Menu } from '@/gen/system/v1/system_pb';
-import { id, menus, numberOf, result, saved } from './rpc';
+import { id, menus, numberOf, result } from './rpc';
 
 /** 递归转换菜单及资源，保留未返回写入分类时的缺省值。 */
 export function menuView(m: Menu): API.Menu {
@@ -32,15 +32,15 @@ export async function getMenu(key: number) {
 
 /** 新建菜单。 */
 export async function addMenu(m: API.Menu) {
-  return saved(await menus.createMenu(input(m)));
+  return result(await menus.createMenu(input(m)));
 }
 
 /** 按编号更新菜单。 */
 export async function updateMenu(key: number, m: API.Menu) {
-  return saved(await menus.updateMenu({ ...input(m), id: id(key) }));
+  return result(await menus.updateMenu({ ...input(m), id: id(key) }));
 }
 
 /** 按编号删除菜单。 */
 export async function delMenu(key: number) {
-  return saved(await menus.deleteMenu({ id: id(key) }));
+  return result(await menus.deleteMenu({ id: id(key) }));
 }

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agent/v1/agent.proto.
  */
 export const file_agent_v1_agent: GenFile = /*@__PURE__*/
-  fileDesc("ChRhZ2VudC92MS9hZ2VudC5wcm90bxIIYWdlbnQudjEiLgoJQXNzaXN0YW50EgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkiVAoMQ29udmVyc2F0aW9uEhIKCnNlc3Npb25faWQYASABKAkSDQoFYWdlbnQYAiABKAkSDQoFdGl0bGUYAyABKAkSEgoKY3JlYXRlZF9hdBgEIAEoAyJBCgdGaWxlUmVmEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEc2l6ZRgDIAEoAxIOCgZzaGEyNTYYBCABKAkiSwoIQXBwcm92YWwSCgoCaWQYASABKAkSDwoHc3VtbWFyeRgCIAEoCRISCgpleHBpcmVzX2F0GAMgASgDEg4KBmRpZ2VzdBgEIAEoCSJJCgpUb29sU3RhdHVzEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFc3RhdGUYAyABKAkSEgoKZWxhcHNlZF9tcxgEIAEoAyKQAQoFVXNhZ2USCgoCaWQYASABKAkSDQoFbW9kZWwYAiABKAkSGQoMaW5wdXRfdG9rZW5zGAMgASgFSACIAQESGgoNb3V0cHV0X3Rva2VucxgEIAEoBUgBiAEBEhIKCmVsYXBzZWRfbXMYBSABKANCDwoNX2lucHV0X3Rva2Vuc0IQCg5fb3V0cHV0X3Rva2VucyKtAgoDUnVuEg4KBnJ1bl9pZBgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJEhIKCnJlcXVlc3RfaWQYAyABKAkSDgoGcHJvbXB0GAQgASgJEg0KBXN0YXRlGAUgASgJEgwKBHRleHQYBiABKAkSEAoIc2VxdWVuY2UYByABKAMSJAoIYXBwcm92YWwYCCABKAsyEi5hZ2VudC52MS5BcHByb3ZhbBIOCgZyZWFzb24YCSABKAkSIwoFdG9vbHMYCiADKAsyFC5hZ2VudC52MS5Ub29sU3RhdHVzEh4KBXVzYWdlGAsgAygLMg8uYWdlbnQudjEuVXNhZ2USIAoFZmlsZXMYDCADKAsyES5hZ2VudC52MS5GaWxlUmVmEhIKCmNyZWF0ZWRfYXQYDSABKAMi5gEKCFJ1bkV2ZW50Eg4KBnJ1bl9pZBgBIAEoCRIQCghzZXF1ZW5jZRgCIAEoAxIKCgJhdBgDIAEoAxIhCghzbmFwc2hvdBgEIAEoCzINLmFnZW50LnYxLlJ1bkgAEg8KBWRlbHRhGAUgASgJSAASJAoEdG9vbBgGIAEoCzIULmFnZW50LnYxLlRvb2xTdGF0dXNIABIgCgV1c2FnZRgHIAEoCzIPLmFnZW50LnYxLlVzYWdlSAASJQoIYXJ0aWZhY3QYCCABKAsyES5hZ2VudC52MS5GaWxlUmVmSABCCQoHcGF5bG9hZCITChFMaXN0QWdlbnRzUmVxdWVzdCI4ChJMaXN0QWdlbnRzUmVzcG9uc2USIgoFaXRlbXMYASADKAsyEy5hZ2VudC52MS5Bc3Npc3RhbnQiOQoUQ3JlYXRlU2Vzc2lvblJlcXVlc3QSDQoFYWdlbnQYASABKAkSEgoKcmVxdWVzdF9pZBgCIAEoCSI9ChVDcmVhdGVTZXNzaW9uUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLmFnZW50LnYxLkNvbnZlcnNhdGlvbiIlChNMaXN0U2Vzc2lvbnNSZXF1ZXN0Eg4KBmJlZm9yZRgBIAEoAyJLChRMaXN0U2Vzc2lvbnNSZXNwb25zZRIlCgVpdGVtcxgBIAMoCzIWLmFnZW50LnYxLkNvbnZlcnNhdGlvbhIMCgRuZXh0GAIgASgDIjcKEUdldFNlc3Npb25SZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSDgoGYmVmb3JlGAIgASgDImUKEkdldFNlc3Npb25SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYuYWdlbnQudjEuQ29udmVyc2F0aW9uEhsKBHJ1bnMYAiADKAsyDS5hZ2VudC52MS5SdW4SDAoEbmV4dBgDIAEoAyJcChBDcmVhdGVSdW5SZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSEgoKcmVxdWVzdF9pZBgCIAEoCRIOCgZwcm9tcHQYAyABKAkSEAoIZmlsZV9pZHMYBCADKAkiLwoRQ3JlYXRlUnVuUmVzcG9uc2USGgoDcnVuGAEgASgLMg0uYWdlbnQudjEuUnVuIh8KDUdldFJ1blJlcXVlc3QSDgoGcnVuX2lkGAEgASgJIiwKDkdldFJ1blJlc3BvbnNlEhoKA3J1bhgBIAEoCzINLmFnZW50LnYxLlJ1biI9ChNTdHJlYW1FdmVudHNSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIWCg5hZnRlcl9zZXF1ZW5jZRgCIAEoAyI5ChRTdHJlYW1FdmVudHNSZXNwb25zZRIhCgVldmVudBgBIAEoCzISLmFnZW50LnYxLlJ1bkV2ZW50IiIKEENhbmNlbFJ1blJlcXVlc3QSDgoGcnVuX2lkGAEgASgJIi8KEUNhbmNlbFJ1blJlc3BvbnNlEhoKA3J1bhgBIAEoCzINLmFnZW50LnYxLlJ1biJqChFDb25maXJtUnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkSEwoLYXBwcm92YWxfaWQYAiABKAkSDgoGZGlnZXN0GAMgASgJEhQKB2FwcHJvdmUYBCABKAhIAIgBAUIKCghfYXBwcm92ZSIwChJDb25maXJtUnVuUmVzcG9uc2USGgoDcnVuGAEgASgLMg0uYWdlbnQudjEuUnVuIkYKEVVwbG9hZEZpbGVSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdjb250ZW50GAMgASgMIjUKElVwbG9hZEZpbGVSZXNwb25zZRIfCgRmaWxlGAEgASgLMhEuYWdlbnQudjEuRmlsZVJlZiI6ChNEb3dubG9hZEZpbGVSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSDwoHZmlsZV9pZBgCIAEoCSJIChREb3dubG9hZEZpbGVSZXNwb25zZRIfCgRmaWxlGAEgASgLMhEuYWdlbnQudjEuRmlsZVJlZhIPCgdjb250ZW50GAIgASgMIjsKEUxpc3RFdmVudHNSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIWCg5hZnRlcl9zZXF1ZW5jZRgCIAEoAyI4ChJMaXN0RXZlbnRzUmVzcG9uc2USIgoGZXZlbnRzGAEgAygLMhIuYWdlbnQudjEuUnVuRXZlbnQyhQcKDEFnZW50U2VydmljZRJHCgpMaXN0RXZlbnRzEhsuYWdlbnQudjEuTGlzdEV2ZW50c1JlcXVlc3QaHC5hZ2VudC52MS5MaXN0RXZlbnRzUmVzcG9uc2USRwoKTGlzdEFnZW50cxIbLmFnZW50LnYxLkxpc3RBZ2VudHNSZXF1ZXN0GhwuYWdlbnQudjEuTGlzdEFnZW50c1Jlc3BvbnNlElAKDUNyZWF0ZVNlc3Npb24SHi5hZ2VudC52MS5DcmVhdGVTZXNzaW9uUmVxdWVzdBofLmFnZW50LnYxLkNyZWF0ZVNlc3Npb25SZXNwb25zZRJNCgxMaXN0U2Vzc2lvbnMSHS5hZ2VudC52MS5MaXN0U2Vzc2lvbnNSZXF1ZXN0Gh4uYWdlbnQudjEuTGlzdFNlc3Npb25zUmVzcG9uc2USRwoKR2V0U2Vzc2lvbhIbLmFnZW50LnYxLkdldFNlc3Npb25SZXF1ZXN0GhwuYWdlbnQudjEuR2V0U2Vzc2lvblJlc3BvbnNlEkQKCUNyZWF0ZVJ1bhIaLmFnZW50LnYxLkNyZWF0ZVJ1blJlcXVlc3QaGy5hZ2VudC52MS5DcmVhdGVSdW5SZXNwb25zZRI7CgZHZXRSdW4SFy5hZ2VudC52MS5HZXRSdW5SZXF1ZXN0GhguYWdlbnQudjEuR2V0UnVuUmVzcG9uc2USTwoMU3RyZWFtRXZlbnRzEh0uYWdlbnQudjEuU3RyZWFtRXZlbnRzUmVxdWVzdBoeLmFnZW50LnYxLlN0cmVhbUV2ZW50c1Jlc3BvbnNlMAESRAoJQ2FuY2VsUnVuEhouYWdlbnQudjEuQ2FuY2VsUnVuUmVxdWVzdBobLmFnZW50LnYxLkNhbmNlbFJ1blJlc3BvbnNlEkcKCkNvbmZpcm1SdW4SGy5hZ2VudC52MS5Db25maXJtUnVuUmVxdWVzdBocLmFnZW50LnYxLkNvbmZpcm1SdW5SZXNwb25zZRJHCgpVcGxvYWRGaWxlEhsuYWdlbnQudjEuVXBsb2FkRmlsZVJlcXVlc3QaHC5hZ2VudC52MS5VcGxvYWRGaWxlUmVzcG9uc2USTQoMRG93bmxvYWRGaWxlEh0uYWdlbnQudjEuRG93bmxvYWRGaWxlUmVxdWVzdBoeLmFnZW50LnYxLkRvd25sb2FkRmlsZVJlc3BvbnNlYgZwcm90bzM");
+  fileDesc("ChRhZ2VudC92MS9hZ2VudC5wcm90bxIIYWdlbnQudjEiLgoJQXNzaXN0YW50EgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkiVAoMQ29udmVyc2F0aW9uEhIKCnNlc3Npb25faWQYASABKAkSDQoFYWdlbnQYAiABKAkSDQoFdGl0bGUYAyABKAkSEgoKY3JlYXRlZF9hdBgEIAEoAyJBCgdGaWxlUmVmEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEc2l6ZRgDIAEoAxIOCgZzaGEyNTYYBCABKAkiSwoIQXBwcm92YWwSCgoCaWQYASABKAkSDwoHc3VtbWFyeRgCIAEoCRISCgpleHBpcmVzX2F0GAMgASgDEg4KBmRpZ2VzdBgEIAEoCSJJCgpUb29sU3RhdHVzEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFc3RhdGUYAyABKAkSEgoKZWxhcHNlZF9tcxgEIAEoAyKQAQoFVXNhZ2USCgoCaWQYASABKAkSDQoFbW9kZWwYAiABKAkSGQoMaW5wdXRfdG9rZW5zGAMgASgFSACIAQESGgoNb3V0cHV0X3Rva2VucxgEIAEoBUgBiAEBEhIKCmVsYXBzZWRfbXMYBSABKANCDwoNX2lucHV0X3Rva2Vuc0IQCg5fb3V0cHV0X3Rva2VucyLRAgoDUnVuEg4KBnJ1bl9pZBgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJEhIKCnJlcXVlc3RfaWQYAyABKAkSDgoGcHJvbXB0GAQgASgJEg0KBXN0YXRlGAUgASgJEgwKBHRleHQYBiABKAkSEAoIc2VxdWVuY2UYByABKAMSJAoIYXBwcm92YWwYCCABKAsyEi5hZ2VudC52MS5BcHByb3ZhbBIOCgZyZWFzb24YCSABKAkSIwoFdG9vbHMYCiADKAsyFC5hZ2VudC52MS5Ub29sU3RhdHVzEh4KBXVzYWdlGAsgAygLMg8uYWdlbnQudjEuVXNhZ2USIAoFZmlsZXMYDCADKAsyES5hZ2VudC52MS5GaWxlUmVmEhIKCmNyZWF0ZWRfYXQYDSABKAMSIgoCdWkYDiABKAsyFi5hZ2VudC52MS5VSUNhcGFiaWxpdHkiiQIKCFJ1bkV2ZW50Eg4KBnJ1bl9pZBgBIAEoCRIQCghzZXF1ZW5jZRgCIAEoAxIKCgJhdBgDIAEoAxIhCghzbmFwc2hvdBgEIAEoCzINLmFnZW50LnYxLlJ1bkgAEg8KBWRlbHRhGAUgASgJSAASJAoEdG9vbBgGIAEoCzIULmFnZW50LnYxLlRvb2xTdGF0dXNIABIgCgV1c2FnZRgHIAEoCzIPLmFnZW50LnYxLlVzYWdlSAASJQoIYXJ0aWZhY3QYCCABKAsyES5hZ2VudC52MS5GaWxlUmVmSAASIQoCdWkYCSABKAsyEy5hZ2VudC52MS5VSU1lc3NhZ2VIAEIJCgdwYXlsb2FkIhMKEUxpc3RBZ2VudHNSZXF1ZXN0IjgKEkxpc3RBZ2VudHNSZXNwb25zZRIiCgVpdGVtcxgBIAMoCzITLmFnZW50LnYxLkFzc2lzdGFudCI5ChRDcmVhdGVTZXNzaW9uUmVxdWVzdBINCgVhZ2VudBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJIj0KFUNyZWF0ZVNlc3Npb25SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYuYWdlbnQudjEuQ29udmVyc2F0aW9uIiUKE0xpc3RTZXNzaW9uc1JlcXVlc3QSDgoGYmVmb3JlGAEgASgDIksKFExpc3RTZXNzaW9uc1Jlc3BvbnNlEiUKBWl0ZW1zGAEgAygLMhYuYWdlbnQudjEuQ29udmVyc2F0aW9uEgwKBG5leHQYAiABKAMiNwoRR2V0U2Vzc2lvblJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIOCgZiZWZvcmUYAiABKAMiZQoSR2V0U2Vzc2lvblJlc3BvbnNlEiQKBGl0ZW0YASABKAsyFi5hZ2VudC52MS5Db252ZXJzYXRpb24SGwoEcnVucxgCIAMoCzINLmFnZW50LnYxLlJ1bhIMCgRuZXh0GAMgASgDIoABChBDcmVhdGVSdW5SZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSEgoKcmVxdWVzdF9pZBgCIAEoCRIOCgZwcm9tcHQYAyABKAkSEAoIZmlsZV9pZHMYBCADKAkSIgoCdWkYBSABKAsyFi5hZ2VudC52MS5VSUNhcGFiaWxpdHkiLwoRQ3JlYXRlUnVuUmVzcG9uc2USGgoDcnVuGAEgASgLMg0uYWdlbnQudjEuUnVuIh8KDUdldFJ1blJlcXVlc3QSDgoGcnVuX2lkGAEgASgJIiwKDkdldFJ1blJlc3BvbnNlEhoKA3J1bhgBIAEoCzINLmFnZW50LnYxLlJ1biI9ChNTdHJlYW1FdmVudHNSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIWCg5hZnRlcl9zZXF1ZW5jZRgCIAEoAyI5ChRTdHJlYW1FdmVudHNSZXNwb25zZRIhCgVldmVudBgBIAEoCzISLmFnZW50LnYxLlJ1bkV2ZW50IiIKEENhbmNlbFJ1blJlcXVlc3QSDgoGcnVuX2lkGAEgASgJIi8KEUNhbmNlbFJ1blJlc3BvbnNlEhoKA3J1bhgBIAEoCzINLmFnZW50LnYxLlJ1biJqChFDb25maXJtUnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkSEwoLYXBwcm92YWxfaWQYAiABKAkSDgoGZGlnZXN0GAMgASgJEhQKB2FwcHJvdmUYBCABKAhIAIgBAUIKCghfYXBwcm92ZSIwChJDb25maXJtUnVuUmVzcG9uc2USGgoDcnVuGAEgASgLMg0uYWdlbnQudjEuUnVuIkYKEVVwbG9hZEZpbGVSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdjb250ZW50GAMgASgMIjUKElVwbG9hZEZpbGVSZXNwb25zZRIfCgRmaWxlGAEgASgLMhEuYWdlbnQudjEuRmlsZVJlZiI6ChNEb3dubG9hZEZpbGVSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSDwoHZmlsZV9pZBgCIAEoCSJIChREb3dubG9hZEZpbGVSZXNwb25zZRIfCgRmaWxlGAEgASgLMhEuYWdlbnQudjEuRmlsZVJlZhIPCgdjb250ZW50GAIgASgMIjsKEUxpc3RFdmVudHNSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIWCg5hZnRlcl9zZXF1ZW5jZRgCIAEoAyI4ChJMaXN0RXZlbnRzUmVzcG9uc2USIgoGZXZlbnRzGAEgAygLMhIuYWdlbnQudjEuUnVuRXZlbnQiMwoMVUlDYXBhYmlsaXR5Eg8KB3ZlcnNpb24YASABKAkSEgoKY2F0YWxvZ19pZBgCIAEoCSJBCglVSU1lc3NhZ2USDwoHcGF5bG9hZBgBIAEoDBIQCghmYWxsYmFjaxgCIAEoCRIRCgl0b29sX25hbWUYAyABKAkiggEKCFVJQWN0aW9uEgwKBG5hbWUYASABKAkSEgoKc3VyZmFjZV9pZBgCIAEoCRIbChNzb3VyY2VfY29tcG9uZW50X2lkGAMgASgJEhEKCXRpbWVzdGFtcBgEIAEoCRIkCgdjb250ZXh0GAUgASgLMhMuYWdlbnQudjEuVUlDb250ZXh0IhoKCVVJQ29udGV4dBINCgVtZW51cxgBIAMoAyJxChVTdWJtaXRVSUFjdGlvblJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEhAKCHJldmlzaW9uGAIgASgDEhIKCnJlcXVlc3RfaWQYAyABKAkSIgoGYWN0aW9uGAQgASgLMhIuYWdlbnQudjEuVUlBY3Rpb24iNAoWU3VibWl0VUlBY3Rpb25SZXNwb25zZRIaCgNydW4YASABKAsyDS5hZ2VudC52MS5SdW4y2gcKDEFnZW50U2VydmljZRJHCgpMaXN0RXZlbnRzEhsuYWdlbnQudjEuTGlzdEV2ZW50c1JlcXVlc3QaHC5hZ2VudC52MS5MaXN0RXZlbnRzUmVzcG9uc2USRwoKTGlzdEFnZW50cxIbLmFnZW50LnYxLkxpc3RBZ2VudHNSZXF1ZXN0GhwuYWdlbnQudjEuTGlzdEFnZW50c1Jlc3BvbnNlElAKDUNyZWF0ZVNlc3Npb24SHi5hZ2VudC52MS5DcmVhdGVTZXNzaW9uUmVxdWVzdBofLmFnZW50LnYxLkNyZWF0ZVNlc3Npb25SZXNwb25zZRJNCgxMaXN0U2Vzc2lvbnMSHS5hZ2VudC52MS5MaXN0U2Vzc2lvbnNSZXF1ZXN0Gh4uYWdlbnQudjEuTGlzdFNlc3Npb25zUmVzcG9uc2USRwoKR2V0U2Vzc2lvbhIbLmFnZW50LnYxLkdldFNlc3Npb25SZXF1ZXN0GhwuYWdlbnQudjEuR2V0U2Vzc2lvblJlc3BvbnNlEkQKCUNyZWF0ZVJ1bhIaLmFnZW50LnYxLkNyZWF0ZVJ1blJlcXVlc3QaGy5hZ2VudC52MS5DcmVhdGVSdW5SZXNwb25zZRJTCg5TdWJtaXRVSUFjdGlvbhIfLmFnZW50LnYxLlN1Ym1pdFVJQWN0aW9uUmVxdWVzdBogLmFnZW50LnYxLlN1Ym1pdFVJQWN0aW9uUmVzcG9uc2USOwoGR2V0UnVuEhcuYWdlbnQudjEuR2V0UnVuUmVxdWVzdBoYLmFnZW50LnYxLkdldFJ1blJlc3BvbnNlEk8KDFN0cmVhbUV2ZW50cxIdLmFnZW50LnYxLlN0cmVhbUV2ZW50c1JlcXVlc3QaHi5hZ2VudC52MS5TdHJlYW1FdmVudHNSZXNwb25zZTABEkQKCUNhbmNlbFJ1bhIaLmFnZW50LnYxLkNhbmNlbFJ1blJlcXVlc3QaGy5hZ2VudC52MS5DYW5jZWxSdW5SZXNwb25zZRJHCgpDb25maXJtUnVuEhsuYWdlbnQudjEuQ29uZmlybVJ1blJlcXVlc3QaHC5hZ2VudC52MS5Db25maXJtUnVuUmVzcG9uc2USRwoKVXBsb2FkRmlsZRIbLmFnZW50LnYxLlVwbG9hZEZpbGVSZXF1ZXN0GhwuYWdlbnQudjEuVXBsb2FkRmlsZVJlc3BvbnNlEk0KDERvd25sb2FkRmlsZRIdLmFnZW50LnYxLkRvd25sb2FkRmlsZVJlcXVlc3QaHi5hZ2VudC52MS5Eb3dubG9hZEZpbGVSZXNwb25zZWIGcHJvdG8z");
 
 /**
  * 可选助手。
@@ -353,6 +353,13 @@ export type Run = Message<"agent.v1.Run"> & {
    * @generated from field: int64 created_at = 13;
    */
   createdAt: bigint;
+
+  /**
+   * 已协商的界面能力，缺省沿用文本。
+   *
+   * @generated from field: agent.v1.UICapability ui = 14;
+   */
+  ui?: UICapability;
 };
 
 /**
@@ -432,6 +439,14 @@ export type RunEvent = Message<"agent.v1.RunEvent"> & {
      */
     value: FileRef;
     case: "artifact";
+  } | {
+    /**
+     * 完整的 A2UI 指令，与文本共用连续游标。
+     *
+     * @generated from field: agent.v1.UIMessage ui = 9;
+     */
+    value: UIMessage;
+    case: "ui";
   } | { case: undefined; value?: undefined };
 };
 
@@ -672,6 +687,13 @@ export type CreateRunRequest = Message<"agent.v1.CreateRunRequest"> & {
    * @generated from field: repeated string file_ids = 4;
    */
   fileIds: string[];
+
+  /**
+   * 客户端声明的可选能力，不授予业务权限。
+   *
+   * @generated from field: agent.v1.UICapability ui = 5;
+   */
+  ui?: UICapability;
 };
 
 /**
@@ -1060,6 +1082,202 @@ export const ListEventsResponseSchema: GenMessage<ListEventsResponse> = /*@__PUR
   messageDesc(file_agent_v1_agent, 31);
 
 /**
+ * UICapability 为当前入口选择一份受控组件目录。
+ *
+ * @generated from message agent.v1.UICapability
+ */
+export type UICapability = Message<"agent.v1.UICapability"> & {
+  /**
+   * 首期 v0.9。
+   *
+   * @generated from field: string version = 1;
+   */
+  version: string;
+
+  /**
+   * 包含版本的本地目录标识，禁止网络加载。
+   *
+   * @generated from field: string catalog_id = 2;
+   */
+  catalogId: string;
+};
+
+/**
+ * Describes the message agent.v1.UICapability.
+ * Use `create(UICapabilitySchema)` to create a new message.
+ */
+export const UICapabilitySchema: GenMessage<UICapability> = /*@__PURE__*/
+  messageDesc(file_agent_v1_agent, 32);
+
+/**
+ * UIMessage 只包含一条指令，按运行事件序号依次应用。
+ *
+ * @generated from message agent.v1.UIMessage
+ */
+export type UIMessage = Message<"agent.v1.UIMessage"> & {
+  /**
+   * UTF-8 JSON，最多 16 KiB。
+   *
+   * @generated from field: bytes payload = 1;
+   */
+  payload: Uint8Array;
+
+  /**
+   * 不含敏感数据的降级文本。
+   *
+   * @generated from field: string fallback = 2;
+   */
+  fallback: string;
+
+  /**
+   * 由引擎绑定的工具名，网关补发时重新核对业务权限。
+   *
+   * @generated from field: string tool_name = 3;
+   */
+  toolName: string;
+};
+
+/**
+ * Describes the message agent.v1.UIMessage.
+ * Use `create(UIMessageSchema)` to create a new message.
+ */
+export const UIMessageSchema: GenMessage<UIMessage> = /*@__PURE__*/
+  messageDesc(file_agent_v1_agent, 33);
+
+/**
+ * UIAction 是 v0.9 action 在本目录下的强类型投影。
+ *
+ * @generated from message agent.v1.UIAction
+ */
+export type UIAction = Message<"agent.v1.UIAction"> & {
+  /**
+   * 仅允许 read_role 和 draft_role_menus。
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * 原卡片唯一标识。
+   *
+   * @generated from field: string surface_id = 2;
+   */
+  surfaceId: string;
+
+  /**
+   * 原动作组件编号。
+   *
+   * @generated from field: string source_component_id = 3;
+   */
+  sourceComponentId: string;
+
+  /**
+   * 客户端 RFC3339 时间，仅作交互标记。
+   *
+   * @generated from field: string timestamp = 4;
+   */
+  timestamp: string;
+
+  /**
+   * 仅草案提交时传入，角色和资源版本来自原事件。
+   *
+   * @generated from field: agent.v1.UIContext context = 5;
+   */
+  context?: UIContext;
+};
+
+/**
+ * Describes the message agent.v1.UIAction.
+ * Use `create(UIActionSchema)` to create a new message.
+ */
+export const UIActionSchema: GenMessage<UIAction> = /*@__PURE__*/
+  messageDesc(file_agent_v1_agent, 34);
+
+/**
+ * UIContext 显式空列表表示清空菜单，与未提供上下文区分。
+ *
+ * @generated from message agent.v1.UIContext
+ */
+export type UIContext = Message<"agent.v1.UIContext"> & {
+  /**
+   * 完整菜单编号列表，最多 200 个正整数。
+   *
+   * @generated from field: repeated int64 menus = 1;
+   */
+  menus: bigint[];
+};
+
+/**
+ * Describes the message agent.v1.UIContext.
+ * Use `create(UIContextSchema)` to create a new message.
+ */
+export const UIContextSchema: GenMessage<UIContext> = /*@__PURE__*/
+  messageDesc(file_agent_v1_agent, 35);
+
+/**
+ * SubmitUIActionRequest 绑定来源运行、界面修订与幂等键。
+ *
+ * @generated from message agent.v1.SubmitUIActionRequest
+ */
+export type SubmitUIActionRequest = Message<"agent.v1.SubmitUIActionRequest"> & {
+  /**
+   * 来源运行，服务端核对归属。
+   *
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+
+  /**
+   * 原界面最后一条 UI 事件序号。
+   *
+   * @generated from field: int64 revision = 2;
+   */
+  revision: bigint;
+
+  /**
+   * 同一会话唯一，同键异参拒绝。
+   *
+   * @generated from field: string request_id = 3;
+   */
+  requestId: string;
+
+  /**
+   * 已解析的交互事件。
+   *
+   * @generated from field: agent.v1.UIAction action = 4;
+   */
+  action?: UIAction;
+};
+
+/**
+ * Describes the message agent.v1.SubmitUIActionRequest.
+ * Use `create(SubmitUIActionRequestSchema)` to create a new message.
+ */
+export const SubmitUIActionRequestSchema: GenMessage<SubmitUIActionRequest> = /*@__PURE__*/
+  messageDesc(file_agent_v1_agent, 36);
+
+/**
+ * SubmitUIActionResponse 返回新运行或同一次提交的既有运行。
+ *
+ * @generated from message agent.v1.SubmitUIActionResponse
+ */
+export type SubmitUIActionResponse = Message<"agent.v1.SubmitUIActionResponse"> & {
+  /**
+   * 客户端用现有事件接口追赶结果。
+   *
+   * @generated from field: agent.v1.Run run = 1;
+   */
+  run?: Run;
+};
+
+/**
+ * Describes the message agent.v1.SubmitUIActionResponse.
+ * Use `create(SubmitUIActionResponseSchema)` to create a new message.
+ */
+export const SubmitUIActionResponseSchema: GenMessage<SubmitUIActionResponse> = /*@__PURE__*/
+  messageDesc(file_agent_v1_agent, 37);
+
+/**
  * 仅开放给通过 API 身份和助手权限校验的账号，内部调用另需项目签名。
  *
  * @generated from service agent.v1.AgentService
@@ -1124,6 +1342,16 @@ export const AgentService: GenService<{
     methodKind: "unary";
     input: typeof CreateRunRequestSchema;
     output: typeof CreateRunResponseSchema;
+  },
+  /**
+   * SubmitUIAction 只支持重新查询或生成待确认草案。
+   *
+   * @generated from rpc agent.v1.AgentService.SubmitUIAction
+   */
+  submitUIAction: {
+    methodKind: "unary";
+    input: typeof SubmitUIActionRequestSchema;
+    output: typeof SubmitUIActionResponseSchema;
   },
   /**
    * GetRun 按归属读取运行快照。

@@ -81,7 +81,7 @@ CREATE TABLE `admin_user_role` (
   UNIQUE KEY `idx_user_role` (`user_id`,`role_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='后台账号角色';
 
--- 可选助手由项目单独启用。绑定有效角色，禁用助手不改动基础菜单与兼容策略。
+-- 可选助手由项目单独启用。绑定有效角色，禁用助手不改动基础菜单与角色绑定。
 CREATE TABLE admin_agent_role (
  role_id BIGINT UNSIGNED PRIMARY KEY COMMENT '关联 admin_role.id，允许使用助手的角色'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='后台助手入口授权';

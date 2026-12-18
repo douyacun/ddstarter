@@ -1,22 +1,24 @@
 # DDStarter CLI 使用说明
 
-日常使用先按 [CLI 安装指南](releases/1.3.1/README.md) 安装 CLI。无需克隆仓库，在项目父目录直接运行 `ddstarter create mall --module example.com/mall --yes`。下文保留从本地源码开发和测试模板的操作。
+日常使用先按 [CLI 安装指南](releases/1.4.1/README.md) 安装 CLI。无需克隆仓库，在项目父目录直接运行 `ddstarter create mall --module example.com/mall --yes`。下文保留从本地源码开发和测试模板的操作。
 
 容器构建与初始化见[Docker 打包与部署方案](Docker打包与部署方案.md)。创建时可选 `--deploy docker|none`。镜像、环境、状态、流水线和回退命令见 [M5 发布与回滚](M5发布与回滚.md)。
 
-[1.2.1 发布清单](releases/1.2.1/README.md)提供固定标签、源码构建方式及 SHA-256。旧版项目增补请使用创建时的 CLI 和相同版本模板。
+[1.4.1 发布清单](releases/1.4.1/README.md)提供固定标签、源码构建方式及 SHA-256。CLI 1.4.1 保留对正式模板 1.2.1 的支持，补端使用原始版本和摘要。
 
-CLI 1.3.1 支持 api、admin、web、mobile、desktop 以及可选的 member、agent。Git 布局支持 mono、none 和 separate。多端组合、add、dev、build、pack 及远程校验见 [M4 多端模板使用说明](M4多端模板使用说明.md)。
+CLI 1.4.1 支持 api、admin、web、mobile、desktop 以及可选的 member、agent。Git 布局支持 mono、none 和 separate。多端组合、add、dev、build、pack 及远程校验见 [M4 多端模板使用说明](M4多端模板使用说明.md)。
 
 选择 api 和 agent 时生成对应身份的项目配置与部署清单，不复制引擎源码。统一维护仓库生成 API 协议时同步更新 agent_go/gen。生成项目会按目标裁剪开发指南。
 
+CLI 1.4.1 增加项目内 `info`、`doctor`、`setup`、`self upgrade|rollback` 和 Shell 补全。示例及参数说明统一见 [README 初始化](../README.md#一键初始化)和[升级、回退与补全](../README.md#cli-升级回退和补全)。
+
 ## Codex 开发和验证
 
-[Codex 开发指南](Codex开发指南.md)说明如何使用 CLI 1.3.1。生成项目根目录运行 `ddstarter verify --dry-run` 预览，`ddstarter verify --json` 执行，按需指定 `--targets api,admin`。旧版 1.2.2 仍按原生命令验证。
+[Codex 开发指南](Codex开发指南.md)说明如何使用 CLI 1.4.1。生成项目根目录运行 `ddstarter verify --dry-run` 预览，`ddstarter verify --json` 执行，按需指定 `--targets api,admin`。旧版 1.2.2 仍按原生命令验证。
 
 ## 1. 生成项目
 
-执行 `ddstarter help` 查看命令索引。使用 `ddstarter help create` 或 `ddstarter create --help` 查看各参数的用途、默认值、可选值及组合限制。直接运行 `ddstarter create` 进入向导。
+执行 `ddstarter help` 查看命令索引。使用 `ddstarter help create` 或 `ddstarter create --help` 查看各参数的用途、默认值、可选值及组合限制。直接运行 `ddstarter create` 进入向导。正式版支持[方向键和空格选择](../README.md#交互菜单)。
 
 从 `ddstarter/` 的父目录执行。构建只用 Go 标准库，集成验证使用 Go 1.24.13。新项目默认创建在当前目录，不会自动提交或推送。
 
@@ -34,6 +36,12 @@ cd mall
 ~~~
 
 交互创建可运行 `"$starter" create --source "$source_dir"`。只生成后端时追加 `--targets api`，跳过 Git 初始化时追加 `--git none`。已有同名目录会停止，即使带有 `--yes`。命令后支持 `--verbose`、`--json` 和 `--non-interactive`。退出码 0 表示命令完成，1 表示执行错误，2 表示参数或配置错误，3 表示冲突。预览返回 0 时仍未写入项目。
+
+### B24 和 B25 交互功能
+
+[交互菜单](../README.md#交互菜单)、[项目预设](../README.md#项目预设)和[个人配置](../README.md#个人配置)使用 CLI 1.4.1。用 `ddstarter config --help` 查看白名单。脚本可用 `ddstarter config list --json` 查询个人配置。个人默认值会影响未明确指定选项的创建命令，自动化环境建议使用固定项目声明或隔离 HOME。
+
+`ddstarter add` 无目标时仅在交互终端打开菜单。脚本继续使用 `ddstarter add web --dry-run` 等显式参数，确认后用 `--yes` 写入。遇到手写文件冲突时先检查文件差异，增补不会自动覆盖业务内容。
 
 ## 2. 配置文件
 
@@ -63,9 +71,9 @@ cd mall
 在可信的生成项目根目录执行。模型来源和字段规则沿用该项目的 `api_go/command/gen_model.go`。
 
 1. `"$starter" gen model --dry-run` 只列出已有模型路径，不访问数据库。
-2. `"$starter" gen model` 在临时副本运行生成器，读取本地配置与环境变量指定的数据库，比较模型。1.2.2 仅比对内置的 13 个模型，1.3.1 还会识别加入生成清单的新模型。存在差异时输出变更和确认摘要。未安装系统 diff 时仅列文件名，应自行核对后再确认。
+2. `"$starter" gen model` 在临时副本运行生成器，读取本地配置与环境变量指定的数据库，比较模型。1.2.2 仅比对内置的 13 个模型，1.4.1 还会识别加入生成清单的新模型。存在差异时输出变更和确认摘要。未安装系统 diff 时仅列文件名，应自行核对后再确认。
 3. 按输出运行 `"$starter" gen model --apply <摘要>`。重新生成并核对前后文件摘要，过期确认失败。仅更新确认范围内的生成文件，遇到冲突回滚本次已写入的文件。完成后再执行一次比较和后端测试。
-4. 1.3.1 可用 `"$starter" gen model --check` 连接配置的开发库，只比较不写回项目。有差异返回 3。检查不会主动删除旧文件。
+4. 1.4.1 可用 `"$starter" gen model --check` 连接配置的开发库，只比较不写回项目。有差异返回 3。检查不会主动删除旧文件。
 
 ## 5. 维护模板
 
@@ -73,7 +81,7 @@ cd mall
 
 ## 协议生成
 
-CLI 1.3.1 从项目根目录调用 Buf，仓库已包含生成源码，普通编译无需重新安装插件。重生成前将以下工具安装在 CLI 同目录或放入 PATH。使用管理端时先在 `admin_react/` 执行 `pnpm install --frozen-lockfile`，CLI 会使用本地 protoc-gen-es 2.5.1。
+CLI 1.4.1 从项目根目录调用 Buf，仓库已包含生成源码，普通编译无需重新安装插件。重生成前将以下工具安装在 CLI 同目录或放入 PATH。使用管理端时先在 `admin_react/` 执行 `pnpm install --frozen-lockfile`，CLI 会使用本地 protoc-gen-es 2.5.1。
 
 ~~~sh
 export GOBIN="$(dirname "$starter")"

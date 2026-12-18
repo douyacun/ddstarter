@@ -103,7 +103,7 @@ type RoleServiceClient interface {
 	CreateRole(context.Context, *connect.Request[v1.CreateRoleRequest]) (*connect.Response[v1.CreateRoleResponse], error)
 	// UpdateRole 按版本替换角色与菜单绑定，版本失效返回 Aborted，编码重复返回 AlreadyExists。需要 system.role.update 权限。
 	UpdateRole(context.Context, *connect.Request[v1.UpdateRoleRequest]) (*connect.Response[v1.UpdateRoleResponse], error)
-	// DeleteRole 软删除角色并撤销其菜单策略。需要 system.role.delete 权限。
+	// DeleteRole 软删除角色并撤销其菜单绑定。需要 system.role.delete 权限。
 	DeleteRole(context.Context, *connect.Request[v1.DeleteRoleRequest]) (*connect.Response[v1.DeleteRoleResponse], error)
 }
 
@@ -195,7 +195,7 @@ type RoleServiceHandler interface {
 	CreateRole(context.Context, *connect.Request[v1.CreateRoleRequest]) (*connect.Response[v1.CreateRoleResponse], error)
 	// UpdateRole 按版本替换角色与菜单绑定，版本失效返回 Aborted，编码重复返回 AlreadyExists。需要 system.role.update 权限。
 	UpdateRole(context.Context, *connect.Request[v1.UpdateRoleRequest]) (*connect.Response[v1.UpdateRoleResponse], error)
-	// DeleteRole 软删除角色并撤销其菜单策略。需要 system.role.delete 权限。
+	// DeleteRole 软删除角色并撤销其菜单绑定。需要 system.role.delete 权限。
 	DeleteRole(context.Context, *connect.Request[v1.DeleteRoleRequest]) (*connect.Response[v1.DeleteRoleResponse], error)
 }
 
@@ -285,9 +285,9 @@ type MenuServiceClient interface {
 	GetMenu(context.Context, *connect.Request[v1.GetMenuRequest]) (*connect.Response[v1.GetMenuResponse], error)
 	// CreateMenu 创建菜单并在同一事务保存资源。需要 system.menu.create 权限。
 	CreateMenu(context.Context, *connect.Request[v1.CreateMenuRequest]) (*connect.Response[v1.CreateMenuResponse], error)
-	// UpdateMenu 更新菜单及资源绑定，重建受影响的角色策略。需要 system.menu.update 权限。
+	// UpdateMenu 更新菜单及资源绑定。需要 system.menu.update 权限。
 	UpdateMenu(context.Context, *connect.Request[v1.UpdateMenuRequest]) (*connect.Response[v1.UpdateMenuResponse], error)
-	// DeleteMenu 软删除菜单并移除资源，刷新关联角色策略。需要 system.menu.delete 权限。
+	// DeleteMenu 软删除菜单并移除资源。需要 system.menu.delete 权限。
 	DeleteMenu(context.Context, *connect.Request[v1.DeleteMenuRequest]) (*connect.Response[v1.DeleteMenuResponse], error)
 }
 
@@ -377,9 +377,9 @@ type MenuServiceHandler interface {
 	GetMenu(context.Context, *connect.Request[v1.GetMenuRequest]) (*connect.Response[v1.GetMenuResponse], error)
 	// CreateMenu 创建菜单并在同一事务保存资源。需要 system.menu.create 权限。
 	CreateMenu(context.Context, *connect.Request[v1.CreateMenuRequest]) (*connect.Response[v1.CreateMenuResponse], error)
-	// UpdateMenu 更新菜单及资源绑定，重建受影响的角色策略。需要 system.menu.update 权限。
+	// UpdateMenu 更新菜单及资源绑定。需要 system.menu.update 权限。
 	UpdateMenu(context.Context, *connect.Request[v1.UpdateMenuRequest]) (*connect.Response[v1.UpdateMenuResponse], error)
-	// DeleteMenu 软删除菜单并移除资源，刷新关联角色策略。需要 system.menu.delete 权限。
+	// DeleteMenu 软删除菜单并移除资源。需要 system.menu.delete 权限。
 	DeleteMenu(context.Context, *connect.Request[v1.DeleteMenuRequest]) (*connect.Response[v1.DeleteMenuResponse], error)
 }
 

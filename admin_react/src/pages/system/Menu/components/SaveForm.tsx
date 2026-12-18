@@ -1,4 +1,3 @@
-import { showPolicyResult } from '../../policyFeedback';
 import React, {useState, useEffect, useRef} from 'react';
 import {useIntl} from '@umijs/max';
 import {message, Modal} from 'antd';
@@ -62,14 +61,13 @@ const MenuModal: React.FC<MenuModalProps> = (props: MenuModalProps) => {
         menu.resources = resource?.resources;
       }
 
-      let res;
       if (props.id) {
         delete formData.resources;
-        res = await updateMenu(props.id, {...formData, ...menu});
+        await updateMenu(props.id, {...formData, ...menu});
       } else {
-        res = await addMenu(menu);
+        await addMenu(menu);
       }
-      showPolicyResult(res.data, intl.formatMessage({id: 'component.message.success.save'}));
+      message.success(intl.formatMessage({id: 'component.message.success.save'}));
       props.onSuccess();
     }
   };

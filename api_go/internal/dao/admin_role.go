@@ -2,7 +2,6 @@ package dao
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	pb "ddstarter/api_go/gen/system/v1"
@@ -135,23 +134,4 @@ func (list AdminRoleList) GetIdMap() map[int64]*model.AdminRole {
 		res[role.ID] = role
 	}
 	return res
-}
-
-// RebuildRolePolicies 从有效菜单和资源重建指定角色的策略，初始化和角色编辑共用。
-// 调用方负责提交或回滚事务，确保菜单绑定与授权同时生效。
-func RebuildRolePolicies(tx *gorm.DB, roles ...int64) error {
-	for _, role := range roles {
-		sub := strconv.FormatInt(role, 10)
-		if err := tx.Exec("DELETE FROM casbin_rule WHERE ptype='p' AND v0=?", sub).Error; err != nil {
-			return err
-		}
-		if err := tx.Exec(`INSERT INTO casbin_rule(ptype,v0,v1,v2,v3,v4,v5)
- SELECT DISTINCT 'p',?,mr.path,mr.method,'','','' FROM admin_role_menu rm
- JOIN admin_role r ON r.id=rm.role_id AND r.status=1
- JOIN admin_menu m ON m.id=rm.menu_id AND m.status=1
- JOIN admin_menu_resource mr ON mr.menu_id=m.id WHERE rm.role_id=?`, sub, role).Error; err != nil {
-			return err
-		}
-	}
-	return nil
 }

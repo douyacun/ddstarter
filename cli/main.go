@@ -18,7 +18,7 @@ import (
 	"unicode"
 )
 
-const version = "1.3.1"
+const version = "1.4.1"
 const declaration = "ddstarter.yaml"
 
 // config 描述项目身份、模板版本、生成目标和 Git 布局。
@@ -48,7 +48,7 @@ type options struct {
 	against                                 string
 	source                                  string
 	offline                                 bool
-	file                                    string
+	file, preset                            string
 	name                                    string
 	module                                  string
 	targets                                 string
@@ -63,11 +63,14 @@ type options struct {
 
 // result 保存命令状态和相对路径，供终端与 JSON 输出共享。
 type result struct {
-	Command string   `json:"command"`
-	Status  string   `json:"status"`
-	Message string   `json:"message"`
-	Changes []string `json:"changes,omitempty"`
-	Error   string   `json:"error,omitempty"`
+	Project     *config     `json:"project,omitempty"`
+	CLI         string      `json:"cliVersion,omitempty"`
+	Preferences preferences `json:"preferences,omitempty"`
+	Command     string      `json:"command"`
+	Status      string      `json:"status"`
+	Message     string      `json:"message"`
+	Changes     []string    `json:"changes,omitempty"`
+	Error       string      `json:"error,omitempty"`
 	// 只提供未配置的变量名，便于自动化区分检查成功和数据库集成覆盖完整。
 	MissingIntegration []string `json:"missingIntegration,omitempty"`
 }
@@ -104,7 +107,7 @@ func load(path string) (config, error) {
 	if e = dec.Decode(&c); e != nil || dec.Decode(new(any)) != io.EOF {
 		return c, invalid("配置格式无效或有未知字段，请使用 JSON 形式的 YAML")
 	}
-	if c.Schema != 1 || (c.Template.Version != "local" && c.Template.Version != templateVersion) {
+	if c.Schema != 1 || (c.Template.Version != "local" && c.Template.Version != templateVersion && c.Template.Version != legacyVersion) {
 		return c, invalid("仅支持 schemaVersion 1 及本地或匹配的发布模板")
 	}
 	return c, nil
@@ -116,17 +119,17 @@ func (c config) validate() error {
 	if c.Deploy != "" && c.Deploy != "docker" && c.Deploy != "none" {
 		errs = append(errs, "--deploy 只支持 docker 或 none")
 	}
-	if c.Deploy == "docker" && !has(c, "api") && !has(c, "web") && !has(c, "admin") {
+	if c.Deploy == "docker" && !supportsDocker(c) {
 		errs = append(errs, "容器部署需要服务端或网站目标")
 	}
-	if !regexp.MustCompile("^[a-z][a-z0-9-]{0,62}$").MatchString(c.Project.ID) || !filepath.IsLocal(c.Project.ID) {
-		errs = append(errs, "项目 ID 须以小写字母开头，只允许小写字母、数字和连字符，最长 63 位")
+	if !validID(c.Project.ID) {
+		errs = append(errs, idHint)
 	}
-	if (has(c, "api") || c.Project.Module != "") && (!regexp.MustCompile("^[a-zA-Z0-9_][-a-zA-Z0-9_.]*(/[a-zA-Z0-9_][-a-zA-Z0-9_.]*)*$").MatchString(c.Project.Module) || strings.Contains(c.Project.Module+".", "..") || strings.Contains(c.Project.Module, "./") || c.Project.Module == "ddstarter") {
-		errs = append(errs, "请指定有效的 --module，例如 example.com/mall")
+	if (has(c, "api") || c.Project.Module != "") && !validModule(c.Project.Module) {
+		errs = append(errs, moduleHint)
 	}
-	if strings.TrimSpace(c.Project.Name) == "" || len(c.Project.Name) > 256 || strings.IndexFunc(c.Project.Name, unicode.IsControl) >= 0 {
-		errs = append(errs, "项目名称须在 256 字节以内，不能为空或包含控制字符")
+	if !validName(c.Project.Name) {
+		errs = append(errs, nameHint)
 	}
 	if err := validateTargets(c); err != nil {
 		errs = append(errs, err.Error())
@@ -146,19 +149,34 @@ func (o options) interactive() bool {
 	return e == nil && info.Mode()&os.ModeCharDevice != 0 && !o.machine && !o.noninteractive && !o.yes
 }
 
-// ask 读取一行交互输入，空输入使用给定默认值。
-func ask(in *bufio.Reader, label, def string) string {
-	fmt.Fprintf(os.Stderr, "%s [%s] ", label, def)
-	s, _ := in.ReadString('\n')
-	if s = strings.TrimSpace(s); s == "" {
-		return def
-	}
-	return s
+const idHint = "项目 ID 须以小写字母开头，只允许小写字母、数字和连字符，最长 63 位"
+const moduleHint = "请指定有效的 --module，例如 example.com/mall"
+const nameHint = "项目名称须在 256 字节以内，不能为空或包含控制字符"
+
+// 向导和脚本共用字段约束，避免在最后确认时才发现输入错误。
+func validID(v string) bool {
+	return regexp.MustCompile("^[a-z][a-z0-9-]{0,62}$").MatchString(v) && filepath.IsLocal(v)
 }
+func validName(v string) bool {
+	return strings.TrimSpace(v) != "" && len(v) <= 256 && strings.IndexFunc(v, unicode.IsControl) < 0
+}
+func validModule(v string) bool {
+	return regexp.MustCompile("^[a-zA-Z0-9_][-a-zA-Z0-9_.]*(/[a-zA-Z0-9_][-a-zA-Z0-9_.]*)*$").MatchString(v) && !strings.Contains(v+".", "..") && !strings.Contains(v, "./") && v != "ddstarter"
+}
+func supportsDocker(c config) bool { return has(c, "api") || has(c, "admin") || has(c, "web") }
 
 // run 分派本地检查、项目创建和生成命令，结果写入 r，错误由 main 统一处理。
 func run(args []string, r *result) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
+		if len(args) > 1 && commandHelp[args[1]] != "" {
+			r.Command = args[1]
+			r.Message = commandHelp[args[1]]
+			return nil
+		}
+		if len(args) > 1 && args[1] == "config" {
+			r.Message = configUsage
+			return nil
+		}
 		if len(args) > 1 && args[1] == "create" {
 			r.Command = "create"
 			r.Message = createUsage
@@ -174,7 +192,17 @@ func run(args []string, r *result) error {
 		args = args[1:]
 	}
 	r.Command = cmd
+	if commandHelp[cmd] != "" && (slices.Contains(args, "--help") || slices.Contains(args, "-h")) {
+		r.Message = commandHelp[cmd]
+		return nil
+	}
 	switch cmd {
+	case "self":
+		return selfCommand(args, r)
+	case "completion":
+		return completion(args, r)
+	case "config":
+		return preferenceCommand(args, r)
 	case "docker build", "docker push", "infra up", "infra down", "status", "deploy", "rollback":
 		return containerCommand(cmd, args, r)
 	}
@@ -185,11 +213,20 @@ func run(args []string, r *result) error {
 	}
 	var o options
 	var deployment string
+	var setup setupOptions
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.BoolVar(&o.machine, "json", false, "")
 	fs.BoolVar(&o.verbose, "verbose", false, "")
 	fs.BoolVar(&o.noninteractive, "non-interactive", false, "")
+	if cmd == "setup" {
+		fs.StringVar(&o.targets, "targets", "", "")
+		fs.BoolVar(&o.yes, "yes", false, "")
+		fs.BoolVar(&o.dry, "dry-run", false, "")
+		fs.BoolVar(&setup.infra, "infra", false, "")
+		fs.BoolVar(&setup.initDB, "init-db", false, "")
+		fs.BoolVar(&setup.skip, "skip-deps", false, "")
+	}
 	if cmd == "pack" {
 		fs.StringVar(&o.source, "source", ".", "")
 		fs.StringVar(&o.output, "output", "", "")
@@ -212,6 +249,7 @@ func run(args []string, r *result) error {
 		fs.StringVar(&deployment, "deploy", "", "")
 	}
 	if cmd == "create" {
+		fs.StringVar(&o.preset, "preset", "", "")
 		fs.StringVar(&o.file, "config", "", "")
 		fs.StringVar(&o.name, "name", "", "")
 	}
@@ -267,7 +305,7 @@ func run(args []string, r *result) error {
 		return nil
 	case "gen proto":
 		return protoGen(o, r)
-	case "verify", "check", "gen model":
+	case "info", "setup", "verify", "check", "gen model":
 		c, e := load(declaration)
 		if e != nil {
 			return e
@@ -275,8 +313,15 @@ func run(args []string, r *result) error {
 		if e = c.validate(); e != nil {
 			return e
 		}
+		if cmd == "info" {
+			r.describe(c)
+			return nil
+		}
 		if e = check(".", c); e != nil {
 			return e
+		}
+		if cmd == "setup" {
+			return setup.execute(c, o, r)
 		}
 		if cmd == "verify" {
 			return verify(c, o, r)
@@ -290,6 +335,11 @@ func run(args []string, r *result) error {
 		r.Message = "项目检查通过 " + c.Project.ID
 		return nil
 	case "create", "doctor":
+		if cmd == "doctor" && o.source == "" && o.release == "" && o.sha == "" && o.file == "" {
+			if _, err := os.Lstat(declaration); !os.IsNotExist(err) {
+				return projectDoctor(o, r)
+			}
+		}
 	default:
 		return invalid(usage)
 	}
@@ -311,6 +361,14 @@ func run(args []string, r *result) error {
 	if o.module != "" {
 		c.Project.Module = o.module
 	}
+	if o.preset != "" {
+		if !slices.Contains(presetNames, o.preset) || o.file != "" || o.targets != "" {
+			return invalid("预设无效，或与 --config、--targets 同时指定")
+		}
+		if o.preset != "custom" {
+			c.Targets = strings.Split(presetTargets[o.preset], ",")
+		}
+	}
 	if o.targets != "" {
 		c.Targets = strings.Split(o.targets, ",")
 	}
@@ -320,13 +378,36 @@ func run(args []string, r *result) error {
 	if o.git != "" {
 		c.Git = o.git
 	}
-	in := bufio.NewReader(os.Stdin)
+	var p preferences
 	if cmd == "doctor" {
 		c.Project.ID = "probe"
 		c.Project.Module = "example.com/probe"
-	} else if o.interactive() && o.file == "" && id == "" {
-		createWizard(in, &o, &c)
+	} else if o.file == "" {
+		var err error
+		p, _, err = readPreferences()
+		if err != nil {
+			return err
+		}
+		p.applyDefaults(&c, &o)
 	}
+	if o.preset != "" && has(c, "mobile") && o.platforms == "" {
+		o.platforms = presetPlatforms(o.preset)
+	}
+	menu := choiceMenu{bufio.NewReader(os.Stdin), os.Stderr, true}
+	// 仅提供 ID 时仍允许选择预设。已给出完整选项的命令直接进入摘要，脚本绝不进入菜单。
+	namedWizard := !o.dry && o.targets == "" && o.preset == "" && o.module == ""
+	if cmd == "create" && o.interactive() && o.file == "" && (id == "" || namedWizard || (!o.dry && has(c, "api") && c.Project.Module == "")) {
+		return menu.create(c, o, p, r)
+	}
+	err := finishProject(cmd, c, o, r, menu)
+	if errors.Is(err, errBack) {
+		return menu.create(c, o, p, r)
+	}
+	return err
+}
+
+// finishProject 使用草稿副本生成计划，返回编辑后不会复用旧摘要、解压目录或文件清单。
+func finishProject(cmd string, c config, o options, r *result, menu choiceMenu) error {
 	if c.Project.Name == "" {
 		c.Project.Name = c.Project.ID
 	}
@@ -339,6 +420,9 @@ func run(args []string, r *result) error {
 	normalize(&c)
 	if e := c.validate(); e != nil {
 		return e
+	}
+	if cmd == "create" && o.interactive() {
+		menu.progress("1/3  校验模板与项目配置")
 	}
 	cleanup, err := resolve(&o, &c)
 	if err != nil {
@@ -363,23 +447,7 @@ func run(args []string, r *result) error {
 			return invalid("当前输出目录只读")
 		}
 		r.Message = fmt.Sprintf("模板检查通过 %s，%d 个文件，Git 模式 %s", c.Template.Version, len(plan), c.Git)
-		var tools []string
-		if has(c, "api") {
-			tools = append(tools, "go")
-		}
-		if has(c, "admin") || has(c, "web") || has(c, "mobile") || has(c, "desktop") {
-			tools = append(tools, "node", "pnpm")
-		}
-		if has(c, "desktop") {
-			tools = append(tools, "cargo", "rustc")
-		}
-		for _, tool := range tools {
-			if _, err := exec.LookPath(tool); err != nil {
-				r.Message += "\n构建工具未找到 " + tool
-			} else {
-				r.Message += "\n已找到 " + tool
-			}
-		}
+		r.Message += toolReport(c.Targets, c.Git != "none", supportsDocker(c) && c.Deploy != "none")
 		return nil
 	}
 	if e = unused(c.Project.ID); e != nil {
@@ -395,17 +463,19 @@ func run(args []string, r *result) error {
 		if !o.interactive() {
 			return invalid("非交互创建请传 --yes 或 --dry-run")
 		}
-		for _, path := range r.Changes {
-			fmt.Fprintln(os.Stderr, path)
+		menu.progress("2/3  已生成文件计划")
+		if err := menu.confirm(c, r.Changes, "创建"); err != nil {
+			return err
 		}
-		if ask(in, r.Message+"\n确认创建？输入 y", "n") != "y" {
-			return invalid("已取消")
-		}
+		menu.progress("3/3  写入项目并检查")
 	}
 	if e = publish(c, plan); e != nil {
 		return e
 	}
-	r.Message += "\n已创建，请查看 " + c.Project.ID + "/README.md。"
+	if o.interactive() {
+		menu.success("项目创建完成")
+	}
+	r.Message += "\n" + nextSteps(c)
 	return nil
 }
 func main() {
@@ -426,7 +496,7 @@ func main() {
 	} else if code != 0 {
 		fmt.Fprintln(os.Stderr, r.Error)
 	} else {
-		if r.Status == "preview" || slices.Contains(args, "--verbose") || r.Command == "gen model" || r.Command == "verify" {
+		if r.Status == "preview" || slices.Contains(args, "--verbose") || r.Command == "gen model" || r.Command == "verify" || r.Command == "setup" {
 			for _, p := range r.Changes {
 				fmt.Println(p)
 			}

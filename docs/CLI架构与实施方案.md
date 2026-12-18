@@ -18,7 +18,9 @@ cd mall
 ddstarter check
 ~~~
 
-预期得到 `mall/ddstarter.yaml`、`mall/api_go/`、`mall/admin_react/` 和启动说明。后端 Module 为 `example.com/mall/api_go`。项目包含 proto/ 和生成源码，默认使用 ConnectRPC 与轻量 RBAC。CLI 不自动迁移协议、安装依赖、初始化数据库或启动服务。输出下一步所需的配置示例路径和项目原生命令。
+预期得到 `mall/ddstarter.yaml`、`mall/api_go/`、`mall/admin_react/` 和启动说明。后端 Module 为 `example.com/mall/api_go`。项目包含 proto/ 和生成源码，默认使用 ConnectRPC 与轻量 RBAC。`create` 只生成项目并提示下一步。开发版 `setup` 复用生成项目的锁文件、开发 Compose 和 API 空库初始化入口。依赖恢复、启动基础服务和写库分别由参数控制，已有配置独占保护，非空库拒绝初始化。
+
+项目内 `info` 只读项目声明，`doctor` 根据目标检查结构、工具版本和私有配置存在性。CLI 自身升级与应用部署回退分开，`self` 使用安装器的目录和互斥锁，经可信摘要和版本验证后切换链接。Bash 与 Zsh 共用补全候选项。详见 [B26、B27 验收](progress/2026-12-B26-B27-history.md)。
 
 交互模式运行 `ddstarter create`，依次选择模板来源、项目标识与名称、目标端、平台、功能和 Git 布局。只询问与所选组合相关的参数。确认前展示输出路径、版本、依赖关系、文件数量和冲突。无终端或传入 `--non-interactive` 时，缺失必填项一次列全。
 

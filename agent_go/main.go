@@ -2,13 +2,11 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"log"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 	_ "time/tzdata"
@@ -17,29 +15,10 @@ import (
 	rpc "ddstarter/agent_go/gen/agent/v1/agentv1connect"
 	driver "github.com/go-sql-driver/mysql"
 	"google.golang.org/adk/v2/session/database"
-	"gopkg.in/yaml.v3"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
-
-// config 配置仅选择服务端预定义模型，不接受客户端自定义地址。
-type config struct {
-	Version    int
-	Models     map[string]string
-	Assistants []assistant
-}
-
-// assistant 只加载受信目录下的文本技能，不执行脚本。
-type assistant struct {
-	Audience    string // 缺省为后台，会员助手不能声明管理工具
-	Name        string // ADK 应用与助手标识
-	Description string // 管理端显示名称
-	Model       string // 项目声明的模型别名
-	Skill       string // skills 根目录下的只读 Markdown
-	Tools       []string
-	instruction string
-}
 
 // visible 在读取、创建与恢复时复核助手的主体类型，配置变更不能扩大原会话授权。
 func (a *assistant) visible(u string) bool {
@@ -53,43 +32,6 @@ func (c *config) find(name string) *assistant {
 			return &c.Assistants[i]
 		}
 	}
-	return nil
-}
-
-// configure 严格解析配置，技能变动也会使旧的待执行请求失效。
-func (s *engine) configure(file string) error {
-	b, e := os.ReadFile(file)
-	if e != nil {
-		return e
-	}
-	dec := yaml.NewDecoder(bytes.NewReader(b))
-	dec.KnownFields(true)
-	if dec.Decode(&s.cfg) != nil || s.cfg.Version != 1 || len(s.cfg.Assistants) == 0 {
-		return invalid
-	}
-	root, e := os.OpenRoot(filepath.Join(filepath.Dir(file), "skills"))
-	if e != nil {
-		return e
-	}
-	defer root.Close()
-	rev := digest(b)
-	for i := range s.cfg.Assistants {
-		a := &s.cfg.Assistants[i]
-		m := s.cfg.Models[a.Model]
-		if a.Audience != "" && a.Audience != "member" || a.Audience == "member" && len(a.Tools) > 0 {
-			return invalid
-		}
-		if len(a.Name) > 64 || !keyPattern.MatchString(a.Name) || s.cfg.find(a.Name) != a || (m != "deepseek-flash" && m != "deepseek-v4-pro") || filepath.Ext(a.Skill) != ".md" {
-			return invalid
-		}
-		skill, e := root.ReadFile(a.Skill)
-		if e != nil || len(skill) > 16384 {
-			return invalid
-		}
-		a.instruction = string(skill)
-		rev = digest([]byte(rev + digest(skill)))
-	}
-	s.revision = rev
 	return nil
 }
 
@@ -204,6 +146,14 @@ func main() {
 		if !probe() {
 			os.Exit(1)
 		}
+		return
+	}
+	// 项目生成和发布前可离线核对配置，不连接模型、业务服务和数据库。
+	if len(os.Args) == 2 && os.Args[1] == "check-config" {
+		if err := new(engine).configure(os.Getenv("AGENT_CONFIG")); err != nil {
+			log.Fatal(err)
+		}
+		log.Print("助手配置检查通过")
 		return
 	}
 	s, e := openEngine()

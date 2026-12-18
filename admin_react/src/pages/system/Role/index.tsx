@@ -2,12 +2,11 @@ import { canOperate } from '@/services/system/permissions';
 import { CopyOutlined } from '@ant-design/icons';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { PageContainer, ProTable } from '@ant-design/pro-components';
-import { Button, Space, Tag, Tooltip } from 'antd';
+import { Button, message, Space, Tag, Tooltip } from 'antd';
 import React, { useReducer, useRef } from 'react';
 import { useIntl, useMatch, useModel } from '@umijs/max';
 import { AddButton, DelIconButton, EditIconButton } from '@/components/Button';
 import { delRole, fetchRole } from '@/services/system/role';
-import { showPolicyResult } from '../policyFeedback';
 import RoleModal from './components/SaveForm';
 import { isBuiltinAdmin } from './permissions';
 
@@ -164,8 +163,7 @@ const Role: React.FC = () => {
             onConfirm={async () => {
               const res = await delRole(record.id!);
               if (res.success) {
-                showPolicyResult(
-                  res.data,
+                message.success(
                   intl.formatMessage({
                     id: 'component.message.success.delete',
                   }),

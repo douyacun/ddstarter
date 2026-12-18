@@ -1,5 +1,5 @@
 import type { RoleSummary } from '@/gen/system/v1/system_pb';
-import { id, numberOf, pagination, result, roles, saved } from './rpc';
+import { id, numberOf, pagination, result, roles } from './rpc';
 
 /** 转换角色公共字段，版本及菜单仅由详情接口提供。 */
 function summary(r: Omit<RoleSummary, '$typeName'>): API.Role {
@@ -28,15 +28,15 @@ export async function getRole(key: number) {
 
 /** 新建角色。 */
 export async function addRole(r: API.Role) {
-  return saved(await roles.createRole(input(r)));
+  return result(await roles.createRole(input(r)));
 }
 
 /** 按编号更新角色，同时提交最近读取的版本和完整菜单集合。 */
 export async function updateRole(key: number, r: API.Role) {
-  return saved(await roles.updateRole({ ...input(r), id: id(key), version: r.version }));
+  return result(await roles.updateRole({ ...input(r), id: id(key), version: r.version }));
 }
 
 /** 按编号删除角色。 */
 export async function delRole(key: number) {
-  return saved(await roles.deleteRole({ id: id(key) }));
+  return result(await roles.deleteRole({ id: id(key) }));
 }

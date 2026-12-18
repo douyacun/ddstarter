@@ -1,6 +1,8 @@
 # DDStarter Agent 架构与实施方案
 
-2026-12-16 · M3 使用 Google ADK Go 与 DeepSeek，统一维护 `agent_go`。M4 新增会员独立入口、无后台工具的会员助手和事件分页补发，见[M4 多端模板使用说明](M4多端模板使用说明.md)。部署和实际限制见 [M3 后台助手使用说明](M3后台助手使用说明.md)。关联[总体架构](ConnectRPC架构决策与实施方案.md)与[权限设计](ConnectRPC权限设计.md)。
+2026-12-17 · B29 已在维护版引入命名技能、工具注册表与运行预算。M3 使用 Google ADK Go 与 DeepSeek，统一维护 `agent_go`。M4 新增会员独立入口、无后台工具的会员助手和事件分页补发，见[M4 多端模板使用说明](M4多端模板使用说明.md)。部署和实际限制见 [M3 后台助手使用说明](M3后台助手使用说明.md)。关联[总体架构](ConnectRPC架构决策与实施方案.md)与[权限设计](ConnectRPC权限设计.md)。
+
+B30、B31 已复用运行事件、MCP 注册表和确认回执，增加受控 UI 消息与动作。本版镜像为 0.4.0。见[运行约定与验收](progress/2026-12-B30-B31-history.md)。详见 [A2UI 双模式方案](A2UI与Chat及Workspace双模式方案.md)。
 
 ## 1. 交付方式
 
@@ -15,7 +17,8 @@
 ~~~text
 DDStarter 源码仓库                 生成的业务项目
 agent_go/                         agent/config.yaml
-  main.go                         agent/skills/roles.md
+  main.go                         agent/skills/common.md
+  config.go                       agent/skills/roles.md 或 member.md
   model.go                        api_go/  业务工具及确认入口
   run.go                          deploy/agent.compose.yml
   store.go
@@ -60,25 +63,33 @@ Agent 停机时仅影响相关入口，API 的登录和普通 CRUD 不依赖 Age
 
 ## 3. 配置、模型与技能
 
-首版从项目配置读取助手清单，每个助手选择模型别名、一个文本技能和业务 MCP 工具子集。服务地址通过 AGENT_API 配置，模型密钥来自引擎环境。配置文件示例如下。
+B29 把配置分成模型、运行预算、技能和助手四部分。业务 API 独立注册工具，助手只引用工具名称。新增只读工具、调整技能组合或切换已验证的 DeepSeek 模型，无需修改引擎代码。完整示例见 [agent/config.yaml](../agent/config.yaml)。
 
 ~~~yaml
-version: 1
+version: 2
 models:
   flash: deepseek-flash
-  pro: deepseek-v4-pro
+runtime:
+  workers: 3
+  timeout_seconds: 120
+  max_llm_calls: 5
+  max_output_tokens: 2048
+  context_turns: 6
+skills:
+  common: common.md
+  roles: roles.md
 assistants:
   - name: assistant
     description: 后台助手
     model: flash
-    skill: roles.md
+    skills: [common, roles]
     tools: [read_role, draft_role_menus]
 ~~~
 
-- **加载**。启动时校验名称唯一、引用存在、文件位于约定目录、模型和工具配置有效。启动失败只报告安全提示，不输出密钥。运行时记录引擎、配置和 Skill 版本，等待确认期间不得静默切换规则。
-- **模型**。优先使用 ADK 已有模型接口。每个供应商都要验证流式输出、工具调用、取消和用量字段。未经验证的兼容接口不直接标为支持。模型故障不自动把用户数据转发到其他供应商。
-- **Skills**。按需加载 SKILL.md，维护分析流程、业务术语与示例。资源文件只在授权范围内读取，加载技能不自动获得脚本执行或业务写入权限。
-- **上下文**。按模型窗口保留当前目标、确认状态和必要结果，首版按用户消息保留最近六轮，后续按需接入摘要压缩。大结果通过分页、摘要或产物引用交付，不把整份文件反复塞入上下文。压缩摘要不作为权限或提交证据。
+- **加载与恢复**　[配置加载器](../agent_go/config.go)在启动时完成校验后才发布配置快照。配置原始字节及依次引用的技能内容逐个计算摘要。排队与待确认任务沿用创建时的版本，已提交决议继续核对原回执。版本 1 单文件技能保留原摘要算法。
+- **模型与预算**　模型别名映射到 DeepSeek 模型标识。服务地址由引擎固定，密钥仅从环境读取。模型调用次数交给 ADK 限制，任务时间通过上下文传递，输出上限写入模型请求。完整轮次裁剪保留同轮工具调用和结果。参数范围见[运行配置](M3后台助手使用说明.md#4-运行配置与升级)。
+- **技能**　从只读的 `agent/skills/` 加载 UTF-8 Markdown，按助手列表顺序拼接。共享技能提供通用约束，领域技能维护业务规则。每份和组合后的指令均限制为 16 KiB，避免把多文件组合变成无限增长的系统提示。技能不能授予权限。
+- **入口**　后台助手使用 `common` 和 `roles`，会员助手使用 `common` 和 `member`。会员声明业务工具会被拒绝。CLI 根据启用入口裁剪文件和配置。
 
 ## 4. 生命周期与数据归属
 
@@ -140,6 +151,7 @@ stateDiagram-v2
 | CreateSession / ListSessions / GetSession | 创建、分页列出和读取本人会话，返回历史与当前运行摘要 |
 | CreateRun | 提交会话、消息、附件引用和请求去重键，返回 run_id 与状态 |
 | GetRun | 返回当前状态、最新序号、可展示结果或失败原因、待确认引用 |
+| SubmitUIAction | 仅后台显式开启，核对原查询卡片和修订后重查或生成草案，同键重试返回已有运行 |
 | StreamEvents | 服务端流，按 run_id 和 after_sequence 返回严格晚于游标的事件，完成后关闭 |
 | CancelRun | 幂等申请取消，返回实际状态，重复调用不得把已完成改成已取消 |
 | ConfirmRun | 接收业务系统已核验的决议引用，匹配原运行和待确认动作后继续或终止。不得直接相信客户端布尔值 |
@@ -160,6 +172,15 @@ stateDiagram-v2
 先持久化再发布，可合并相邻文本片段。使用同一游标读取历史和追赶实时事件，避免回放转实时期间丢失消息。客户端按 `(run_id, sequence)` 去重。游标超出保留期时明确返回需要重同步，客户端先获取带一致序号的结果快照，再从该序号继续。禁止向客户端透传 ADK 原始事件、内部推理、模型凭据或完整敏感工具参数。
 
 ## 6. MCP 授权与人工确认
+
+### 新增业务工具
+
+1. 先核对手工入口的 RPC 声明、业务服务与数据范围。参考 [roleTools](../api_go/internal/handler/agent_tools.go)，为新模块编写工具定义函数，返回 `[]businessTool`。每项声明小写动词加业务对象的名称、用途、输入 JSON Schema、必需的 RPC 方法和 `toolHandler` 包装的强类型处理函数。用服务端上下文解析操作者，按业务规则校验值域并限制返回字段。
+2. 在 [agent_registry.go](../api_go/internal/handler/agent_registry.go) 的 `registerTools(roleTools())` 中追加模块定义。例如已有 `orderTools()` 时改为 `registerTools(roleTools(), orderTools())`。名称与必填项在注册时校验。所有声明的 RPC 都须通过当前账号授权。未知名称、无权限、参数解析失败均不会执行业务。若在模板仓库新增文件，同步维护 `cli/files.txt`。
+3. 在后台助手的 `tools` 列表中选择工具，在对应技能中说明适用场景和所需参数。测试授权、未授权、列举后撤权和重复调用。配置校验不联网，工具是否已注册、用户是否获权由运行时业务 API 决定。
+4. 现有写入确认只实现角色菜单变更。新增写业务需明确该业务的冻结内容、确认分发、版本与幂等回执，复用手工服务和事务。不得复用角色消息解释其他类型的写入，不能把最终提交注册为模型工具。
+
+### 执行流程
 
 1. 引擎只连接该助手配置的 MCP Server。可用工具受助手配置、真实用户权限和当前任务委托共同限制。工具列表、连接与凭证不能跨不同授权上下文混用。
 2. `tools/list` 只展示可用工具，`tools/call` 每次重新检查授权。业务 Service 复用手工入口的 RBAC、数据范围、版本和事务。任务等待或恢复后重新校验，不能借用引擎身份扩大权限。

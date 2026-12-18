@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { useModel } from '@umijs/max';
 import { createClient, ConnectError, Code } from '@connectrpc/connect';
 import {
@@ -9,6 +9,7 @@ import {
   Grid,
   Modal,
   Select,
+  Segmented,
   Space,
   Spin,
   Tag,
@@ -38,9 +39,37 @@ import {
 import { transport } from '@/services/system/rpc';
 import { getToken } from '@/utils/auth';
 import { mergeEvent, running } from './events';
+import Card from './Card';
+import {
+  capability,
+  restore,
+  submission,
+  type View,
+  type Surface,
+  type Submission,
+} from './surface';
+import { grantTree, flatten, type Grant } from '../system/Role/permissions';
+import { fetchMenu } from '@/services/system/menu';
 import styles from './index.less';
 
 const api = createClient(AgentService, transport);
+const hydrate = (run: Run, signal?: AbortSignal): Promise<View> =>
+  restore(
+    run,
+    async (afterSequence) =>
+      (await api.listEvents({ runId: run.runId, afterSequence }, { signal }))
+        .events
+  ).catch((e) => {
+    // 只在非鉴权错误时保留已获准的文本快照，卡片缺页不能阻断原审批入口。
+    if (
+      signal?.aborted ||
+      [Code.PermissionDenied, Code.Unauthenticated].includes(
+        ConnectError.from(e).code
+      )
+    )
+      throw e;
+    return { ...run, incompatible: true };
+  });
 const states: Record<string, string> = {
   queued: '排队中',
   running: '生成中',
@@ -53,6 +82,7 @@ const states: Record<string, string> = {
   failed: '处理失败',
   interrupted: '运行中断',
 };
+type LocalTask = { edits: Record<string, Set<string>>; pending?: Submission };
 type Draft = { text: string; files: FileRef[]; key?: string };
 
 // 换号后卸载整棵会话树，旧草稿与订阅不跨账号复用。
@@ -61,7 +91,7 @@ export default function AssistantPage() {
   const user = initialState?.currentUser;
   if (!user?.permissions?.includes('agent.assistant.use'))
     return <Empty description="暂无助手权限" />;
-  return <Workspace key={user.id} />;
+  return <Workspace key={JSON.stringify([user.id, user.permissions])} />;
 }
 
 // 会话切换只断开订阅。草稿和未知提交结果随会话保留在内存。
@@ -74,6 +104,7 @@ function Workspace() {
     [drawer, open] = useState(false),
     [busy, loading] = useState(false),
     [error, fail] = useState(false);
+  const local = useRef(new Map<string, LocalTask>());
   const drafts = useRef(new Map<string, Draft>()),
     request = useRef<string>(undefined),
     token = useRef(getToken());
@@ -203,6 +234,7 @@ function Workspace() {
             key={sid}
             sid={sid}
             drafts={drafts.current}
+            local={local.current}
             rename={(title) =>
               setSessions((old) =>
                 old.map((c) => (c.sessionId === sid ? { ...c, title } : c))
@@ -227,20 +259,22 @@ function Workspace() {
 function Chat({
   sid,
   drafts,
+  local,
   rename,
 }: {
   sid: string;
   drafts: Map<string, Draft>;
+  local: Map<string, LocalTask>;
   rename: (title: string) => void;
 }) {
-  const [runs, setRuns] = useState<Run[]>([]),
+  const [runs, setRuns] = useState<View[]>([]),
     [draft, setDraft] = useState<Draft>(
       drafts.get(sid) ?? { text: '', files: [] }
     );
   const [next, page] = useState(0n),
     [busy, loading] = useState(true),
     [error, fail] = useState(''),
-    [review, show] = useState(false),
+    [review, show] = useState(''),
     [retry, reconnect] = useState(0);
   const [ready, setReady] = useState(false),
     [uploadFailed, block] = useState(false);
@@ -250,21 +284,97 @@ function Chat({
     sender = useRef<React.ComponentRef<typeof Sender>>(null),
     list = useRef<React.ComponentRef<typeof Bubble.List>>(null);
   const current = () => alive.current && token.current === getToken();
+  const [desk, setDesk] = useState(false),
+    [target, choose] = useState(''),
+    [roots, setRoots] = useState<Grant[]>([]),
+    [edits, edit] = useState<Record<string, Set<string>>>(
+      local.get(sid)?.edits ?? {}
+    ),
+    [pending, freeze] = useState<Submission | undefined>(
+      local.get(sid)?.pending
+    );
+  useEffect(() => {
+    if (current()) local.set(sid, { edits, pending });
+  }, [sid, edits, pending]);
+  const latch = useRef(false);
+  const { initialState } = useModel('@@initialState');
+  const permissions = initialState?.currentUser?.permissions ?? [];
+  const editable =
+    permissions.includes('system.role.update') &&
+    permissions.includes('system.menu.list');
+  const tasks = runs.flatMap((run) =>
+    (run.cards ?? []).map((card) => ({ card, run }))
+  );
+  const task = tasks.find((t) => t.card.id === target) ?? tasks.at(-1);
+  const labels = new Map(flatten(roots).map((n) => [n.id, n.label]));
+  const needsMenus = !!tasks.length && permissions.includes('system.menu.list');
+  useEffect(() => {
+    if (!needsMenus) return;
+    let live = true;
+    void fetchMenu({ for_role: 1 })
+      .then(({ data }) => {
+        if (live && current()) setRoots(grantTree(data));
+      })
+      .catch((e) => {
+        if (live && current() && !denied(e))
+          fail('菜单目录暂不可用，仅显示授权编号');
+      });
+    return () => {
+      live = false;
+    };
+  }, [needsMenus, retry]);
+  useEffect(() => {
+    if (
+      !Object.keys(edits).length &&
+      !pending &&
+      !draft.text &&
+      !draft.files.length
+    )
+      return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [edits, pending, draft]);
+  // 失去授权后不再接受该会话中的任何迟到响应。
+  function denied(e: unknown) {
+    if (
+      ![Code.Unauthenticated, Code.PermissionDenied].includes(
+        ConnectError.from(e).code
+      )
+    )
+      return false;
+    alive.current = false;
+    setRuns([]);
+    setReady(false);
+    drafts.clear();
+    local.clear();
+    setDraft({ text: '', files: [] });
+    edit({});
+    setRoots([]);
+    freeze(undefined);
+    show('');
+    setDesk(false);
+    fail('权限已变化，请重新打开会话');
+    return true;
+  }
   const last = runs.at(-1),
     waiting = last?.state === 'waiting',
     active = running(last),
-    locked = busy || active || waiting || !ready;
+    locked = busy || active || waiting || !!pending || !ready;
   const update = (d: Draft) => {
     drafts.set(sid, d);
     setDraft(d);
   };
-  const accept = (r: Run) =>
+  const accept = (r: View) =>
     setRuns((old) => {
       const prev = old.find((x) => x.runId === r.runId);
       if (!prev) return [...old, r];
       return prev.sequence >= r.sequence
         ? old
-        : old.map((x) => (x === prev ? r : x));
+        : old.map((x) => (x === prev ? { ...prev, ...r } : x));
     });
   const load = async (before = 0n) => {
     loading(true);
@@ -272,15 +382,20 @@ function Chat({
     try {
       const data = await api.getSession({ sessionId: sid, before });
       if (!current()) return;
-      const history = data.runs.reverse();
+      const history = await Promise.all(
+        data.runs.reverse().map((r) => hydrate(r))
+      );
+      if (!current()) return;
       setRuns((old) => (before ? [...history, ...old] : history));
       page(data.next);
       setReady(true);
+      if (pending && history.some((r) => r.requestId === pending.requestId))
+        freeze(undefined);
       if (!before && data.item) rename(data.item.title);
       if (draft.key && history.some((x) => x.requestId === draft.key))
         update({ text: '', files: [] });
-    } catch {
-      fail('对话加载失败');
+    } catch (e) {
+      if (current() && !denied(e)) fail('对话加载失败');
     } finally {
       loading(false);
     }
@@ -297,14 +412,15 @@ function Chat({
     if (!last || !active) return;
     const ctl = new AbortController();
     const signal = ctl.signal;
-    async function watch(snapshot: Run) {
+    async function watch(snapshot: View) {
       let r = snapshot;
       for (let i = 0; i < 4 && running(r) && !signal.aborted; i++) {
         try {
           if (i) {
             const data = await api.getRun({ runId: r.runId }, { signal });
             if (!data.run || !current() || signal.aborted) return;
-            r = data.run;
+            r = await hydrate(data.run, signal);
+            if (signal.aborted || !current()) return;
             accept(r);
             if (!running(r)) return;
           }
@@ -320,18 +436,7 @@ function Chat({
           }
         } catch (e) {
           if (signal.aborted || !current()) return;
-          if (
-            [Code.Unauthenticated, Code.PermissionDenied].includes(
-              ConnectError.from(e).code
-            )
-          ) {
-            setRuns([]);
-            setReady(false);
-            drafts.clear();
-            setDraft({ text: '', files: [] });
-            window.dispatchEvent(new Event('ddstarter:permissions'));
-            return;
-          }
+          if (denied(e)) return;
         }
         if (running(r))
           await new Promise((resolve) => setTimeout(resolve, 500 * (i + 1)));
@@ -359,23 +464,37 @@ function Chat({
         sessionId: sid,
         requestId,
         prompt: draft.text,
+        ui: capability,
         fileIds: draft.files.map((f) => f.id),
       });
       if (!current() || !run) return;
       if (!runs.length) rename(Array.from(run.prompt).slice(0, 32).join(''));
-      accept(run);
+      const view = await hydrate(run);
+      if (!current()) return;
+      accept(view);
+      setDesk(false);
       update({ text: '', files: [] });
-    } catch {
-      fail('发送结果未知，原样重试不会重复创建任务');
+    } catch (e) {
+      if (current() && !denied(e))
+        fail('发送结果未知，原样重试不会重复创建任务');
     } finally {
       loading(false);
     }
   };
   const decide = async (approve?: boolean) => {
-    if (!current() || !last || busy) return;
+    if (!current() || !last || busy || latch.current) return;
+    if (
+      approve !== undefined &&
+      (!waiting ||
+        !last.approval ||
+        review !== last.approval.id ||
+        Number(last.approval.expiresAt) <= Date.now())
+    )
+      return;
+    latch.current = true;
     loading(true);
     fail('');
-    show(false);
+    show('');
     const runId = last.runId;
     try {
       const { run } =
@@ -388,9 +507,10 @@ function Chat({
               approve,
             });
       if (current() && run) accept(run);
-    } catch {
-      fail('操作结果待核对，请刷新对话');
+    } catch (e) {
+      if (current() && !denied(e)) fail('操作结果待核对，请刷新对话');
     } finally {
+      latch.current = false;
       loading(false);
     }
   };
@@ -435,11 +555,103 @@ function Chat({
     if (ready) sender.current?.focus();
   }, [ready]);
   const approval = waiting ? last?.approval : undefined;
+  // 模式和定位只改变本地视图，不影响订阅游标。
+  function locate(expanded: boolean, id = task?.card.id) {
+    if (id) choose(id);
+    setDesk(expanded);
+    focus.current = id ? (expanded ? 'back-' : 'open-') + id : '';
+  }
+  const focus = useRef('');
+  useLayoutEffect(() => {
+    if (!focus.current) return;
+    const button = document.getElementById(focus.current);
+    if (button) {
+      button.focus();
+      focus.current = '';
+    }
+  }, [desk, target, runs]);
+  async function act(request: Submission) {
+    if (!current() || busy || active || waiting || latch.current || !ready)
+      return;
+    latch.current = true;
+    freeze(request);
+    loading(true);
+    fail('');
+    try {
+      const { run } = await api.submitUIAction(request);
+      if (!current() || !run) return;
+      const view = await hydrate(run);
+      if (!current()) return;
+      accept(view);
+      freeze(undefined);
+      if (
+        request.action.context &&
+        ['waiting', 'completed'].includes(run.state)
+      )
+        edit((old) => {
+          const next = { ...old };
+          delete next[request.action.surfaceId];
+          return next;
+        });
+      if (view.cards?.length) locate(desk, view.cards.at(-1)?.id);
+      else setDesk(false);
+    } catch (e) {
+      if (!current() || denied(e)) return;
+      if (
+        [
+          Code.InvalidArgument,
+          Code.FailedPrecondition,
+          Code.Unimplemented,
+          Code.NotFound,
+          Code.Aborted,
+        ].includes(ConnectError.from(e).code)
+      ) {
+        freeze(undefined);
+        fail('当前操作不可用，请重新查询角色');
+      } else freeze(request);
+    } finally {
+      latch.current = false;
+      loading(false);
+    }
+  }
+  function renderCard(run: View, card: Surface, expanded: boolean) {
+    const data = card.data;
+    return (
+      <Card
+        key={card.id}
+        card={card}
+        expanded={expanded}
+        roots={roots}
+        labels={labels}
+        status={states[run.state]}
+        disabled={
+          locked ||
+          run.state !== 'completed' ||
+          !permissions.includes('system.role.read')
+        }
+        editable={editable}
+        selected={edits[card.id]}
+        change={(ids) => {
+          if (current() && !locked) edit((old) => ({ ...old, [card.id]: ids }));
+        }}
+        open={() => locate(!expanded, card.id)}
+        submit={(ids) => void act(submission(card, ids))}
+        review={
+          run === last &&
+          approval &&
+          'approvalId' in data &&
+          data.approvalId === approval.id
+            ? () => show(approval.id)
+            : undefined
+        }
+      />
+    );
+  }
   // 等待确认时流已结束，期限到达后重新读取服务端状态。
   useEffect(() => {
     if (!approval) return;
     const timer = setTimeout(() => {
-      show(false);
+      show('');
       void load();
     }, Math.max(1000, Number(approval.expiresAt) - Date.now() + 600));
     return () => clearTimeout(timer);
@@ -449,7 +661,45 @@ function Chat({
       <span role="status" className={styles.srOnly}>
         {last ? states[last.state] : ''}
       </span>
-      <div className={styles.body}>
+      <Space wrap>
+        <Segmented
+          options={['对话', '工作台']}
+          value={desk ? '工作台' : '对话'}
+          onChange={(v) => locate(v === '工作台')}
+        />
+        {desk && task && (
+          <Select
+            aria-label="选择任务"
+            style={{ width: 210 }}
+            value={task.card.id}
+            onChange={choose}
+            options={tasks.map(({ card, run }, i) => ({
+              value: card.id,
+              label:
+                i +
+                1 +
+                ' · ' +
+                ('name' in card.data ? card.data.name : '菜单草案') +
+                ' · ' +
+                states[run.state],
+            }))}
+          />
+        )}
+      </Space>
+      <div className={styles.body} style={{ display: desk ? 'flex' : 'none' }}>
+        {task ? (
+          <div key={task.card.id}>
+            <small>{task.run.prompt}</small>
+            <div>{task.run.reason || task.run.text}</div>
+            {renderCard(task.run, task.card, true)}
+          </div>
+        ) : (
+          <Empty description="暂无任务卡片，可在对话中查询角色">
+            <Button onClick={() => locate(false)}>返回对话</Button>
+          </Empty>
+        )}
+      </div>
+      <div className={styles.body} style={{ display: desk ? 'none' : 'flex' }}>
         {!!next && (
           <Button disabled={busy} onClick={() => load(next)}>
             更早的消息
@@ -487,6 +737,13 @@ function Chat({
                 content: (
                   <div>
                     {r.text || states[r.state]}
+                    {r.incompatible && (
+                      <Alert
+                        type="info"
+                        title="此卡片不兼容，已保留文本与审批状态"
+                      />
+                    )}
+                    {r.cards?.map((card) => renderCard(r, card, false))}
                     {r.reason && <Alert type="warning" title={r.reason} />}
                   </div>
                 ),
@@ -528,6 +785,10 @@ function Chat({
           action={
             <Button
               onClick={() => {
+                if (!alive.current) {
+                  window.location.reload();
+                  return;
+                }
                 fail('');
                 reconnect((x) => x + 1);
                 void load();
@@ -538,20 +799,34 @@ function Chat({
           }
         />
       )}
+      {pending && !busy && (
+        <Alert
+          type="warning"
+          title="操作结果未知"
+          action={
+            <Button
+              disabled={busy || waiting || active}
+              onClick={() => act(pending)}
+            >
+              原样重试
+            </Button>
+          }
+        />
+      )}
       {approval && (
         <Alert
           type="warning"
           title="需要你确认角色变更"
-          action={<Button onClick={() => show(true)}>查看变更</Button>}
+          action={<Button onClick={() => show(approval.id)}>查看变更</Button>}
         />
       )}
       <Modal
         title="确认角色菜单变更"
-        open={review && !!approval}
-        onCancel={() => show(false)}
+        open={!!approval && review === approval.id}
+        onCancel={() => show('')}
         footer={
           <Space>
-            <Button onClick={() => show(false)}>稍后处理</Button>
+            <Button onClick={() => show('')}>稍后处理</Button>
             <Button onClick={() => decide(false)}>拒绝</Button>
             <Button
               type="primary"
@@ -609,7 +884,9 @@ function Chat({
           type="text"
           aria-label="回到最新消息"
           icon={<ArrowDownOutlined />}
-          onClick={() => list.current?.scrollTo({ top: 'bottom' })}
+          onClick={() =>
+            desk ? locate(false) : list.current?.scrollTo({ top: 'bottom' })
+          }
         />
       </div>
       <div

@@ -117,7 +117,7 @@ func guardMenu(ctx context.Context, tx *gorm.DB, id int64, resources []*pb.MenuR
 			return bad()
 		}
 		key := access.Permission(r.Method, r.Path)
-		// 管理端系统路由只能绑定已声明的精确操作，避免回切时出现宽泛的路径匹配。
+		// 管理端系统路由只能绑定已声明的精确操作，防止未声明的资源获得授权。
 		if strings.ContainsAny(r.Path, "*?") || (strings.HasPrefix(r.Path, "/api/v1/") && key == "") {
 			return bad()
 		}

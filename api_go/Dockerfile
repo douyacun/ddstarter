@@ -15,7 +15,6 @@ COPY --from=build /empty /cache
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /service /service
 COPY config/config.example.yml /config/config.example.yml
-COPY config/rbac_model.conf /config/rbac_model.conf
 ENV DDSTARTER_SERVER_ADDR=:8080 DDSTARTER_ENV=prod DDSTARTER_LOG_LEVEL=info
 EXPOSE 8080
 USER 65532:65532

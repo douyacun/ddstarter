@@ -48,6 +48,7 @@ export type AgentRun = {
   usage?: AgentUsage[];
   files?: AgentFileRef[];
   createdAt?: string;
+  ui?: AgentUICapability;
 };
 export type AgentRunEvent = {
   runId?: string;
@@ -58,6 +59,7 @@ export type AgentRunEvent = {
   tool?: AgentToolStatus;
   usage?: AgentUsage;
   artifact?: AgentFileRef;
+  ui?: AgentUIMessage;
 };
 export type AgentListAgentsRequest = {
 };
@@ -92,6 +94,7 @@ export type AgentCreateRunRequest = {
   requestId?: string;
   prompt?: string;
   fileIds?: string[];
+  ui?: AgentUICapability;
 };
 export type AgentCreateRunResponse = {
   run?: AgentRun;
@@ -146,6 +149,34 @@ export type AgentListEventsRequest = {
 };
 export type AgentListEventsResponse = {
   events?: AgentRunEvent[];
+};
+export type AgentUICapability = {
+  version?: string;
+  catalogId?: string;
+};
+export type AgentUIMessage = {
+  payload?: string;
+  fallback?: string;
+  toolName?: string;
+};
+export type AgentUIAction = {
+  name?: string;
+  surfaceId?: string;
+  sourceComponentId?: string;
+  timestamp?: string;
+  context?: AgentUIContext;
+};
+export type AgentUIContext = {
+  menus?: string[];
+};
+export type AgentSubmitUIActionRequest = {
+  runId?: string;
+  revision?: string;
+  requestId?: string;
+  action?: AgentUIAction;
+};
+export type AgentSubmitUIActionResponse = {
+  run?: AgentRun;
 };
 export type MemberProfile = {
   id?: string;
@@ -237,6 +268,7 @@ export interface Calls {
   'agent.v1.AgentService/ListSessions': [AgentListSessionsRequest, AgentListSessionsResponse];
   'agent.v1.AgentService/GetSession': [AgentGetSessionRequest, AgentGetSessionResponse];
   'agent.v1.AgentService/CreateRun': [AgentCreateRunRequest, AgentCreateRunResponse];
+  'agent.v1.AgentService/SubmitUIAction': [AgentSubmitUIActionRequest, AgentSubmitUIActionResponse];
   'agent.v1.AgentService/GetRun': [AgentGetRunRequest, AgentGetRunResponse];
   'agent.v1.AgentService/CancelRun': [AgentCancelRunRequest, AgentCancelRunResponse];
   'agent.v1.AgentService/ConfirmRun': [AgentConfirmRunRequest, AgentConfirmRunResponse];

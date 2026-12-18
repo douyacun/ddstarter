@@ -40,7 +40,7 @@ func TestDeclarations(t *testing.T) {
 	}
 }
 
-// TestRPCOnly 登录型 RPC 仅进入方法目录，拒绝重复注册、缺少授权、半条兼容映射和无路由的旧策略操作。
+// TestRPCOnly 登录型 RPC 仅进入方法目录，拒绝重复注册、缺少授权、半条兼容映射和无路由的权限码操作。
 func TestRPCOnly(t *testing.T) {
 	c := Catalog{map[string]Operation{}, map[string]Operation{}}
 	login := &common.Access_Authenticated{}

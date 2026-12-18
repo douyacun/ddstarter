@@ -29,7 +29,10 @@ export async function call<K extends keyof Calls>(
     },
   });
   if (before !== generation) throw Error('登录身份已更换');
-  if (r.statusCode === 401) changeSession();
+  if (r.statusCode === 401 || (r.statusCode === 403 && name.startsWith('agent.'))) {
+    changeSession();
+    throw Error('登录或助手权限已变化，请返回会员空间重新登录');
+  }
   if (r.statusCode !== 200 || !r.data || typeof r.data !== 'object')
     throw Error((r.data as { message?: string })?.message || '请求失败，请重试');
   return r.data as Calls[K][1];

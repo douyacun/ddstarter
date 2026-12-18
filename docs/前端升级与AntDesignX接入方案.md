@@ -2,6 +2,8 @@
 
 2026-12-16 · M3 已采用长期升级路线，见 [M3 验收](progress/2026-12-M3-history.md)。以下保留选型依据和回归清单。适用目录为 `admin_react/`。关联[总体架构](ConnectRPC架构决策与实施方案.md)、[Agent 执行与事件协议](Agent架构与实施方案.md)和[权限设计](ConnectRPC权限设计.md)。
 
+M6 保留 Ant Design X 管理对话。Chat 和 Workspace 使用同一份任务状态，由 `@ant-design/x-card@2.10.0` 渲染固定目录。详见 [A2UI 双模式方案](A2UI与Chat及Workspace双模式方案.md)与[选型和实测](progress/2026-12-B32-B33-history.md)。
+
 ## 1. 建议与取舍
 
 **长期模板建议以 React 19、Ant Design 6、ProComponents 3 和 Ant Design X 2 为目标。** 保留 Umi Max。先独立验证后台组件升级，再接入智能助手。若近期需要在现有后台交付，备选方案是固定 X 1.6.1。两条路线择一，避免先后维护两版会话组件。

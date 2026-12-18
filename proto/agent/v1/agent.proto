@@ -99,6 +99,8 @@ message Run {
   repeated FileRef files = 12;
   // 提交时刻，Unix 毫秒。
   int64 created_at = 13;
+  // 已协商的界面能力，缺省沿用文本。
+  UICapability ui = 14;
 }
 
 // 重放和实时订阅共用事件格式。
@@ -120,6 +122,8 @@ message RunEvent {
     Usage usage = 7;
     // 文件引用。
     FileRef artifact = 8;
+    // 完整的 A2UI 指令，与文本共用连续游标。
+    UIMessage ui = 9;
   }
 }
 
@@ -188,6 +192,8 @@ message CreateRunRequest {
   string prompt = 3;
   // 已上传到本会话的不可变文件编号。
   repeated string file_ids = 4;
+  // 客户端声明的可选能力，不授予业务权限。
+  UICapability ui = 5;
 }
 
 // CreateRun 结果。
@@ -298,6 +304,8 @@ service AgentService {
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
   // CreateRun 提交一轮对话，重复请求复用原任务，参数变化返回冲突。
   rpc CreateRun(CreateRunRequest) returns (CreateRunResponse);
+  // SubmitUIAction 只支持重新查询或生成待确认草案。
+  rpc SubmitUIAction(SubmitUIActionRequest) returns (SubmitUIActionResponse);
   // GetRun 按归属读取运行快照。
   rpc GetRun(GetRunRequest) returns (GetRunResponse);
   // StreamEvents 从连续游标后追赶并订阅事件，断开不取消执行。
@@ -324,4 +332,60 @@ message ListEventsRequest {
 message ListEventsResponse {
   // 递增事件，暂时无新事件时为空。
   repeated RunEvent events = 1;
+}
+
+// UICapability 为当前入口选择一份受控组件目录。
+message UICapability {
+  // 首期 v0.9。
+  string version = 1;
+  // 包含版本的本地目录标识，禁止网络加载。
+  string catalog_id = 2;
+}
+
+// UIMessage 只包含一条指令，按运行事件序号依次应用。
+message UIMessage {
+  // UTF-8 JSON，最多 16 KiB。
+  bytes payload = 1;
+  // 不含敏感数据的降级文本。
+  string fallback = 2;
+  // 由引擎绑定的工具名，网关补发时重新核对业务权限。
+  string tool_name = 3;
+}
+
+// UIAction 是 v0.9 action 在本目录下的强类型投影。
+message UIAction {
+  // 仅允许 read_role 和 draft_role_menus。
+  string name = 1;
+  // 原卡片唯一标识。
+  string surface_id = 2;
+  // 原动作组件编号。
+  string source_component_id = 3;
+  // 客户端 RFC3339 时间，仅作交互标记。
+  string timestamp = 4;
+  // 仅草案提交时传入，角色和资源版本来自原事件。
+  UIContext context = 5;
+}
+
+// UIContext 显式空列表表示清空菜单，与未提供上下文区分。
+message UIContext {
+  // 完整菜单编号列表，最多 200 个正整数。
+  repeated int64 menus = 1;
+}
+
+// SubmitUIActionRequest 绑定来源运行、界面修订与幂等键。
+message SubmitUIActionRequest {
+  // 来源运行，服务端核对归属。
+  string run_id = 1;
+  // 原界面最后一条 UI 事件序号。
+  int64 revision = 2;
+  // 同一会话唯一，同键异参拒绝。
+  string request_id = 3;
+  // 已解析的交互事件。
+  UIAction action = 4;
+}
+
+// SubmitUIActionResponse 返回新运行或同一次提交的既有运行。
+message SubmitUIActionResponse {
+  // 客户端用现有事件接口追赶结果。
+  Run run = 1;
 }

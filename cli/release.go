@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const templateVersion = "1.2.1"
+const templateVersion = "1.4.1"
 const archiveLimit = 64 << 20
 
 func checksum(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
@@ -25,7 +25,7 @@ func pack(o options, r *result) error {
 	if o.output == "" {
 		return invalid("请使用 --output 指定 zip 文件")
 	}
-	b, err := templateZIP(func(name string) ([]byte, error) { return read(o.source, name) })
+	b, err := templateZIP(manifest, templateVersion, func(name string) ([]byte, error) { return read(o.source, name) })
 	if err != nil {
 		return err
 	}
@@ -37,11 +37,11 @@ func pack(o options, r *result) error {
 }
 
 // templateZIP 统一磁盘打包与 Codeup 快照的文件顺序、版本标记和压缩方式。
-func templateZIP(load func(string) ([]byte, error)) ([]byte, error) {
+func templateZIP(list, release string, load func(string) ([]byte, error)) ([]byte, error) {
 	var b bytes.Buffer
 	w := zip.NewWriter(&b)
-	for _, p := range append(strings.Fields(manifest), "template.version") {
-		data := []byte(templateVersion)
+	for _, p := range append(strings.Fields(list), "template.version") {
+		data := []byte(release)
 		if p != "template.version" {
 			v, e := load(p)
 			if e != nil {
@@ -102,7 +102,7 @@ func archive(o options) ([]byte, error) {
 	}
 	var b []byte
 	if o.source == codeupSource {
-		b, e = codeupArchive()
+		b, e = codeupArchive(o)
 	} else {
 		b, e = httpArchive(o.source)
 	}
@@ -177,14 +177,23 @@ func resolve(o *options, c *config) (func(), error) {
 		o.sha = c.Archive
 		o.release = c.Template.Version
 	}
+	// 版本和摘要成对绑定。旧项目补端仍使用原始清单、ZIP 版本标记和生成说明。
 	if o.source == codeupSource {
-		if o.sha != "" && o.sha != officialSHA || o.release != "" && o.release != templateVersion {
+		if o.release == "" {
+			o.release = templateVersion
+		}
+		pinned := officialSHA
+		if o.release == legacyVersion {
+			pinned = legacySHA
+		} else if o.release != templateVersion {
+			return noop, invalid("模板版本不在发行清单中")
+		}
+		if o.sha != "" && o.sha != pinned {
 			return noop, invalid("版本或摘要与内置发布清单不符，请使用匹配的 CLI 或显式模板来源")
 		}
-		o.sha = officialSHA
-		o.release = templateVersion
+		o.sha = pinned
 	}
-	if o.release != templateVersion || !regexp.MustCompile("^[a-f0-9]{64}$").MatchString(o.sha) {
+	if (o.release != templateVersion && (o.release != legacyVersion || o.sha != legacySHA)) || (o.release == templateVersion && o.sha == legacySHA) || !regexp.MustCompile("^[a-f0-9]{64}$").MatchString(o.sha) {
 		return noop, invalid("远程模板需要匹配 --template-version 和 --sha256")
 	}
 	b, e := archive(*o)
@@ -200,7 +209,8 @@ func resolve(o *options, c *config) (func(), error) {
 		return noop, e
 	}
 	cleanup := func() { os.RemoveAll(tmp) }
-	if e = extract(z, tmp); e != nil {
+	list, _ := templateInputs(o.sha)
+	if e = extract(z, tmp, list, o.release); e != nil {
 		cleanup()
 		return noop, e
 	}
@@ -209,9 +219,9 @@ func resolve(o *options, c *config) (func(), error) {
 	c.Archive = o.sha
 	return cleanup, nil
 }
-func extract(z *zip.Reader, tmp string) error {
+func extract(z *zip.Reader, tmp, list, release string) error {
 	expected := map[string]bool{"template.version": true}
-	for _, p := range strings.Fields(manifest) {
+	for _, p := range strings.Fields(list) {
 		expected[p] = true
 	}
 	remaining := int64(128 << 20)
@@ -231,7 +241,7 @@ func extract(z *zip.Reader, tmp string) error {
 			return invalid("模板解压失败")
 		}
 		remaining -= int64(len(data))
-		if p == "template.version" && string(data) != templateVersion {
+		if p == "template.version" && string(data) != release {
 			return invalid("模板版本不匹配")
 		}
 		name := filepath.Join(tmp, p)

@@ -26,6 +26,31 @@ var manifest string
 //go:embed project.md.tmpl
 var startGuide string
 
+// 固定发行包按原清单重建 ZIP，生成说明也参与项目摘要。开发模板删文件不能改变旧项目的补端输入。
+//
+//go:embed snapshots/1.2.1/files.txt
+var legacyManifest string
+
+//go:embed snapshots/1.2.1/project.md.tmpl
+var legacyGuide string
+
+//go:embed snapshots/1.4.1/files.txt
+var publishedManifest string
+
+//go:embed snapshots/1.4.1/project.md.tmpl
+var publishedGuide string
+
+// templateInputs 仅对摘要匹配的正式归档选用发行清单，本地源码和开发包使用当前清单。
+func templateInputs(sha string) (string, string) {
+	if sha == legacySHA {
+		return legacyManifest, legacyGuide
+	}
+	if sha == officialSHA {
+		return publishedManifest, publishedGuide
+	}
+	return manifest, startGuide
+}
+
 // files 以项目相对路径保存一次生成使用的文件快照。
 type files map[string][]byte
 
@@ -63,7 +88,8 @@ func read(root, path string) ([]byte, error) {
 // selected 从固定清单选择项目所需的端，纯 API 不依赖前端生成插件。
 func selected(c config) []string {
 	var out []string
-	for _, p := range strings.Fields(manifest) {
+	list, _ := templateInputs(c.Archive)
+	for _, p := range strings.Fields(list) {
 		if include(c, p) {
 			out = append(out, p)
 		}
@@ -115,6 +141,13 @@ func render(path string, b []byte, c config) ([]byte, error) {
 		if !ok || !found {
 			return nil, invalid("助手配置结构变化")
 		}
+		// 旧版没有技能目录，删去未选择入口的命名引用时保留其单文件配置。
+		if !has(c, "admin") {
+			head = strings.Replace(head, "  roles: roles.md\n", "", 1)
+		}
+		if !has(c, "member") {
+			head = strings.Replace(head, "  member: member.md\n", "", 1)
+		}
 		if has(c, "admin") {
 			head += "  - name: assistant" + admin
 		}
@@ -122,6 +155,13 @@ func render(path string, b []byte, c config) ([]byte, error) {
 			head += "  # 独立的会员入口" + member
 		}
 		b = []byte(head)
+	case "admin_react/config/routes.ts":
+		// 增补 Agent 时由 planAdd 核对原始路由，遇到业务修改先报告冲突。
+		if c.Archive != legacySHA && !has(c, "agent") {
+			if err := replace("  {\n    path: '/assistant', name: 'assistant', access: 'showAssistant', icon: 'message', component: './Assistant',\n  },\n", ""); err != nil {
+				return nil, err
+			}
+		}
 	case "admin_react/config/proxy.ts":
 		if c.APIURL != "" {
 			v, _ := json.Marshal(c.APIURL)
@@ -195,7 +235,8 @@ func prepare(root string, c *config) (files, error) {
 		}
 		f[p] = b
 	}
-	f["README.md"] = []byte(startGuide)
+	_, guideTemplate := templateInputs(c.Archive)
+	f["README.md"] = []byte(guideTemplate)
 	sum := digest(f)
 	if c.Template.Digest != "" && c.Template.Digest != sum {
 		return nil, invalid("模板摘要不匹配")
@@ -210,7 +251,7 @@ func prepare(root string, c *config) (files, error) {
 	}
 	f[declaration] = encode(c)
 	f[".gitignore"] = []byte(".DS_Store\n.idea/\n.env*\n!.env.example\n")
-	guide := strings.ReplaceAll(startGuide, "{{ID}}", c.Project.ID)
+	guide := strings.ReplaceAll(guideTemplate, "{{ID}}", c.Project.ID)
 	if !has(*c, "agent") || c.Deploy == "none" {
 		guide, _, _ = strings.Cut(guide, "可选助手默认关闭")
 	}
@@ -236,7 +277,7 @@ func prepare(root string, c *config) (files, error) {
 		}
 	}
 	if has(*c, "member") && has(*c, "api") {
-		guide += "\n服务端设置 DDSTARTER_MEMBER_ENABLED=1 开启会员。会员助手另需 DDSTARTER_MEMBER_AI=1、配置独立引擎并授权账号。\n"
+		guide += "\n服务端设置 DDSTARTER_MEMBER_ENABLED=1 开启会员。会员助手另需 DDSTARTER_MEMBER_AI=1、配置独立引擎并授权账号。会员文本工作台另设 DDSTARTER_MEMBER_A2UI=1。\n"
 	}
 	if f["deploy/.env.example"] != nil {
 		guide += "\n容器部署请复制 deploy/.env.example 为 deploy/.env，独立设置密码、项目名与域名。进入 deploy 目录执行 docker compose config -q 校验。新库要先显式初始化。项目根目录可执行 ddstarter docker build --version v1 和 ddstarter deploy --env local --version v1 --dry-run。云效模板 deploy/flow.yml 在替换占位符和配置审批前不可启用。\n"

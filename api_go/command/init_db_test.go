@@ -55,11 +55,15 @@ func TestInitDBMySQL(t *testing.T) {
 	if err := initializeDB(db, password+"x"); err == nil || !strings.Contains(err.Error(), "非空") {
 		t.Fatal("重复建库应失败")
 	}
+	tables, err := db.Migrator().GetTables()
+	if err != nil || len(tables) != strings.Count(scripts.Schema, "CREATE TABLE ") {
+		t.Fatalf("初始化产生非基线表 %v %v", tables, err)
+	}
 	var admin model.AdminUser
 	if err := db.First(&admin, 1).Error; err != nil || admin.IsAdmin != 1 || !sensitive.IPasswordImpl.Compare(admin.Password, password) {
 		t.Fatal("管理员初始化或重复执行保护失败")
 	}
-	for table, want := range map[string]int64{"member_account": 0, "member_session": 0, "member_file": 0, "member_identity": 0, "admin_agent_role": 0, "admin_agent_confirmation": 0, "admin_user": 1, "admin_user_role": 1, "admin_user_login_log": 0, "admin_role": 1, "admin_menu": 17, "admin_menu_resource": 17, "admin_role_menu": 17, "casbin_rule": 16} {
+	for table, want := range map[string]int64{"member_account": 0, "member_session": 0, "member_file": 0, "member_identity": 0, "admin_agent_role": 0, "admin_agent_confirmation": 0, "admin_user": 1, "admin_user_role": 1, "admin_user_login_log": 0, "admin_role": 1, "admin_menu": 17, "admin_menu_resource": 17, "admin_role_menu": 17} {
 		var got int64
 		if err := db.Table(table).Count(&got).Error; err != nil || got != want {
 			t.Fatalf("%s 记录数 %d，预期 %d，错误 %v", table, got, want, err)

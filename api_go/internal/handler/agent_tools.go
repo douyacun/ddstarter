@@ -25,8 +25,13 @@ import (
 
 type object = map[string]any
 
-// toolRequest 仅接受角色编号、原版本与完整目标菜单列表。
-type toolRequest struct {
+// readRoleInput 只允许模型指定角色编号。
+type readRoleInput struct {
+	ID int64 `json:"id"`
+}
+
+// roleDraftInput 冻结原版本和完整目标菜单列表，缺少列表与清空菜单语义不同。
+type roleDraftInput struct {
 	ID      int64   `json:"id"`
 	Version string  `json:"version"`
 	Menus   []int64 `json:"menus"`
@@ -66,7 +71,7 @@ func businessCallback(w http.ResponseWriter, r *http.Request) {
 		Method string
 		Params struct {
 			Name            string
-			Arguments       toolRequest
+			Arguments       json.RawMessage
 			ProtocolVersion string
 		}
 	}
@@ -77,16 +82,16 @@ func businessCallback(w http.ResponseWriter, r *http.Request) {
 	res := object{"jsonrpc": "2.0", "id": msg.ID}
 	switch msg.Method {
 	case "initialize":
-		res["result"] = object{"protocolVersion": msg.Params.ProtocolVersion, "capabilities": object{"tools": object{}}, "serverInfo": object{"name": "roles", "version": "1.0.0"}}
+		res["result"] = object{"protocolVersion": msg.Params.ProtocolVersion, "capabilities": object{"tools": object{}}, "serverInfo": object{"name": "business", "version": "1.0.0"}}
 	case "notifications/initialized":
 		w.WriteHeader(202)
 		return
 	case "ping":
 		res["result"] = object{}
 	case "tools/list":
-		res["result"] = object{"tools": roleTools(ctx)}
+		res["result"] = object{"tools": businessTools.list(ctx)}
 	case "tools/call":
-		out, err := callRoleTool(ctx, run, msg.Params.Name, msg.Params.Arguments)
+		out, err := businessTools.call(ctx, run, msg.Params.Name, msg.Params.Arguments)
 		if err != nil {
 			res["result"] = object{"isError": true, "content": []object{{"type": "text", "text": "操作不可用，请核对授权和版本"}}}
 		} else {
@@ -100,44 +105,48 @@ func businessCallback(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(res)
 }
 
-// roleTools 列举时按真实用户权限过滤，执行时仍按目标授权。
-func roleTools(ctx context.Context) []object {
-	items := []object{}
-	db := cli.Session(ctx)
-	if _, e := middleware.Authorize(ctx, rpc.RoleServiceGetRoleProcedure, db, false); e != nil {
-		return items
-	}
+// roleTools 声明角色查询和变更草案。编辑必须同时拥有查询和修改权限。
+func roleTools() []businessTool {
 	id := object{"type": "integer", "minimum": 1}
-	items = append(items, object{"name": "read_role", "description": "读取角色名称、菜单编号和版本", "inputSchema": object{"type": "object", "properties": object{"id": id}, "required": []string{"id"}}})
-	if _, e := middleware.Authorize(ctx, rpc.RoleServiceUpdateRoleProcedure, db, false); e == nil {
-		items = append(items, object{"name": "draft_role_menus", "description": "冻结角色的新完整菜单列表，等待用户确认后才生效", "inputSchema": object{"type": "object", "properties": object{"id": id, "version": object{"type": "string"}, "menus": object{"type": "array", "items": id}}, "required": []string{"id", "version", "menus"}}})
+	return []businessTool{
+		{name: "read_role", description: "读取角色名称、菜单编号和版本",
+			schema:     object{"type": "object", "additionalProperties": false, "properties": object{"id": id}, "required": []string{"id"}},
+			procedures: []string{rpc.RoleServiceGetRoleProcedure}, handle: toolHandler(readRole)},
+		{name: "draft_role_menus", description: "冻结角色的新完整菜单列表，等待用户确认后才生效",
+			schema:     object{"type": "object", "additionalProperties": false, "properties": object{"id": id, "version": object{"type": "string"}, "menus": object{"type": "array", "items": id, "maxItems": 200, "uniqueItems": true}}, "required": []string{"id", "version", "menus"}},
+			procedures: []string{rpc.RoleServiceGetRoleProcedure, rpc.RoleServiceUpdateRoleProcedure}, handle: toolHandler(draftRoleMenus)},
 	}
-	return items
 }
 
-// callRoleTool 限制返回字段。冻结内容只取自角色详情和已校验的菜单编号，模型不能改动其他属性。
-func callRoleTool(ctx context.Context, run, name string, in toolRequest) (object, error) {
-	if in.ID < 1 || (name != "read_role" && name != "draft_role_menus") {
-		return nil, bad()
+// roleSnapshot 从同一次详情读取中提取菜单和版本，避免混用不同时间点的数据。
+func roleSnapshot(ctx context.Context, id int64) (*pb.Role, []int64, error) {
+	if id < 1 {
+		return nil, nil, bad()
 	}
+	res, e := doGetRole(ctx, &pb.GetRoleRequest{Id: id})
+	if e != nil {
+		return nil, nil, e
+	}
+	menus := make([]int64, 0, len(res.Item.Menus))
+	for _, m := range res.Item.Menus {
+		menus = append(menus, m.MenuId)
+	}
+	return res.Item, menus, nil
+}
+
+// readRole 只返回生成菜单变更草案所需的最少信息。
+func readRole(ctx context.Context, _ string, in readRoleInput) (object, error) {
+	r, menus, e := roleSnapshot(ctx, in.ID)
+	if e != nil {
+		return nil, e
+	}
+	return object{"id": in.ID, "name": r.Name, "menus": menus, "version": r.Version}, nil
+}
+
+// draftRoleMenus 仅冻结已授权的目标集合，其他字段一律从业务数据读取。
+func draftRoleMenus(ctx context.Context, run string, in roleDraftInput) (object, error) {
 	db := cli.Session(ctx)
-	ctx, e := middleware.Authorize(middleware.WithTarget(ctx, in.ID), rpc.RoleServiceGetRoleProcedure, db, false)
-	if e != nil {
-		return nil, e
-	}
-	res, e := doGetRole(ctx, &pb.GetRoleRequest{Id: in.ID})
-	if e != nil {
-		return nil, e
-	}
-	r := res.Item
-	old := []int64{}
-	for _, m := range r.Menus {
-		old = append(old, m.MenuId)
-	}
-	if name == "read_role" {
-		return object{"id": in.ID, "name": r.Name, "menus": old, "version": r.Version}, nil
-	}
-	ctx, e = middleware.Authorize(ctx, rpc.RoleServiceUpdateRoleProcedure, db, false)
+	r, old, e := roleSnapshot(ctx, in.ID)
 	if e != nil {
 		return nil, e
 	}
@@ -171,7 +180,7 @@ func callRoleTool(ctx context.Context, run, name string, in toolRequest) (object
 	if dao.FreezeDecision(db, frozen) != nil {
 		return nil, internalError()
 	}
-	return object{"approval": object{"id": frozen.Approval, "digest": sum, "expires_at": frozen.Expires, "summary": fmt.Sprintf("角色 %s（编号 %d）的菜单将从 %v 调整为 %v，影响 %d 个账号。", r.Name, in.ID, old, in.Menus, r.GetAccountCount())}}, nil
+	return object{"before": old, "after": in.Menus, "approval": object{"id": frozen.Approval, "digest": sum, "expires_at": frozen.Expires, "summary": fmt.Sprintf("角色 %s（编号 %d）的菜单将从 %v 调整为 %v，影响 %d 个账号。", r.Name, in.ID, old, in.Menus, r.GetAccountCount())}}, nil
 }
 
 // commitDecision 先核对回执，再在同一个事务中复核授权、版本并提交。空结果表示未知，必须查询原回执。
@@ -202,7 +211,7 @@ func commitDecision(ctx context.Context, actor int64, run string, b []byte) stri
 	if time.Now().UnixMilli() >= frozen.Expires || fmt.Sprintf("%x", sha256.Sum256(frozen.Payload)) != in.Digest || proto.Unmarshal(frozen.Payload, req) != nil {
 		return "denied"
 	}
-	ctx = middleware.WithTarget(ctx, req.Id)
+
 	for _, method := range []string{rpc.RoleServiceGetRoleProcedure, rpc.RoleServiceUpdateRoleProcedure} {
 		var e error
 		ctx, e = middleware.Authorize(ctx, method, tx, true)
@@ -216,7 +225,7 @@ func commitDecision(ctx context.Context, actor int64, run string, b []byte) stri
 	if dao.MarkDecision(tx, run) != nil {
 		return ""
 	}
-	if _, e := finishRolePolicies(ctx, tx, req.Id); e != nil {
+	if e := commitBindings(ctx, tx); e != nil {
 		return ""
 	}
 	return "committed"

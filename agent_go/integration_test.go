@@ -27,7 +27,7 @@ func TestContextAndSignature(t *testing.T) {
 	for range 10 {
 		contents = append(contents, genai.NewContentFromText("输入", "user"), genai.NewContentFromText("回答", "model"))
 	}
-	if got := compact(contents); len(got) != 12 || got[0] != contents[8] {
+	if got := compact(contents, 6); len(got) != 12 || got[0] != contents[8] {
 		t.Fatal("上下文裁剪破坏轮次")
 	}
 	t.Setenv("DDSTARTER_AGENT_PROJECT", "first")
@@ -176,6 +176,8 @@ func TestRunLifecycle(t *testing.T) {
 func TestOfflineADK(t *testing.T) {
 	s := testEngine(t)
 	s.cfg.Assistants[0].Tools = nil
+	s.cfg.Runtime.MaxOutputTokens = 321
+	s.cfg.Models["flash"] = "deepseek-example"
 	c, e := s.CreateSession(t.Context(), signed(&pb.CreateSessionRequest{Agent: "assistant", RequestId: rand.Text()}))
 	if e != nil {
 		t.Fatal(e)
@@ -186,7 +188,7 @@ func TestOfflineADK(t *testing.T) {
 	}
 	s.modelTransport = transport(func(req *http.Request) (*http.Response, error) {
 		b, _ := io.ReadAll(req.Body)
-		if !bytes.Contains(b, []byte(`"thinking":{"type":"disabled"}`)) || req.Header.Get("X-Delegation") != "" {
+		if !bytes.Contains(b, []byte(`"max_tokens":321`)) || !bytes.Contains(b, []byte(`"model":"deepseek-example"`)) || !bytes.Contains(b, []byte(`"thinking":{"type":"disabled"}`)) || req.Header.Get("X-Delegation") != "" {
 			return nil, errors.New("模型请求配置错误")
 		}
 		const stream = `data: {"id":"test","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"role":"assistant","content":"示例"},"finish_reason":null}]}
@@ -248,6 +250,12 @@ func TestDecisionRecovery(t *testing.T) {
 		t.Fatal("未拒绝错误摘要")
 	}
 	req.Digest = a.Digest
+	revision := s.revision
+	s.revision = digest([]byte("技能已更新"))
+	if _, err := s.ConfirmRun(ctx, signed(req)); err == nil {
+		t.Fatal("配置已变化仍接受旧草案")
+	}
+	s.revision = revision
 	q := signed(req)
 	delegation.Sign(q.Header(), "", "2", "", delegation.Body(req))
 	if _, e = s.ConfirmRun(ctx, q); e == nil {
@@ -379,5 +387,45 @@ func TestMemberIsolation(t *testing.T) {
 	events, e = s.ListEvents(ctx, asMember(&pb.ListEventsRequest{RunId: rid, AfterSequence: 1}))
 	if e != nil || len(events.Msg.Events) != 1 || events.Msg.Events[0].Sequence != 2 {
 		t.Fatal("续订游标未生效", e)
+	}
+}
+
+// TestMemberTextSurface 核对独立目录、终态补发、来源绑定与会员动作隔离。
+func TestMemberTextSurface(t *testing.T) {
+	s := testEngine(t)
+	ctx := t.Context()
+	cap := &pb.UICapability{Version: "v0.9", CatalogId: memberCatalog}
+	if supportsMemberUI("demo:1", cap) || supportsUI("demo:member-1", cap) || supportsMemberUI("demo:member-1", uiCapability()) {
+		t.Fatal("目录串用")
+	}
+	c, e := s.CreateSession(ctx, asMember(&pb.CreateSessionRequest{Agent: "member", RequestId: rand.Text()}))
+	if e != nil {
+		t.Fatal(e)
+	}
+	r, e := s.CreateRun(ctx, asMember(&pb.CreateRunRequest{SessionId: c.Msg.Item.SessionId, RequestId: rand.Text(), Prompt: "整理", Ui: cap}))
+	if e != nil {
+		t.Fatal(e)
+	}
+	id := r.Msg.Run.RunId
+	for _, state := range []string{"running", "completed"} {
+		_, e = s.change(ctx, "demo:member-1", id, "", func(x *pb.Run, _ string) (bool, error) { x.State = state; x.Text = "甲😊\n乙"; return true, nil })
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	page, e := s.ListEvents(ctx, asMember(&pb.ListEventsRequest{RunId: id, AfterSequence: 2}))
+	if e != nil || len(page.Msg.Events) != 4 {
+		t.Fatal("终态补发缺失", e)
+	}
+	for i, ev := range page.Msg.Events[:3] {
+		if ev.Sequence != int64(i+3) || ev.GetUi().GetToolName() != "member_text" || bytes.Contains(ev.GetUi().Payload, []byte("甲")) {
+			t.Fatal("会员投影错误")
+		}
+	}
+	if !bytes.Contains(page.Msg.Events[2].GetUi().Payload, []byte(`"characters":4,"lines":2`)) || page.Msg.Events[3].GetSnapshot().GetState() != "completed" {
+		t.Fatal("文本统计或终态错误")
+	}
+	if _, e = s.SubmitUIAction(ctx, asMember(&pb.SubmitUIActionRequest{RunId: id, Revision: 5, RequestId: rand.Text(), Action: &pb.UIAction{Name: readTool, SurfaceId: id + "-member_text", SourceComponentId: "root", Timestamp: time.Now().UTC().Format(time.RFC3339)}})); e == nil {
+		t.Fatal("会员越权执行后台动作")
 	}
 }

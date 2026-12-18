@@ -15,7 +15,9 @@ import (
 // 发布渠道绑定固定标签和已验收的 ZIP 摘要。CLI 补丁版本可复用同一份模板。
 const codeupSource = "codeup://ddstarter"
 const codeupRepo = "git@codeup.aliyun.com:601282d657a5c7b95a42b958/douyacun/ddstarter.git"
-const officialSHA = "f8ad3bb680504b1b40ec2cccaf794ee63c48c4394278e42492f63e0ad021f273"
+const legacyVersion = "1.2.1"
+const legacySHA = "f8ad3bb680504b1b40ec2cccaf794ee63c48c4394278e42492f63e0ad021f273"
+const officialSHA = "0ead0bf4f72b43e069da90846a399b4ec4a5ef999a08ccd44409f918f071b69d"
 
 // defaultSource 保持维护仓内的本地开发习惯。显式版本和已发布项目优先使用固定来源。
 func defaultSource(o options, c config) string {
@@ -23,25 +25,38 @@ func defaultSource(o options, c config) string {
 		return o.source
 	}
 	if c.Archive == "" && o.release == "" && o.sha == "" {
-		if _, err := os.Stat("cli/files.txt"); err == nil || !os.IsNotExist(err) {
-			return "."
+		// 同名普通文件不是维护仓。确实存在本地清单但无法读取时仍交给本地检查报错。
+		if dir, err := os.Stat("cli"); err == nil && dir.IsDir() {
+			if _, err := os.Stat("cli/files.txt"); err == nil || !os.IsNotExist(err) {
+				return "."
+			}
 		}
 	}
 	return codeupSource
 }
 
 // codeupArchive 通过已有 Git SSH 通道按发布标签只读获取快照，不检出分支，不修改调用者的仓库。
-func codeupArchive() ([]byte, error) {
+func codeupArchive(o options) ([]byte, error) {
+	raw, err := codeupTar("refs/tags/template/v" + o.release)
+	if err != nil {
+		return nil, err
+	}
+	list, _ := templateInputs(o.sha)
+	return templateFromTar(raw, list, o.release)
+}
+
+// codeupTar 共用下载上限和超时。调用者固定引用类型并负责归档内容与发行摘要校验。
+func codeupTar(ref string, paths ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "archive", "--remote="+codeupRepo, "--format=tar", "refs/tags/template/v"+templateVersion)
+	cmd := exec.CommandContext(ctx, "git", append([]string{"archive", "--remote=" + codeupRepo, "--format=tar", ref}, paths...)...)
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err
 	}
 	if err = cmd.Start(); err != nil {
-		return nil, fmt.Errorf("读取模板需要 Git %w", err)
+		return nil, fmt.Errorf("读取发行归档需要 Git %w", err)
 	}
 	raw, readErr := io.ReadAll(io.LimitReader(out, archiveLimit+1))
 	out.Close()
@@ -50,18 +65,18 @@ func codeupArchive() ([]byte, error) {
 		return nil, invalid("Codeup 归档超过大小限制")
 	}
 	if ctx.Err() != nil {
-		return nil, invalid("Codeup 模板下载超时")
+		return nil, invalid("Codeup 下载超时")
 	}
 	if readErr != nil || err != nil {
-		return nil, invalid("无法获取 Codeup 模板，请检查网络、SSH 读权限和发布标签，或指定 --source")
+		return nil, invalid("无法获取 Codeup 归档，请检查网络、SSH 读权限和发布标签")
 	}
-	return templateFromTar(raw)
+	return raw, nil
 }
 
 // templateFromTar 只取清单内的普通文件，不向磁盘展开 Git 归档。按 pack 的顺序重建 ZIP 后统一校验。
-func templateFromTar(raw []byte) ([]byte, error) {
+func templateFromTar(raw []byte, list, release string) ([]byte, error) {
 	wanted := map[string]bool{}
-	for _, name := range strings.Fields(manifest) {
+	for _, name := range strings.Fields(list) {
 		wanted[name] = true
 	}
 	data := files{}
@@ -86,7 +101,7 @@ func templateFromTar(raw []byte) ([]byte, error) {
 		}
 		data[h.Name] = b
 	}
-	return templateZIP(func(name string) ([]byte, error) {
+	return templateZIP(list, release, func(name string) ([]byte, error) {
 		b, ok := data[name]
 		if !ok {
 			return nil, invalid("Codeup 模板缺少文件 " + name)

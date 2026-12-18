@@ -1,7 +1,7 @@
 # 在生成项目根目录执行 docker compose -f deploy/agent.compose.yml up -d。
 services:
   agent:
-    image: ddstarter-agent:0.2.1
+    image: ddstarter-agent:0.4.0
     restart: unless-stopped
     read_only: true
     environment:

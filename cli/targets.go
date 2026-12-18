@@ -36,19 +36,16 @@ func validateTargets(c config) error {
 	if len(c.Targets) == 0 || has(c, "mobile") != (len(c.Platforms) > 0) {
 		return invalid("请指定目标，mobile 与 --platforms 必须同时指定")
 	}
-	if has(c, "member") && !has(c, "api") && !has(c, "web") && !has(c, "mobile") && !has(c, "desktop") {
-		return invalid("会员需要客户端或 API")
+	if err := validateFeatures(c); err != nil {
+		return err
 	}
 	if (has(c, "member") || has(c, "admin")) && !has(c, "api") && c.APIURL == "" {
 		return invalid("请指定 api 或 --api-url")
 	}
-	if has(c, "agent") && !has(c, "member") && !has(c, "admin") {
-		return invalid("助手需要 admin 或 member")
-	}
 	if err := validateOrigin(c.APIURL); err != nil {
 		return err
 	}
-	if has(c, "desktop") && (strings.ContainsAny(c.Project.Name, "/\\:*?\"<>|") || strings.Trim(c.Project.Name, ". ") == "") {
+	if has(c, "desktop") && !desktopName(c.Project.Name) {
 		return invalid("桌面应用名包含无效字符")
 	}
 	return nil
@@ -85,8 +82,12 @@ func include(c config, p string) bool {
 		}
 		return has(c, "api") && has(c, "agent")
 	case "admin_react":
-		return has(c, "admin")
+		// 已发布模板按原清单复现。维护版未选助手时不交付工作台、渲染器和卡片测试。
+		return has(c, "admin") && (c.Archive == legacySHA || has(c, "agent") || !strings.HasPrefix(rest, "src/pages/Assistant/"))
 	case "web_nextjs":
+		if rest == "components/MemberResult.tsx" || rest == "components/memberSurface.ts" {
+			return has(c, "web") && member && has(c, "agent")
+		}
 		return has(c, "web") && (member || !(strings.HasPrefix(rest, "workspace/") || strings.HasPrefix(rest, "src/gen/") || rest == "lib/backend.ts" || rest == "components/desk.tsx"))
 	case "mobile_uniapp":
 		if !has(c, "mobile") {
@@ -100,6 +101,9 @@ func include(c config, p string) bool {
 		}
 		return true
 	case "desktop_tauri":
+		if rest == "src/MemberResult.tsx" || rest == "src/memberSurface.ts" {
+			return has(c, "desktop") && member && has(c, "agent")
+		}
 		return has(c, "desktop") && (member || rest != "src/Member.tsx" && rest != "src-tauri/src/cloud.rs")
 	case "proto":
 		site := member && has(c, "web")
@@ -130,6 +134,16 @@ func include(c config, p string) bool {
 func renderClient(path string, b []byte, c config) ([]byte, error) {
 	dir, rel, _ := strings.Cut(path, "/")
 	member := has(c, "member")
+	// 无助手时不引入运行目录与组件，增补时由模板冲突检测保护用户改动。
+	if c.Archive != legacySHA && !has(c, "agent") && (path == "web_nextjs/components/desk.tsx" || path == "desktop_tauri/src/Member.tsx") {
+		head, rest, ok := strings.Cut(string(b), "{/* member-surface */}")
+		_, tail, end := strings.Cut(rest, "{/* /member-surface */}")
+		if !ok || !end {
+			return nil, invalid("会员工作台标记缺失 " + path)
+		}
+		head = strings.NewReplacer("import MemberResult from './MemberResult';\n", "", "import { capability } from './memberSurface';\n", "", "ui: capability,\n", "").Replace(head)
+		return []byte(head + tail), nil
+	}
 	if rel == "src-tauri/Cargo.toml" && member {
 		return []byte(strings.Replace(string(b), "[features]", "[features]\ndefault = [\"cloud\"]", 1)), nil
 	}
@@ -304,3 +318,39 @@ func environmentExample(source string, c config) ([]byte, error) {
 
 // relDocker 列出端内只用于容器化的文件，禁用部署时仍保留原生编译入口。
 func relDocker(p string) bool { return p == "Dockerfile" || p == ".dockerignore" || p == "nginx.conf" }
+
+// validateFeatures 在向导选择阶段与非交互创建中使用同一套功能依赖规则。
+func validateFeatures(c config) error {
+	if has(c, "member") && !has(c, "api") && !has(c, "web") && !has(c, "mobile") && !has(c, "desktop") {
+		return invalid("会员需要客户端或 API")
+	}
+	if has(c, "agent") && !has(c, "member") && !has(c, "admin") {
+		return invalid("助手需要 admin 或 member")
+	}
+	return nil
+}
+
+// desktopName 拒绝不能用作桌面文件名的显示名称。
+func desktopName(name string) bool {
+	return !(strings.ContainsAny(name, "/\\:*?\"<>|") || strings.Trim(name, ". ") == "")
+}
+
+// applications 解析项目内的应用子集，功能开关不能独立安装。
+func applications(c config, raw string) ([]string, error) {
+	var apps []string
+	if raw == "" {
+		for _, t := range c.Targets {
+			if directories[t] != "" {
+				apps = append(apps, t)
+			}
+		}
+	} else {
+		for _, t := range strings.Split(raw, ",") {
+			if directories[t] == "" || !has(c, t) || slices.Contains(apps, t) {
+				return nil, invalid("未选择、重复或非应用目标 " + t)
+			}
+			apps = append(apps, t)
+		}
+	}
+	return apps, nil
+}

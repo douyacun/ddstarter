@@ -19,17 +19,7 @@ pub async fn request(
         return Err("未配置会员服务".into());
     }
     let login = matches!(method.as_str(), "Login" | "Register");
-    let path = match method.as_str() {
-        "Login" | "Register" | "Logout" | "GetProfile" | "UpdateProfile" | "ListFiles"
-        | "DownloadFile" | "UploadFile" => "member.v1.MemberService",
-        "ListSessions" | "GetSession" | "CreateSession" | "CreateRun" | "ListEvents"
-        | "CancelRun" | "GetRun"
-            if config["agent"] == true =>
-        {
-            "member/agent.v1.AgentService"
-        }
-        _ => return Err("当前项目未开放此操作".into()),
-    };
+    let path = service(&method, config["agent"] == true)?;
     let (generation, token) = state.0.lock().map_err(|_| "会话不可用")?.clone();
     if !login && token.is_empty() {
         return Err("请先登录".into());
@@ -69,6 +59,12 @@ pub async fn request(
     if status.as_u16() == 401 && !login {
         return Err("登录已失效，请重新登录".into());
     }
+    // 会员助手撤权时通知 WebView 清除私有草稿和旧结果。
+    if status.as_u16() == 403 && path.starts_with("member/") {
+        session.0 += 1;
+        session.1.clear();
+        return Err("助手权限已变化".into());
+    }
     if !status.is_success() {
         return Err(data["message"].as_str().unwrap_or("请求失败").to_string());
     }
@@ -77,4 +73,40 @@ pub async fn request(
         session.1 = data["token"].take().as_str().ok_or("登录响应无效")?.into()
     }
     Ok(data)
+}
+
+// 卡片只能通过宿主读取本人运行，不接受原生命令、文件路径或后台审批方法。
+fn service(method: &str, agent: bool) -> Result<&'static str, String> {
+    Ok(match method {
+        "Login" | "Register" | "Logout" | "GetProfile" | "UpdateProfile" | "ListFiles"
+        | "DownloadFile" | "UploadFile" => "member.v1.MemberService",
+        "ListSessions" | "GetSession" | "CreateSession" | "CreateRun" | "ListEvents"
+        | "CancelRun" | "GetRun"
+            if agent =>
+        {
+            "member/agent.v1.AgentService"
+        }
+        _ => return Err("当前项目未开放此操作".into()),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::service;
+    #[test]
+    fn member_methods_stay_in_member_channel() {
+        assert_eq!(
+            service("ListEvents", true).unwrap(),
+            "member/agent.v1.AgentService"
+        );
+        assert!(service("ListEvents", false).is_err());
+        for method in [
+            "SubmitUIAction",
+            "ConfirmRun",
+            "process_file",
+            "export_result",
+        ] {
+            assert!(service(method, true).is_err());
+        }
+    }
 }

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -33,7 +34,7 @@ type transport func(*http.Request) (*http.Response, error)
 func (t transport) RoundTrip(r *http.Request) (*http.Response, error) { return t(r) }
 
 // adapt 关闭思考模式以兼容多轮工具调用。内部工具的签名绑定实际发送的 JSON。
-func adapt(next http.RoundTripper, u, id string) transport {
+func adapt(next http.RoundTripper, u, id string, tokens int) transport {
 	return func(r *http.Request) (*http.Response, error) {
 		if r.Method != "POST" {
 			return nil, invalid
@@ -50,7 +51,7 @@ func adapt(next http.RoundTripper, u, id string) transport {
 				return nil, invalid
 			}
 			body["thinking"] = json.RawMessage(`{"type":"disabled"}`)
-			body["max_tokens"] = json.RawMessage("2048")
+			body["max_tokens"] = json.RawMessage(strconv.Itoa(tokens))
 			delete(body, "max_completion_tokens")
 			b, e = json.Marshal(body)
 			if e != nil {
@@ -69,14 +70,14 @@ func adapt(next http.RoundTripper, u, id string) transport {
 	}
 }
 
-// compact 按真实用户轮次裁剪上下文，保留最近六轮完整的工具调用和结果。
-func compact(contents []*genai.Content) []*genai.Content {
+// compact 按真实用户轮次裁剪上下文，按配置保留最近若干轮完整的工具调用和结果。
+func compact(contents []*genai.Content, turns int) []*genai.Content {
 	n := 0
 	for i := len(contents) - 1; i >= 0; i-- {
 		c := contents[i]
 		if c.Role == "user" && len(c.Parts) > 0 && c.Parts[0].Text != "" {
 			n++
-			if n == 6 {
+			if n == turns {
 				return contents[i:]
 			}
 		}
@@ -84,7 +85,7 @@ func compact(contents []*genai.Content) []*genai.Content {
 	return contents
 }
 
-// generate 每次运行独立构造 ADK 和 MCP 客户端。只把公开文本、工具状态与用量发给浏览器。
+// generate 每次运行独立构造 ADK 和 MCP 客户端。仅在协商后投影受控的业务工具结果，模型文本不解释为 UI。
 func (s *engine) generate(ctx context.Context, u string, r *pb.Run) error {
 	c, e := s.conversation(ctx, u, r.SessionId)
 	if e != nil {
@@ -104,17 +105,17 @@ func (s *engine) generate(ctx context.Context, u string, r *pb.Run) error {
 	}
 	name := s.cfg.Models[a.Model]
 	client := privateClient()
-	client.Timeout = 100 * time.Second
+	client.Timeout = time.Duration(s.cfg.Runtime.TimeoutSeconds) * time.Second
 	next := s.modelTransport
 	if next == nil {
 		next = http.DefaultTransport
 	}
-	client.Transport = adapt(next, "", "")
+	client.Transport = adapt(next, "", "", s.cfg.Runtime.MaxOutputTokens)
 	llm, e := openaimodel.NewModel(ctx, name, &openaimodel.ClientConfig{API: openaimodel.APIChatCompletions, BaseURL: "https://api.deepseek.com/", APIKey: modelKey(), HTTPClient: client})
 	if e != nil {
 		return e
 	}
-	update := func(delta string, fn func(*pb.Run)) error {
+	update := func(delta string, fn func(*pb.Run), ui ...*pb.UIMessage) error {
 		_, err := s.change(ctx, u, r.RunId, delta, func(x *pb.Run, _ string) (bool, error) {
 			if x.State != "running" {
 				return false, conflict
@@ -123,12 +124,13 @@ func (s *engine) generate(ctx context.Context, u string, r *pb.Run) error {
 				fn(x)
 			}
 			return true, nil
-		})
+		}, ui...)
 		return err
 	}
 	var mu sync.Mutex
 	var approval *pb.Approval
 	toolStarts := map[string]time.Time{}
+	displayed := map[string]bool{}
 	var started time.Time
 	var call int
 	cfg := llmagent.Config{Name: a.Name, Model: llm, Instruction: a.instruction}
@@ -138,14 +140,14 @@ func (s *engine) generate(ctx context.Context, u string, r *pb.Run) error {
 		if approval != nil {
 			return nil, conflict
 		}
-		req.Contents = compact(req.Contents)
+		req.Contents = compact(req.Contents, s.cfg.Runtime.ContextTurns)
 		started = time.Now()
 		call++
 		return nil, nil
 	}}
 	if len(a.Tools) > 0 {
 		mc := privateClient()
-		mc.Transport = adapt(http.DefaultTransport, u, r.RunId)
+		mc.Transport = adapt(http.DefaultTransport, u, r.RunId, 0)
 		set, e := mcptoolset.New(mcptoolset.Config{Transport: &mcp.StreamableClientTransport{Endpoint: os.Getenv("AGENT_API") + "/internal/agent/mcp", HTTPClient: mc, DisableStandaloneSSE: true, MaxRetries: -1}})
 		if e != nil {
 			return e
@@ -173,6 +175,12 @@ func (s *engine) generate(ctx context.Context, u string, r *pb.Run) error {
 			if err == nil && output.Approval != nil && output.Approval.Id != "" && output.Approval.Digest != "" {
 				approval = output.Approval
 			}
+			// 每类工具只首次发布完整卡片，永不接受模型自填的指令或工具参数作为展示证据。
+			var messages []*pb.UIMessage
+			if err == nil && !displayed[t.Name()] {
+				messages = cardMessages(r, t.Name(), b)
+				displayed[t.Name()] = len(messages) > 0
+			}
 			return nil, update("", func(x *pb.Run) {
 				for _, v := range x.Tools {
 					if v.Name == t.Name() && v.State == "running" {
@@ -188,7 +196,7 @@ func (s *engine) generate(ctx context.Context, u string, r *pb.Run) error {
 					x.Approval = approval
 					x.State = "waiting"
 				}
-			})
+			}, messages...)
 		}}
 	}
 	ag, e := llmagent.New(cfg)
@@ -212,7 +220,7 @@ func (s *engine) generate(ctx context.Context, u string, r *pb.Run) error {
 		text.Reset()
 		return e
 	}
-	for ev, err := range run.Run(ctx, u, r.SessionId, genai.NewContentFromText(prompt, "user"), agent.RunConfig{StreamingMode: agent.StreamingModeSSE, MaxLLMCalls: 5}) {
+	for ev, err := range run.Run(ctx, u, r.SessionId, genai.NewContentFromText(prompt, "user"), agent.RunConfig{StreamingMode: agent.StreamingModeSSE, MaxLLMCalls: s.cfg.Runtime.MaxLLMCalls}) {
 		if err != nil {
 			return err
 		}

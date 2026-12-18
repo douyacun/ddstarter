@@ -18,7 +18,7 @@ func LockDecision(tx *gorm.DB, x *model.AdminAgentConfirmation) error {
 	return tx.Raw("SELECT committed,expires,payload FROM admin_agent_confirmation WHERE run_id=? AND actor=? AND approval=? AND digest=? FOR UPDATE", x.RunID, x.Actor, x.Approval, x.Digest).Row().Scan(&x.Committed, &x.Expires, &x.Payload)
 }
 
-// MarkDecision 修改已锁定的回执。调用方在同一事务内重建角色策略并提交。
+// MarkDecision 修改已锁定的回执。调用方在同一事务内更新角色绑定并提交。
 func MarkDecision(tx *gorm.DB, run string) error {
 	return tx.Exec("UPDATE admin_agent_confirmation SET committed=1 WHERE run_id=?", run).Error
 }

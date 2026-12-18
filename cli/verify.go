@@ -12,20 +12,14 @@ import (
 
 // verificationPlan 按已选应用生成串行检查计划。会员与助手是功能开关，不能作为独立应用执行。
 func verificationPlan(c config, o options) ([]task, error) {
-	selected := c.Targets
-	if o.targets != "" {
-		selected = strings.Split(o.targets, ",")
+	selected, err := applications(c, o.targets)
+	if err != nil {
+		return nil, err
 	}
 	var jobs []task
 	var protoTargets []string
-	for i, t := range selected {
-		dir, ok := directories[t]
-		if !ok && o.targets == "" {
-			continue
-		}
-		if !ok || !has(c, t) || slices.Contains(selected[:i], t) {
-			return nil, invalid("未选用或重复的验证目标 " + t)
-		}
+	for _, t := range selected {
+		dir := directories[t]
 		// 纯展示网站和离线端没有协议生成物，不能要求安装无关的生成器。
 		if t == "api" || t == "admin" || has(c, "member") && (t == "web" || t == "mobile") {
 			protoTargets = append(protoTargets, t)

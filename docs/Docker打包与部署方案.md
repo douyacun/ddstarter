@@ -29,7 +29,7 @@ CLI 1.3.0 和模板 1.2.1 已将 Dockerfile、忽略规则及选中端的部署�
 docker build -t ddstarter-api:local api_go
 docker build -t ddstarter-admin:local admin_react
 docker build --target static -t ddstarter-web:local web_nextjs
-docker build -t ddstarter-agent:0.2.1 agent_go
+docker build -t ddstarter-agent:0.4.0 agent_go
 ~~~
 
 会员网站需要项目配置 `web_nextjs/project.json` 中的 `member=true`。构建时改用以下命令，按实际地址设置站点源。静态和动态网站使用各自独立的发布标签，切换时更新 `WEB_IMAGE`。修改站点域名后应重建带有 canonical 地址的页面。
@@ -41,7 +41,7 @@ docker build --target ssr --build-arg SITE_URL=https://www.example.org \
 
 | 镜像 | 构建与运行 | 探针 |
 |---|---|---|
-| [API](../api_go/Dockerfile) | Go 1.24.13，Scratch 仅带静态程序、CA、公开配置样例和 Casbin 模型。默认运行 server，容器监听 :8080 | GET /livez 与 /readyz。就绪同时检查 MySQL、Redis，助手停机不影响结果 |
+| [API](../api_go/Dockerfile) | Go 1.24.13，Scratch 仅带静态程序、CA 和公开配置样例。默认运行 server，容器监听 :8080。升级前按[旧库升级](M2使用与迁移说明.md#旧库升级)核对授权 | GET /livez 与 /readyz。就绪同时检查 MySQL、Redis，助手停机不影响结果 |
 | [Agent](../agent_go/Dockerfile) | Go 1.27.5、Scratch、UID 65532。配置和技能只读挂载，附件使用独立卷 | 9081 端口用 h2c 接收同名探针，其他入口仅允许 gRPC。就绪检查专用 MySQL，实例锁连接丢失时退出重启 |
 | [管理端](../admin_react/Dockerfile) | Node 24、pnpm 10.11.0 锁文件构建，Nginx 非特权运行，支持管理路由刷新 | 容器内 8080 检查首页 |
 | [网站](../web_nextjs/Dockerfile) | static 使用 Nginx 提供 out 与 404.html，ssr 使用 Next.js standalone 和 .next/static，Node 用户运行 | 静态版检查入口文件，动态版访问首页。会员能力独立联调 |
@@ -66,7 +66,7 @@ docker compose config --services
 docker compose up -d --wait mysql redis agent-db
 ~~~
 
-**仅首次初始化专用新库**。为当前终端临时注入 `DDSTARTER_ADMIN_PASSWORD`，不要写入镜像或常驻容器。API 对非空库拒绝初始化。生成项目不复制引擎源码，使用发布包内的 agent-0.2.1.sql 代替下面的助手 SQL 路径。已存在数据库按 [M3](M3后台助手使用说明.md) 和 [M4](M4多端模板使用说明.md) 对应升级流程执行，禁止重复初始化业务库。
+**仅首次初始化专用新库**。为当前终端临时注入 `DDSTARTER_ADMIN_PASSWORD`，不要写入镜像或常驻容器。API 对非空库拒绝初始化。生成项目不复制引擎源码，使用发布包内的 agent-0.4.0.sql 代替下面的助手 SQL 路径。已存在数据库按 [M3](M3后台助手使用说明.md) 和 [M4](M4多端模板使用说明.md) 对应升级流程执行，禁止重复初始化业务库。
 
 ~~~sh
 docker compose run --rm --no-deps -e DDSTARTER_ADMIN_PASSWORD api init_db
@@ -89,7 +89,7 @@ sh scripts/release.sh check
 
 生产入口在主机反代或负载均衡终止 TLS，保留原始 Host、Origin 和路径，禁用 /api/ 的代理缓存、缓冲和自动重试。网关默认只绑定本机 127.0.0.1，外部负载均衡应通过受控的主机入口接入。域名配置仅填写主机名，SITE_URL 和外部 API 使用完整源。容器中的 localhost 指容器自身。Next.js 只对显式设置的 http://api:8080 放行 Compose 内网源。移动端、桌面端仍使用真实可达的 HTTPS 地址。
 
-助手使用 `agent/config.yaml` 和技能目录。仅引擎读取 DEEPSEEK_API_KEY，API 与引擎共用独立项目委托密钥。业务库、助手库、Redis、助手附件分别用 mysql_data、assistant_data、redis_data、assistant_files 卷。会员文件随业务库备份。停止写入后协调备份助手库和附件卷，恢复时核对文件与记录。只运行助手而 API 在宿主机时沿用 [独立助手编排](../deploy/agent.compose.yml)，同一助手库只能运行一份引擎。
+B31 动态界面需要匹配的 0.4.0 镜像，发布版 0.2.1 仅使用版本 1。启动前执行[离线配置检查](M3后台助手使用说明.md#4-运行配置与升级)。助手使用 `agent/config.yaml` 和技能目录。仅引擎读取 DEEPSEEK_API_KEY，API 与引擎共用独立项目委托密钥。业务库、助手库、Redis、助手附件分别用 mysql_data、assistant_data、redis_data、assistant_files 卷。会员文件随业务库备份。停止写入后协调备份助手库和附件卷，恢复时核对文件与记录。只运行助手而 API 在宿主机时沿用 [独立助手编排](../deploy/agent.compose.yml)，同一助手库只能运行一份引擎。
 
 ## 生产发布和回退
 

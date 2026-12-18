@@ -1099,7 +1099,9 @@ func (x *CreateRoleRequest) GetMenus() []*RoleMenu {
 // CreateRole 响应。
 type CreateRoleResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
+	// 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+	//
+	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
@@ -1135,6 +1137,7 @@ func (*CreateRoleResponse) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{12}
 }
 
+// Deprecated: Marked as deprecated in system/v1/system.proto.
 func (x *CreateRoleResponse) GetPolicyRefreshPending() bool {
 	if x != nil {
 		return x.PolicyRefreshPending
@@ -1254,7 +1257,9 @@ func (x *UpdateRoleRequest) GetVersion() string {
 // UpdateRole 响应。
 type UpdateRoleResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
+	// 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+	//
+	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
@@ -1290,6 +1295,7 @@ func (*UpdateRoleResponse) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{14}
 }
 
+// Deprecated: Marked as deprecated in system/v1/system.proto.
 func (x *UpdateRoleResponse) GetPolicyRefreshPending() bool {
 	if x != nil {
 		return x.PolicyRefreshPending
@@ -1346,7 +1352,9 @@ func (x *DeleteRoleRequest) GetId() int64 {
 // DeleteRole 响应。
 type DeleteRoleResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
+	// 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+	//
+	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
@@ -1382,6 +1390,7 @@ func (*DeleteRoleResponse) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{16}
 }
 
+// Deprecated: Marked as deprecated in system/v1/system.proto.
 func (x *DeleteRoleResponse) GetPolicyRefreshPending() bool {
 	if x != nil {
 		return x.PolicyRefreshPending
@@ -1730,7 +1739,9 @@ func (x *CreateMenuRequest) GetResources() []*MenuResource {
 // CreateMenu 响应。
 type CreateMenuResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
+	// 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+	//
+	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
@@ -1766,6 +1777,7 @@ func (*CreateMenuResponse) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{22}
 }
 
+// Deprecated: Marked as deprecated in system/v1/system.proto.
 func (x *CreateMenuResponse) GetPolicyRefreshPending() bool {
 	if x != nil {
 		return x.PolicyRefreshPending
@@ -1912,7 +1924,9 @@ func (x *UpdateMenuRequest) GetId() int64 {
 // UpdateMenu 响应。
 type UpdateMenuResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
+	// 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+	//
+	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
@@ -1948,6 +1962,7 @@ func (*UpdateMenuResponse) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{24}
 }
 
+// Deprecated: Marked as deprecated in system/v1/system.proto.
 func (x *UpdateMenuResponse) GetPolicyRefreshPending() bool {
 	if x != nil {
 		return x.PolicyRefreshPending
@@ -2004,7 +2019,9 @@ func (x *DeleteMenuRequest) GetId() int64 {
 // DeleteMenu 响应。
 type DeleteMenuResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
+	// 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+	//
+	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
@@ -2040,6 +2057,7 @@ func (*DeleteMenuResponse) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{26}
 }
 
+// Deprecated: Marked as deprecated in system/v1/system.proto.
 func (x *DeleteMenuResponse) GetPolicyRefreshPending() bool {
 	if x != nil {
 		return x.PolicyRefreshPending
@@ -2388,7 +2406,9 @@ func (x *CreateUserRequest) GetPassword() string {
 // CreateUser 响应。
 type CreateUserResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
+	// 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+	//
+	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
@@ -2424,6 +2444,7 @@ func (*CreateUserResponse) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{32}
 }
 
+// Deprecated: Marked as deprecated in system/v1/system.proto.
 func (x *CreateUserResponse) GetPolicyRefreshPending() bool {
 	if x != nil {
 		return x.PolicyRefreshPending
@@ -2552,7 +2573,9 @@ func (x *UpdateUserRequest) GetId() int64 {
 // UpdateUser 响应。
 type UpdateUserResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
+	// 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+	//
+	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
@@ -2588,6 +2611,7 @@ func (*UpdateUserResponse) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{34}
 }
 
+// Deprecated: Marked as deprecated in system/v1/system.proto.
 func (x *UpdateUserResponse) GetPolicyRefreshPending() bool {
 	if x != nil {
 		return x.PolicyRefreshPending
@@ -2644,7 +2668,9 @@ func (x *DeleteUserRequest) GetId() int64 {
 // DeleteUser 响应。
 type DeleteUserResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 为真表示写入已提交但兼容策略刷新失败，禁止重复提交。
+	// 已弃用，保留字段编号兼容旧客户端。权限随事务提交生效，此值恒为 false。
+	//
+	// Deprecated: Marked as deprecated in system/v1/system.proto.
 	PolicyRefreshPending bool `protobuf:"varint,1,opt,name=policy_refresh_pending,json=policyRefreshPending,proto3" json:"policy_refresh_pending,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
@@ -2680,6 +2706,7 @@ func (*DeleteUserResponse) Descriptor() ([]byte, []int) {
 	return file_system_v1_system_proto_rawDescGZIP(), []int{36}
 }
 
+// Deprecated: Marked as deprecated in system/v1/system.proto.
 func (x *DeleteUserResponse) GetPolicyRefreshPending() bool {
 	if x != nil {
 		return x.PolicyRefreshPending
@@ -3544,9 +3571,9 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x1a\n" +
 	"\bsequence\x18\x04 \x01(\x03R\bsequence\x12\x16\n" +
 	"\x06status\x18\x05 \x01(\x05R\x06status\x12)\n" +
-	"\x05menus\x18\x06 \x03(\v2\x13.system.v1.RoleMenuR\x05menus\"J\n" +
-	"\x12CreateRoleResponse\x124\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bR\x14policyRefreshPending\"\xe6\x01\n" +
+	"\x05menus\x18\x06 \x03(\v2\x13.system.v1.RoleMenuR\x05menus\"N\n" +
+	"\x12CreateRoleResponse\x128\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"\xe6\x01\n" +
 	"\x11UpdateRoleRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -3555,13 +3582,13 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\x06status\x18\x05 \x01(\x05R\x06status\x12)\n" +
 	"\x05menus\x18\x06 \x03(\v2\x13.system.v1.RoleMenuR\x05menus\x12\x0e\n" +
 	"\x02id\x18\v \x01(\x03R\x02id\x12\x18\n" +
-	"\aversion\x18\x0e \x01(\tR\aversion\"J\n" +
-	"\x12UpdateRoleResponse\x124\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bR\x14policyRefreshPending\"#\n" +
+	"\aversion\x18\x0e \x01(\tR\aversion\"N\n" +
+	"\x12UpdateRoleResponse\x128\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"#\n" +
 	"\x11DeleteRoleRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"J\n" +
-	"\x12DeleteRoleResponse\x124\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bR\x14policyRefreshPending\"g\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\"N\n" +
+	"\x12DeleteRoleResponse\x128\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"g\n" +
 	"\x10ListMenusRequest\x12\x1b\n" +
 	"\x06status\x18\x01 \x01(\x05H\x00R\x06status\x88\x01\x01\x12\x10\n" +
 	"\x03ids\x18\x02 \x03(\x03R\x03ids\x12\x19\n" +
@@ -3586,9 +3613,9 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\vparent_path\x18\t \x01(\tR\n" +
 	"parentPath\x125\n" +
 	"\tresources\x18\n" +
-	" \x03(\v2\x17.system.v1.MenuResourceR\tresources\"J\n" +
-	"\x12CreateMenuResponse\x124\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bR\x14policyRefreshPending\"\xbe\x02\n" +
+	" \x03(\v2\x17.system.v1.MenuResourceR\tresources\"N\n" +
+	"\x12CreateMenuResponse\x128\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"\xbe\x02\n" +
 	"\x11UpdateMenuRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -3602,13 +3629,13 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"parentPath\x125\n" +
 	"\tresources\x18\n" +
 	" \x03(\v2\x17.system.v1.MenuResourceR\tresources\x12\x0e\n" +
-	"\x02id\x18\v \x01(\x03R\x02id\"J\n" +
-	"\x12UpdateMenuResponse\x124\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bR\x14policyRefreshPending\"#\n" +
+	"\x02id\x18\v \x01(\x03R\x02id\"N\n" +
+	"\x12UpdateMenuResponse\x128\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"#\n" +
 	"\x11DeleteMenuRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"J\n" +
-	"\x12DeleteMenuResponse\x124\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bR\x14policyRefreshPending\"\xa1\x01\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\"N\n" +
+	"\x12DeleteMenuResponse\x128\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"\xa1\x01\n" +
 	"\x10ListUsersRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
@@ -3631,9 +3658,9 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\x06remark\x18\x05 \x01(\tR\x06remark\x12\x16\n" +
 	"\x06status\x18\x06 \x01(\x05R\x06status\x12)\n" +
 	"\x05roles\x18\a \x03(\v2\x13.system.v1.UserRoleR\x05roles\x12\x1a\n" +
-	"\bpassword\x18\b \x01(\tR\bpassword\"J\n" +
-	"\x12CreateUserResponse\x124\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bR\x14policyRefreshPending\"\xf6\x01\n" +
+	"\bpassword\x18\b \x01(\tR\bpassword\"N\n" +
+	"\x12CreateUserResponse\x128\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"\xf6\x01\n" +
 	"\x11UpdateUserRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -3643,13 +3670,13 @@ const file_system_v1_system_proto_rawDesc = "" +
 	"\x06status\x18\x06 \x01(\x05R\x06status\x12)\n" +
 	"\x05roles\x18\a \x03(\v2\x13.system.v1.UserRoleR\x05roles\x12\x1a\n" +
 	"\bpassword\x18\b \x01(\tR\bpassword\x12\x0e\n" +
-	"\x02id\x18\v \x01(\x03R\x02id\"J\n" +
-	"\x12UpdateUserResponse\x124\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bR\x14policyRefreshPending\"#\n" +
+	"\x02id\x18\v \x01(\x03R\x02id\"N\n" +
+	"\x12UpdateUserResponse\x128\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"#\n" +
 	"\x11DeleteUserRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"J\n" +
-	"\x12DeleteUserResponse\x124\n" +
-	"\x16policy_refresh_pending\x18\x01 \x01(\bR\x14policyRefreshPending\"\x88\x01\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\"N\n" +
+	"\x12DeleteUserResponse\x128\n" +
+	"\x16policy_refresh_pending\x18\x01 \x01(\bB\x02\x18\x01R\x14policyRefreshPending\"\x88\x01\n" +
 	"\fLoginRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x1d\n" +

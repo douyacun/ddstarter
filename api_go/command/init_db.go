@@ -7,11 +7,9 @@ import (
 	"strings"
 
 	"ddstarter/api_go/internal/cli"
-	"ddstarter/api_go/internal/dao"
 	"ddstarter/api_go/internal/utils/sensitive"
 	"ddstarter/api_go/scripts"
 
-	gormadapter "github.com/casbin/gorm-adapter/v3"
 	"github.com/spf13/cobra"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -65,9 +63,6 @@ func initializeDB(db *gorm.DB, password string) error {
 	if err := execScript(db, scripts.Schema); err != nil {
 		return fmt.Errorf("建表失败，请检查已创建的表: %w", err)
 	}
-	if _, err := gormadapter.NewAdapterByDB(db); err != nil {
-		return fmt.Errorf("创建 Casbin 策略表失败: %w", err)
-	}
 	// 不将带密码摘要的 SQL 写入调试日志。
 	err = db.Session(&gorm.Session{Logger: logger.Discard}).Transaction(func(tx *gorm.DB) error {
 		if err := execScript(tx, scripts.Seed); err != nil {
@@ -76,13 +71,7 @@ func initializeDB(db *gorm.DB, password string) error {
 		if err := tx.Exec("INSERT INTO admin_user (id,username,name,password,status,is_admin) VALUES (1,'admin','admin',?,1,1)", hash).Error; err != nil {
 			return err
 		}
-		if err := tx.Exec("INSERT INTO admin_user_role (user_id,role_id) VALUES (1,1)").Error; err != nil {
-			return err
-		}
-		if err := tx.Exec("INSERT INTO casbin_rule(ptype,v0,v1,v2,v3,v4,v5) VALUES ('g','1','1','','','','')").Error; err != nil {
-			return err
-		}
-		return dao.RebuildRolePolicies(tx, 1)
+		return tx.Exec("INSERT INTO admin_user_role (user_id,role_id) VALUES (1,1)").Error
 	})
 	if err != nil {
 		return fmt.Errorf("基础数据事务失败，请检查已创建的表: %w", err)

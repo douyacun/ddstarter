@@ -38,10 +38,10 @@ func checkLogin(t *testing.T, db *gorm.DB, password, port string) {
 		}
 	}
 	oldApp, oldDB, oldRedis, oldLogger := config.App, cli.CfDb, cli.RedisClient, cli.Logger
-	oldJWT, oldEnforcer := middleware.AuthMiddleware, middleware.Enforcer
+	oldJWT := middleware.AuthMiddleware
 	t.Cleanup(func() {
 		config.App, cli.CfDb, cli.RedisClient, cli.Logger = oldApp, oldDB, oldRedis, oldLogger
-		middleware.AuthMiddleware, middleware.Enforcer = oldJWT, oldEnforcer
+		middleware.AuthMiddleware = oldJWT
 	})
 	t.Setenv("DDSTARTER_ENV", "test")
 	t.Setenv("DDSTARTER_MIDDLEWARE_JWT_KEY", rand.Text()+rand.Text())
@@ -54,7 +54,6 @@ func checkLogin(t *testing.T, db *gorm.DB, password, port string) {
 	t.Cleanup(func() { cli.RedisClient.Close() })
 	must(cli.RedisClient.Ping(t.Context()).Err())
 	middleware.NewJwtMiddleware()
-	must(middleware.InitCasbin())
 	h := server.New()
 	internal.Register(h)
 	store := captcha.NewMemoryStore(10, time.Minute)

@@ -2,27 +2,29 @@
 
 用一条命令创建独立业务项目。可以从 Go API 和管理后台开始，按需加入官网、移动端、桌面端、会员和 AI 助手。每个项目都有自己的源码、依赖锁、开发指南和验证命令。
 
-**当前发行版**　[CLI 1.3.1](docs/releases/1.3.1/README.md) · [模板 1.2.1 与 Agent 0.2.1](docs/releases/1.2.1/README.md) · schema 1
+**当前发行版**　[CLI 1.4.1](docs/releases/1.4.1/README.md) · [模板 1.4.1 与 Agent 0.4.0](docs/releases/1.4.1/README.md) · schema 1
 
-[安装](#安装) · [快速开始](#快速开始) · [选择项目组合](#选择项目组合) · [启动后端和管理后台](#启动后端和管理后台) · [增补客户端](#增补客户端) · [用-codex-开发](#用-codex-开发) · [命令速查](#命令速查) · [Docker 部署](#docker-部署) · [常见问题](#常见问题) · [专题文档](#专题文档)
+[安装](#安装) · [快速开始](#快速开始) · [向导](#交互菜单) · [项目预设](#项目预设) · [个人配置](#个人配置) · [选择项目组合](#选择项目组合) · [启动后端和管理后台](#启动后端和管理后台) · [增补客户端](#增补客户端) · [用-codex-开发](#用-codex-开发) · [命令速查](#命令速查) · [Docker 部署](#docker-部署) · [常见问题](#常见问题) · [专题文档](#专题文档)
 
 ## 安装
 
-已安装的用户先执行 `ddstarter version`。下文使用 **1.3.1**，旧版 1.2.2 缺少 `verify` 和 `gen model --check`。
+本版包含交互向导、项目初始化、轻量 RBAC 和多端助手。后台角色卡片与会员文本工作台分别按需启用，见[后台助手](docs/M3后台助手使用说明.md)和[会员工作台](docs/M4多端模板使用说明.md)。升级前核对[兼容性与回退](docs/releases/1.4.1/README.md#版本切换和回退)。
+
+已安装的用户先执行 `ddstarter version`。下文使用 **1.4.1**，旧版 1.2.2 缺少 `verify` 和 `gen model --check`。
 
 安装器支持 macOS ARM64、Linux AMD64 和 Linux ARM64。需要 Codeup SSH 读权限、Git、tar、Go 1.27.5，以及 shasum 或 sha256sum。安装器从固定标签取源码，在本机编译并校验 SHA-256。
 
-- **没有克隆仓库**　按[免克隆安装步骤](docs/releases/1.3.1/README.md#首次安装)下载并校验安装器。
+- **没有克隆仓库**　按[免克隆安装步骤](docs/releases/1.4.1/README.md#首次安装)下载并校验安装器。
 - **已有本仓库源码**　在 DDStarter 仓库根目录执行以下命令。
 
 ```sh
 sh scripts/install.sh
 export PATH="$HOME/.local/bin:$PATH"
 ddstarter version
-ddstarter doctor --template-version 1.2.1
+ddstarter doctor --template-version 1.4.1
 ```
 
-安装器不会修改 shell 配置。新终端找不到命令时，将上述 `export PATH` 加入自己的 shell 配置。切换版本、离线回退见[安装与分发](docs/releases/1.3.1/README.md#版本切换和回退)。
+安装器不会修改 shell 配置。新终端找不到命令时，将上述 `export PATH` 加入自己的 shell 配置。切换版本、离线回退见[安装与分发](docs/releases/1.4.1/README.md#版本切换和回退)。
 
 ## 快速开始
 
@@ -56,6 +58,60 @@ ddstarter verify --dry-run
 | `deploy/` | 按选项提供的 Compose、网关和发布配置 |
 
 除特别说明外，下面的开发、检查和构建命令都在**生成项目根目录**执行，也就是包含 `ddstarter.yaml` 的目录。创建项目不会安装依赖、初始化数据库或推送远端。
+
+### 交互菜单
+
+安装正式版后，在项目父目录运行向导。无需克隆模板仓库。
+
+```sh
+ddstarter create
+```
+
+- **应用和功能、移动平台**支持多选。用 ↑ ↓ 移动，空格勾选或取消，回车确认。默认勾选 API 和管理后台。要加上网站，按两次 ↓，按空格，再按回车。
+- **Git 布局、部署配置**为单选。用 ↑ ↓ 选中后按回车。菜单中按 q 或 Ctrl+C 取消创建。
+- 如果终端过窄、不支持光标移动或找不到系统 `stty`，按显示的编号选择。例如在应用菜单输入 `1,2,3` 选择 API、后台和网站。自动化脚本仍可使用 `--targets api,admin,web`。
+
+向导从官方固定模板、本地目录和自建 HTTPS 模板中选择来源。自建模板需要匹配的 ZIP 摘要。项目 ID、名称和地址在输入时检查。功能缺少前置应用时，向导会提示重新选择。
+
+- 方向键菜单按 b 返回、q 取消。文本输入框用 `:back` 和 `:q`。设置 `NO_COLOR=1` 可关闭颜色。
+- 确认前先查看配置摘要。选择“查看文件清单”展开路径，“返回修改”保留已填选项。重新确认前会按最新选择计算文件计划。
+- 创建完成后，按终端提示安装已选端依赖并初始化项目。向导不会自行安装依赖或迁移数据库。
+
+### 项目预设
+
+在菜单选择预设后，仍可勾选具体应用。脚本使用 `--preset`，与 `--targets` 和 `--config` 互斥。自定义脚本组合直接使用 `--targets`。
+
+| 预设 | 名称 | 初始选择 |
+| --- | --- | --- |
+| `management` | 管理系统 | api,admin |
+| `ai` | AI 应用 | api,admin,agent |
+| `site` | 企业官网 | web |
+| `saas` | SaaS 平台 | api,admin,web,member |
+| `app` | 移动应用 | api,admin,mobile,member，默认微信 |
+| `tool` | 桌面工具 | desktop |
+| `all` | 全端项目 | 全部应用、功能及三个移动平台 |
+| `custom` | 自定义 | 保留当前勾选，初始为 api,admin |
+
+```sh
+ddstarter create mall --preset management --module example.com/mall --dry-run
+ddstarter create field --preset app --platforms android,ios --module example.com/field --dry-run
+```
+
+### 个人配置
+
+在任意目录执行。以下命令会保存个人偏好，示例域名请换成自己的模块前缀。
+
+```sh
+ddstarter config set modulePrefix example.com/team
+ddstarter config set git mono
+ddstarter config set deploy docker
+ddstarter config set templateSource codeup
+ddstarter config list
+```
+
+此时创建 `mall` 的默认模块前缀为 `example.com/team/mall`。可用 `ddstarter config reset git` 清除单项，或用 `ddstarter config reset` 清除全部个人偏好。配置存放在 `~/.ddstarter/config.yaml`，使用 JSON 形式的 YAML。仅保存上述偏好及 `packageManager`，目前只支持 pnpm。模板来源也可填写本地绝对目录。不要放入凭据。
+
+显式命令行参数优先。使用 `--config` 创建时不加载个人偏好。增补沿用原模板，不能用个人配置替换既有项目的服务地址或模块路径。
 
 ## 选择项目组合
 
@@ -103,6 +159,37 @@ ddstarter create studio --name 工作台 --module example.com/studio \
 ## 启动后端和管理后台
 
 以下以 `mall/` 为例。准备 Go 1.24.13、MySQL 8+、Redis、Node.js 24 和 pnpm 10.11.0。安装 CLI 和运行 API 使用不同的 Go 工具链。前端仅在所选应用目录安装依赖。
+
+### 一键初始化
+
+在生成的项目根目录预览并执行初始化。也可以使用下方手动步骤。
+
+```sh
+ddstarter info --json
+ddstarter doctor
+ddstarter setup --infra --init-db --dry-run
+```
+
+首次使用独立 Docker 开发库时，在 zsh 中执行下列命令。先确认 Docker 已启动、项目 ID 独立、端口 13306 和 16379 空闲。成功后直接进入启动步骤，跳过下面的手动配置和建库。
+
+```zsh
+(
+  read -rs 'DDSTARTER_ADMIN_PASSWORD?初始管理员密码（最多 72 字节） '
+  echo
+  DDSTARTER_ADMIN_PASSWORD="$DDSTARTER_ADMIN_PASSWORD" ddstarter setup --infra --init-db --yes
+)
+```
+
+| 选项 | 用途 |
+| --- | --- |
+| `setup --yes` | 默认只恢复依赖。API 使用 Go 模块下载和校验，前端使用 pnpm 冻结锁文件，桌面端另用 Cargo 按当前主机目标锁定下载 |
+| `--targets api,admin` | 限定已生成应用，可选 api、admin、web、mobile、desktop。member、agent 随应用生效 |
+| `--infra` | 仅 Docker 项目。按缺失情况创建 `deploy/.env` 和 `api_go/config/config.yml`，文件权限为 0600，启动开发 MySQL 和 Redis 并等待健康。已有配置保留，不重建已有容器 |
+| `--init-db` | 调用 API 的 `init_db` 创建基础表和管理员 admin。非空库返回冲突。单独使用前核对 API 配置和环境变量指向的库 |
+| `--skip-deps` | 已安装依赖时跳过下载，配合 `--infra` 或 `--init-db` |
+| `--dry-run`、`--yes` | 前者只列计划，后者执行。加 `--json` 获取结构化结果 |
+
+与 `--infra` 同时建库时，CLI 要求 API 配置与本地服务一致，隔离终端里的 MySQL 和 Redis 连接变量。已有自定义配置时，先核对连接，再单独使用 `setup --skip-deps --init-db --yes`。建库中途失败可能保留部分表，需排查后再操作。后续启动数据服务只用 `ddstarter setup --skip-deps --infra --yes`。Agent 引擎、独立库和模型凭据另行配置。
 
 ### 1. 配置本地环境
 
@@ -162,6 +249,8 @@ DDSTARTER_SERVER_ADDR=127.0.0.1:8180 DDSTARTER_API_URL=http://127.0.0.1:8180 POR
 
 ## 增补客户端
 
+在生成项目根直接执行 `ddstarter add`，已安装项单独列出，菜单只允许增补。已包含移动端时可再次选择 mobile 添加未安装的平台。确认前可查看受影响的文件，取消不会修改项目。本地模板项目需要指定原模板目录。
+
 在已有项目中先预览再写入。例如为 `mall` 加入官网，再分两次加入移动平台。
 
 ```sh
@@ -187,7 +276,9 @@ ddstarter check
 | 命令 | 用途 |
 | --- | --- |
 | `ddstarter --help` / `ddstarter version` | 查看命令和版本 |
-| `ddstarter doctor --targets api,admin` | 检查模板和目标工具 |
+| `ddstarter doctor --targets api,admin` | 检查模板或本地项目与工具版本 |
+| `ddstarter info`、`ddstarter setup --dry-run` | 查看项目声明、预览依赖安装 |
+| `ddstarter help self`、`ddstarter help completion` | 查看 CLI 升级、回退和补全 |
 | `ddstarter check` | 检查当前项目声明和目录结构 |
 | `ddstarter dev --targets api,admin` | 启动指定应用 |
 | `ddstarter build --targets api,admin` | 构建指定应用 |
@@ -216,6 +307,33 @@ ddstarter gen model
 `verify` 会按端运行协议检查、测试、类型检查或构建。它不会自动安装依赖、修复过期生成物或部署。
 
 API 集成测试需要独立空库 `ddstarter_init_test`、`prime_role_test` 及专用 Redis。分别配置 `DDSTARTER_INIT_TEST_DSN`、`PRIME_ROLE_TEST_DSN` 和 `DDSTARTER_TEST_REDIS_PORT`。测试会写入数据，不能使用业务库。检查 JSON 中的 `missingIntegration`，缺少配置时即使命令成功，集成覆盖仍不完整。
+
+## CLI 升级、回退和补全
+
+首次安装按[安装指南](docs/releases/1.4.1/README.md)操作。自升级管理安装器创建的链接，默认前缀为 `~/.local`，自定义目录需传 `--prefix 绝对路径`。项目文件、模板及应用部署不随 CLI 切换。
+
+先从可信发行清单核对版本和当前系统、架构对应的**二进制** SHA-256，分别设置 `CLI_VERSION`、`CLI_SHA256`。默认通过 Git SSH 获取 Codeup 的 `cli/v版本号` 标签，使用发行指定的 Go 工具链构建。可用 `--binary 文件路径` 指定本地发行文件，或用 `--offline` 仅切换到已安装版本。
+
+```sh
+ddstarter self upgrade --version "$CLI_VERSION" --sha256 "$CLI_SHA256" --dry-run
+ddstarter self upgrade --version "$CLI_VERSION" --sha256 "$CLI_SHA256" --yes
+ddstarter version
+```
+
+回退先执行 `ddstarter self rollback --dry-run`，核对版本后执行 `ddstarter self rollback --yes`。旧安装器只有版本记录时，需额外提供 `--sha256` 指定回退版本摘要。若已切到缺少 self 的旧版本，可从新版二进制的绝对路径再次运行回退。
+
+补全脚本只输出到终端。按当前 Shell 选择一组命令，需长期生效可将对应命令加入个人启动文件。
+
+```sh
+# Bash
+source <(ddstarter completion bash)
+
+# Zsh，已有 compinit 时只需第二行
+autoload -Uz compinit && compinit
+source <(ddstarter completion zsh)
+```
+
+输入 `ddstarter create --preset ` 或 `ddstarter setup --targets api,` 后按 Tab 查看候选项。
 
 ## Docker 部署
 
@@ -253,22 +371,22 @@ ddstarter deploy --env local --version v1 --dry-run
 ## 常见问题
 
 **为什么新项目没有维护分支的最新改动？**
-CLI 和模板分别发布。CLI 1.3.1 默认下载模板 1.2.1。当前维护分支支持仅登录的纯 RPC，固定模板仍沿用原有路由映射要求。需要该能力时用本地模板创建。
+CLI 和模板独立锁版，新项目默认使用模板 1.4.1。可选旧模板 `--template-version 1.2.1`，补端沿用项目声明。升级 CLI 不自动迁移已有项目。
 
 **为什么离线创建失败？**
-首次联网运行 `ddstarter doctor --template-version 1.2.1` 缓存发行模板，再在创建或增补时指定 `--offline`。预览不会填充缓存，Go、pnpm 和 Rust 依赖也需要分别准备。
+首次联网运行 `ddstarter doctor --template-version 1.4.1` 缓存发行模板，再在创建或增补时指定 `--offline`。预览不会填充缓存，Go、pnpm 和 Rust 依赖也需要分别准备。
 
 **为什么助手入口不可用？**
 `agent` 只选择相关能力。还需启动独立引擎，配置 API 到引擎的内网地址和共享认证，核对登录身份与角色。会员侧另需启用会员助手开关并授予账号权限。
 
 **如何回退 CLI？**
-在包含 1.3.1 安装器的模板仓根目录执行 `sh scripts/install.sh --rollback`。需要本机已有上一个成功安装的版本。回退 CLI 不会修改业务项目或数据库。
+在包含 1.4.1 安装器的模板仓根目录执行 `sh scripts/install.sh --rollback`。需要本机已有上一个成功安装的版本。回退 CLI 不会修改业务项目或数据库。
 
 ## 专题文档
 
 | 任务 | 详细说明 |
 | --- | --- |
-| 安装与项目管理 | [发行安装指南](docs/releases/1.3.1/README.md) · [CLI 使用说明](docs/CLI使用说明.md) · [多端使用说明](docs/M4多端模板使用说明.md) |
+| 安装与项目管理 | [发行安装指南](docs/releases/1.4.1/README.md) · [CLI 使用说明](docs/CLI使用说明.md) · [多端使用说明](docs/M4多端模板使用说明.md) |
 | 接口与权限 | [后端启动](docs/后端模板使用说明.md) · [协议迁移](docs/M2使用与迁移说明.md) · [权限设计](docs/ConnectRPC权限设计.md) |
 | AI 助手 | [Agent 架构](docs/Agent架构与实施方案.md) · [后台接入](docs/M3后台助手使用说明.md) |
 | 客户端 | [网站](docs/网站模板架构与实施方案.md) · [统一移动端](docs/统一移动端模板架构与实施方案.md) · [桌面工具](docs/Tauri桌面工具模板架构与实施方案.md) |

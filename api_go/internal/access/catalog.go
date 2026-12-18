@@ -31,7 +31,7 @@ var code = regexp.MustCompile("^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$")
 
 // register 注册单个方法，缺失访问模式或重复路由时拒绝建立目录。
 func (c Catalog) register(name string, a *common.Access) error {
-	// 仅登录型 RPC 可以不提供 REST 别名。按权限编码授权的操作还需兼容旧策略和路由资源映射。
+	// 仅登录型 RPC 可以不提供 REST 别名。按权限编码授权的操作还需使用路由资源映射。
 	if a == nil {
 		return fmt.Errorf("%s 缺少授权声明", name)
 	}
