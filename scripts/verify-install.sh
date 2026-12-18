@@ -7,7 +7,7 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/ddstarter-verify.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 cd "$tmp"
-git archive --remote="$repo" refs/tags/cli/v1.5.0 scripts/install.sh >installer.tar
+git archive --remote="$repo" refs/tags/cli/v1.5.1 scripts/install.sh >installer.tar
 tar -xf installer.tar scripts/install.sh
 cmp scripts/install.sh "$base/scripts/install.sh"
 prefix="$tmp/test prefix"
@@ -18,7 +18,7 @@ reject() {
 # 先做无缓存安装，再切换两个真实版本，确认重复安装不会覆盖回退记录。
 install_cli
 cli="$prefix/bin/ddstarter"
-"$cli" version | grep -F 'ddstarter 1.5.0 '
+"$cli" version | grep -F 'ddstarter 1.5.1 '
 # 确认安装入口指向新版，并且两种帮助调用均不触发交互或模板下载。
 "$cli" help create >help.txt
 "$cli" create --help >create-help.txt
@@ -30,15 +30,15 @@ install_cli --version 1.4.1
 install_cli --offline --version 1.4.1
 "$cli" version | grep -F 'ddstarter 1.4.1 '
 install_cli --rollback
-"$cli" version | grep -F 'ddstarter 1.5.0 '
+"$cli" version | grep -F 'ddstarter 1.5.1 '
 printf 'bad' >>"$prefix/lib/ddstarter/1.4.1/ddstarter"
 reject install_cli --rollback
-"$cli" version | grep -F 'ddstarter 1.5.0 '
+"$cli" version | grep -F 'ddstarter 1.5.1 '
 
 # 首次预览不写缓存。实际生成后切断 Git 网络，校验缓存创建、补端和摘要拒绝。
 export HOME="$tmp/home"
 mkdir "$HOME"
-sha=$(awk '$2=="template-1.5.0.zip"{print $1}' "$base/docs/releases/1.5.0/SHA256SUMS")
+sha=$(awk '$2=="template-1.5.1.zip"{print $1}' "$base/docs/releases/1.5.1/SHA256SUMS")
 cache=$HOME/.ddstarter/cache/templates/$sha.zip
 reject "$cli" doctor --offline
 reject "$cli" create nope --targets web --template-version 9.9.9 --yes
@@ -47,7 +47,7 @@ test ! -e nope
 "$cli" create sample --module example.org/sample --git none --dry-run --json >preview.json
 test ! -e sample
 test ! -e "$cache"
-"$cli" create sample --module example.org/sample --git none --template-version 1.5.0 --yes
+"$cli" create sample --module example.org/sample --git none --template-version 1.5.1 --yes
 test -f sample/api_go/AGENTS.md
 test -f sample/proto/mcp/v1/role_tools.proto
 test -f sample/admin_react/AGENTS.md
@@ -55,7 +55,7 @@ test -f "$cache"
 grep -Fq "$sha" sample/ddstarter.yaml
 (
   export GIT_SSH_COMMAND=false
-  (cd sample && "$cli" add web --offline --yes && "$cli" check && "$cli" verify --dry-run --json)
+  (cd sample && "$cli" add web,agent --offline --yes && test -f agent_go/go.mod && test -f agent_go/internal/app/engine.go && "$cli" check && "$cli" verify --dry-run --json)
   "$cli" create cached --targets web --git none --yes
   echo invalid >"$cache"
   reject "$cli" create broken --targets web --offline --git none --yes
@@ -63,6 +63,11 @@ grep -Fq "$sha" sample/ddstarter.yaml
 )
 "$cli" doctor --targets api
 "$cli" doctor --targets api --offline
+"$cli" doctor --template-version 1.5.0
+"$cli" create configonly --targets api,admin,agent --offline --template-version 1.5.0 --module example.org/configonly --git none --yes
+test -f configonly/agent_go/config/config.yaml
+test ! -e configonly/agent_go/go.mod
+(cd configonly && "$cli" add web --offline --yes && "$cli" check)
 "$cli" doctor --template-version 1.4.1
 "$cli" create prior --offline --template-version 1.4.1 --module example.org/prior --git none --yes
 test ! -e prior/api_go/AGENTS.md

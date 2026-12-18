@@ -101,7 +101,12 @@ func containerCommand(cmd string, args []string, r *result) error {
 	if e != nil {
 		return e
 	}
-	if _, e = read(".", "deploy/compose.yml"); e != nil {
+	compose := "deploy/compose.yml"
+	// 仅外部 API 加移动或桌面助手时，没有网关和整套服务编排。
+	if build && agentSource(c) && !include(c, compose) {
+		compose = "deploy/agent.compose.yml"
+	}
+	if _, e = read(".", compose); e != nil {
 		return invalid("未找到部署配置")
 	}
 	if build {
@@ -122,7 +127,7 @@ type imageJob struct {
 func imageJobs(c config, root bool, o containerOptions) ([]imageJob, error) {
 	names := []string{}
 	for _, n := range []string{"api", "admin", "web", "agent"} {
-		if has(c, n) && (n != "agent" || root) {
+		if has(c, n) && (n != "agent" || root || agentSource(c)) {
 			names = append(names, n)
 		}
 	}

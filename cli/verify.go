@@ -10,7 +10,7 @@ import (
 	"syscall"
 )
 
-// verificationPlan 按已选应用生成串行检查计划。会员与助手是功能开关，不能作为独立应用执行。
+// verificationPlan 按已选应用生成串行检查计划。带源码的 Agent 使用独立 Go 模块。
 func verificationPlan(c config, o options) ([]task, error) {
 	selected, err := applications(c, o.targets)
 	if err != nil {
@@ -19,14 +19,16 @@ func verificationPlan(c config, o options) ([]task, error) {
 	var jobs []task
 	var protoTargets []string
 	for _, t := range selected {
-		dir := directories[t]
+		dir := appDir(c, t)
 		// 纯展示网站和离线端没有协议生成物，不能要求安装无关的生成器。
-		if t == "api" || t == "admin" || has(c, "member") && (t == "web" || t == "mobile") {
+		// API 的生成计划已包含引擎，单独验证助手时才追加目标。
+		checkAgent := t == "agent" && !slices.Contains(selected, "api")
+		if checkAgent || t == "api" || t == "admin" || has(c, "member") && (t == "web" || t == "mobile") {
 			protoTargets = append(protoTargets, t)
 		}
 		add := func(s string) { jobs = append(jobs, task{t, dir, strings.Fields(s)}) }
 		switch t {
-		case "api":
+		case "api", "agent":
 			add("go test -count=1 ./...")
 			add("go vet ./...")
 			add("go build ./...")
@@ -81,6 +83,9 @@ func verify(c config, o options, r *result) error {
 		if o.dry {
 			r.Changes = append(r.Changes, label)
 			continue
+		}
+		if j.label == "agent" && j.args[1] == "test" && os.Getenv("AGENT_TEST_DSN") == "" {
+			r.MissingIntegration = append(r.MissingIntegration, "AGENT_TEST_DSN")
 		}
 		if j.label == "api" && j.args[1] == "test" {
 			r.recordIntegration()

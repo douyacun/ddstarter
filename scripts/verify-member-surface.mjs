@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const raw = readFileSync(
-  new URL('../docs/examples/member-text-v0.9.jsonl', import.meta.url),
+  new URL('../agent_go/internal/app/testdata/member-text-v0.9.jsonl', import.meta.url),
   'utf8'
 )
   .trim()

@@ -88,7 +88,7 @@ func TestTreeExecution(t *testing.T) {
 		budget int
 	}{{"transfer", false, 5}, {"tool", true, 5}, {"limit", true, 1}} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := testEngine(t)
+			s := testEngine(t, "")
 			file, _ := treeFixture(t, tc.asTool)
 			if err := s.cfg.Load(file); err != nil {
 				t.Fatal(err)

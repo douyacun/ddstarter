@@ -23,7 +23,13 @@ func TestTemplateBoundary(t *testing.T) {
 		for _, part := range strings.Split(p, "/") {
 			switch part {
 			case "agent_go":
-				if !bundleFile(p) && p != "agent_go/AGENTS.md" {
+				rel := strings.TrimPrefix(p, "agent_go/")
+				switch rel {
+				case "internal/app/testdata/a2ui-v0.9.jsonl", "internal/app/testdata/a2ui-v0.9-cases.json", "internal/app/testdata/member-text-v0.9.jsonl",
+					"AGENTS.md", "main.go", "architecture_test.go", "Dockerfile", ".dockerignore", ".gitignore", "buf.gen.yaml", "go.mod", "go.sum", "scripts/init.sql":
+					continue
+				}
+				if !bundleFile(p) && !((strings.HasPrefix(rel, "internal/") || strings.HasPrefix(rel, "gen/")) && strings.HasSuffix(rel, ".go")) {
 					t.Errorf("引擎文件越界 %s", p)
 				}
 			case ".git", "dist", "target", "node_modules", ".next", ".umi":

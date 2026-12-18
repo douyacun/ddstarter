@@ -71,7 +71,7 @@ func TestCreateProjects(t *testing.T) {
 				t.Fatal(e)
 			}
 		}
-		for _, p := range []string{".git", "api_go/config/config.yml", "admin_react/.npmrc", "admin_react/node_modules", "admin_react/dist", "admin_react/src/.umi", "admin_react/public/CNAME", "agent_go/go.mod", "cli"} {
+		for _, p := range []string{".git", "api_go/config/config.yml", "admin_react/.npmrc", "admin_react/node_modules", "admin_react/dist", "admin_react/src/.umi", "admin_react/public/CNAME", "cli"} {
 			if _, e := os.Lstat(filepath.Join(id, p)); !os.IsNotExist(e) {
 				t.Fatal("意外复制", p)
 			}
@@ -187,24 +187,13 @@ func TestAssistantSelection(t *testing.T) {
 	} {
 		var r result
 		must(t, run([]string{"create", tc.id, "--targets", tc.targets, "--source", src, "--git", "none", "--module", "example.com/" + tc.id, "--yes"}, &r))
-		// 独立核对真实产物，避免清单和生成条件同时放宽时漏发引擎源码。
-		root := filepath.Join(tc.id, "agent_go")
-		must(t, filepath.WalkDir(root, func(file string, d os.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				return err
+		for _, file := range []string{"main.go", "go.mod", "go.sum", "Dockerfile", "architecture_test.go", "buf.gen.yaml", "scripts/init.sql", "internal/app/testdata/a2ui-v0.9.jsonl", "internal/app/engine.go", "gen/agent/v1/agent.pb.go"} {
+			b, err := read(tc.id, "agent_go/"+file)
+			must(t, err)
+			if bytes.Contains(b, []byte("ddstarter/agent_go")) {
+				t.Fatal("残留模板模块名", file)
 			}
-			rel, err := filepath.Rel(root, file)
-			if err != nil {
-				return err
-			}
-			for _, pattern := range []string{"AGENTS.md", "config/config.yaml", "agents/*.yaml", "skills/*/SKILL.md"} {
-				if ok, _ := filepath.Match(filepath.FromSlash(pattern), rel); ok {
-					return nil
-				}
-			}
-			t.Errorf("生成项目包含非业务文件 %s", file)
-			return nil
-		}))
+		}
 		b, err := read(tc.id, "agent_go/config/config.yaml")
 		must(t, err)
 		for _, file := range []string{"deploy/agent.compose.yml", "deploy/compose.agent.yml"} {
@@ -228,5 +217,49 @@ func TestAssistantSelection(t *testing.T) {
 				t.Fatal("助手入口混用", tc.id, name)
 			}
 		}
+	}
+}
+
+// TestAgentSourceAdd 对接已有 API 时，助手可以分仓开发，增补入口不能改写已有引擎。
+func TestAgentSourceAdd(t *testing.T) {
+	src := testRoot(t)
+	must(t, run([]string{"create", "desk", "--source", src, "--targets", "admin", "--api-url", "https://api.example.org", "--git", "separate", "--yes"}, &result{}))
+	t.Chdir("desk")
+	must(t, run([]string{"add", "agent", "--source", src, "--yes"}, &result{}))
+	if _, err := os.Stat("agent_go/.git"); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"api_go", "proto/mcp", "deploy/compose.agent.yml"} {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatal("混入自建 API 文件", path)
+		}
+	}
+	for path, want := range map[string]string{
+		"agent_go/go.mod":               "module example.com/desk/agent_go",
+		"agent_go/buf.gen.yaml":         "example.com/desk/agent_go/gen/",
+		"agent_go/architecture_test.go": `const project = "example.com/desk"`,
+		"deploy/agent.compose.yml":      "image: desk-agent:local",
+	} {
+		b, err := read(".", path)
+		must(t, err)
+		if !strings.Contains(string(b), want) {
+			t.Fatal(path, want)
+		}
+	}
+	var r result
+	must(t, run(strings.Fields("docker build --targets agent --dry-run"), &r))
+	if !strings.Contains(strings.Join(r.Changes, " "), "desk-agent:local") {
+		t.Fatal(r)
+	}
+	file := "agent_go/main.go"
+	b, err := read(".", file)
+	must(t, err)
+	custom := append(b, []byte("\n// 业务项目定制\n")...)
+	must(t, os.WriteFile(file, custom, 0644))
+	must(t, run([]string{"add", "member,web", "--source", src, "--yes"}, &result{}))
+	got, err := read(".", file)
+	must(t, err)
+	if !bytes.Equal(custom, got) {
+		t.Fatal("增补覆盖了业务源码")
 	}
 }

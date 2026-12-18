@@ -42,7 +42,7 @@ func tasks(cmd string, c config, o options) ([]task, error) {
 		if !has(c, t) || slices.Contains(chosen[:i], t) {
 			return nil, invalid("无效目标 " + t)
 		}
-		dir := directories[t]
+		dir := appDir(c, t)
 		put := func(label, s string) { jobs = append(jobs, task{label, dir, strings.Fields(s)}) }
 		switch t {
 		case "api":
@@ -50,6 +50,18 @@ func tasks(cmd string, c config, o options) ([]task, error) {
 				put(t, "go run . server")
 			} else {
 				put(t, "go build -o bin/server .")
+			}
+		case "agent":
+			if dir == "" {
+				continue
+			}
+			if cmd == "dev" {
+				// 保持无参数开发不依赖模型凭据，显式选择时才启动助手。
+				if o.targets != "" {
+					put(t, "go run .")
+				}
+			} else {
+				put(t, "go build -o agent_go .")
 			}
 		case "admin", "web":
 			put(t, "pnpm "+cmd)
@@ -157,6 +169,15 @@ func supervise(ctx context.Context, jobs []task) error {
 	for _, j := range jobs {
 		p := exec.Command(j.args[0], j.args[1:]...)
 		p.Dir = j.dir
+		if j.label == "agent" && j.args[1] == "run" {
+			p.Env = os.Environ()
+			if os.Getenv("AGENT_CONFIG") == "" {
+				p.Env = append(p.Env, "AGENT_CONFIG=config/config.yaml")
+			}
+			if os.Getenv("AGENT_FILES") == "" {
+				p.Env = append(p.Env, "AGENT_FILES=files")
+			}
+		}
 		// API 依赖的 Sonic 需要本仓验证过的工具链。显式环境设置优先。
 		if j.label == "api" && os.Getenv("GOTOOLCHAIN") == "" {
 			p.Env = append(os.Environ(), "GOTOOLCHAIN=go1.24.13")

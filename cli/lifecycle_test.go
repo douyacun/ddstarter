@@ -19,10 +19,10 @@ func TestSetupPlan(t *testing.T) {
 	var r result
 	must(t, run(strings.Fields("setup --infra --init-db --dry-run"), &r))
 	plan := strings.Join(r.Changes, "\n")
-	if r.Status != "preview" || strings.Count(plan, "pnpm install --frozen-lockfile") != 4 || !strings.Contains(plan, "cargo fetch --locked --target host-tuple") || !strings.Contains(plan, "init_db") {
+	if r.Status != "preview" || !strings.Contains(plan, "agent_go") || strings.Count(plan, "pnpm install --frozen-lockfile") != 4 || !strings.Contains(plan, "cargo fetch --locked --target host-tuple") || !strings.Contains(plan, "init_db") {
 		t.Fatal(plan)
 	}
-	for _, cmd := range []string{"setup", "setup --skip-deps --yes", "setup --targets api,api --dry-run", "setup --targets agent --dry-run", "setup --init-db --targets web --yes", "setup --init-db --infra --yes"} {
+	for _, cmd := range []string{"setup", "setup --skip-deps --yes", "setup --targets api,api --dry-run", "setup --targets member --dry-run", "setup --init-db --targets web --yes", "setup --init-db --infra --yes"} {
 		expectCode(t, run(strings.Fields(cmd), &result{}), 2)
 	}
 	for _, path := range []string{localAPI, localEnv} {

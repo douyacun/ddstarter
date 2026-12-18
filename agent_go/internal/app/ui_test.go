@@ -42,7 +42,7 @@ func TestUICatalog(t *testing.T) {
 	for _, v := range append(a2ui.CardMessages(run, a2ui.ReadTool, raw), a2ui.CardMessages(run, a2ui.DraftTool, draft)...) {
 		lines = append(lines, string(v.Payload))
 	}
-	want, err := os.ReadFile("../../../docs/examples/a2ui-v0.9.jsonl")
+	want, err := os.ReadFile("testdata/a2ui-v0.9.jsonl")
 	if err != nil || len(lines) != 6 || strings.Join(lines, "\n")+"\n" != string(want) {
 		t.Fatal("协议样例与实际指令不一致", err)
 	}
@@ -75,7 +75,7 @@ func TestLiveUI(t *testing.T) {
 }
 
 func checkUIFlow(t *testing.T, key string) {
-	s := testEngine(t)
+	s := testEngine(t, "assistant")
 	s.cfg.Runtime.MaxLLMCalls = 2
 	s.cfg.Runtime.MaxOutputTokens = 256
 	s.cfg.Assistants[0].Instruction = "只调用一次 read_role 工具查询编号 88 的示例角色，然后简短回复角色名称。禁止其他操作。"
@@ -305,7 +305,7 @@ func TestUIExamples(t *testing.T) {
 		Submit       json.RawMessage
 		InvalidMenus [][]int64
 	}
-	b, e := os.ReadFile("../../../docs/examples/a2ui-v0.9-cases.json")
+	b, e := os.ReadFile("testdata/a2ui-v0.9-cases.json")
 	if e != nil || json.Unmarshal(b, &examples) != nil || len(examples.Capabilities) != 3 {
 		t.Fatal("样例缺失")
 	}
@@ -328,7 +328,7 @@ func TestUIExamples(t *testing.T) {
 
 // TestUIOutOfOrder 模拟存储中的序号与事件正文不一致，两个读取入口均须中止，不能越过缺口。
 func TestUIOutOfOrder(t *testing.T) {
-	s := testEngine(t)
+	s := testEngine(t, "assistant")
 	ctx := t.Context()
 	session, e := s.CreateSession(ctx, signed(&pb.CreateSessionRequest{Agent: "assistant", RequestId: rand.Text()}))
 	if e != nil {
@@ -371,7 +371,7 @@ func TestMemberCatalog(t *testing.T) {
 	for _, m := range a2ui.MemberFrames(r) {
 		frames = append(frames, string(m.Payload))
 	}
-	expected, e := os.ReadFile("../../../docs/examples/member-text-v0.9.jsonl")
+	expected, e := os.ReadFile("testdata/member-text-v0.9.jsonl")
 	if e != nil || strings.Join(frames, "\n")+"\n" != string(expected) {
 		t.Fatal("会员目录与端侧样例不一致", e)
 	}

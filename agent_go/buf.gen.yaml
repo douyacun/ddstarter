@@ -1,4 +1,4 @@
-# 模板维护仓库专用。ddstarter gen proto 为独立引擎生成 agent.v1 和公共消息。
+# ddstarter gen proto 为独立引擎生成 agent.v1 和公共消息。
 version: v2
 plugins:
   - local: protoc-gen-go

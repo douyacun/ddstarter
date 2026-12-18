@@ -18,8 +18,8 @@ func TestProjectWorkflow(t *testing.T) {
 		omit    []string
 	}{
 		{"backend", "api", []string{"操作", "guardRole", "gen model --check", "go vet ./...", "proto --check --targets api"}, []string{"admin_react/", "agent_go", "pnpm build"}},
-		{"panel", "api,admin,agent", []string{"SaveForm.tsx", "doUpdateRole", "agent_go/config/config.yaml", "pnpm test --runInBand"}, []string{"internal/adkruntime", "web_nextjs/", "cli/bin/", "会员助手"}},
-		{"external", "admin,agent", []string{"管理助手", "MenuDiff"}, []string{"api_go/", "agent_go/config/config.yaml", "会员助手"}},
+		{"panel", "api,admin,agent", []string{"SaveForm.tsx", "doUpdateRole", "agent_go/config/config.yaml", "pnpm test --runInBand"}, []string{"web_nextjs/", "cli/bin/", "会员助手"}},
+		{"external", "admin,agent", []string{"管理助手", "MenuDiff", "agent_go/config/config.yaml"}, []string{"api_go/", "会员助手"}},
 		{"static", "web", []string{"静态导出", "pnpm build"}, []string{"api_go/", "admin_react/", "数据库设计与迁移", "gen proto", "agent_go"}},
 		{"members", "api,web,mobile,member", []string{"web_nextjs/lib/backend.ts", "mobile_uniapp/src/account/index.vue", "proto --check --targets api,web,mobile"}, []string{"在一个仓库中", "admin_react/", "## Android", "## iOS", "会员助手", "静态导出"}},
 		{"personal", "api,web,mobile,desktop,member,agent", []string{"agent_go/skills/member/SKILL.md", "TextResult", "## 微信小程序"}, []string{"管理助手", "roles/SKILL.md", "## iOS"}},
@@ -48,7 +48,7 @@ func TestProjectWorkflow(t *testing.T) {
 				"cli": "cli",
 			} {
 				path := dir + "/AGENTS.md"
-				want := slices.Contains(selected, target) && (target != "agent" || slices.Contains(selected, "api"))
+				want := slices.Contains(selected, target)
 				guide, err := os.ReadFile(path)
 				if strings.Contains(links, "("+path+")") != want || (want && err != nil) || (!want && !os.IsNotExist(err)) {
 					t.Fatalf("指南与所选应用不一致 %s %v", path, err)
@@ -91,7 +91,15 @@ func TestVerifyTargets(t *testing.T) {
 	if len(jobs) != 3 || strings.Join(jobs[0].args, " ") != "ddstarter gen proto --check --targets mobile --against baseline" || jobs[2].args[1] != "build:ios" {
 		t.Fatal(jobs)
 	}
-	for _, o := range []options{{targets: "api,api"}, {targets: "agent"}, {targets: "web"}, {targets: "mobile", platforms: "android"}, {targets: "api", platforms: "weixin"}} {
+	jobs, err = verificationPlan(c, options{targets: "agent"})
+	must(t, err)
+	if len(jobs) != 4 || jobs[1].dir != "agent_go" || strings.Join(jobs[0].args, " ") != "ddstarter gen proto --check --targets agent" {
+		t.Fatal(jobs)
+	}
+	c.Archive = configOnlySHA
+	_, err = verificationPlan(c, options{targets: "agent"})
+	expectCode(t, err, 2)
+	for _, o := range []options{{targets: "api,api"}, {targets: "member"}, {targets: "web"}, {targets: "mobile", platforms: "android"}, {targets: "api", platforms: "weixin"}} {
 		_, err = verificationPlan(c, o)
 		expectCode(t, err, 2)
 	}

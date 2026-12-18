@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const templateVersion = "1.5.0"
+const templateVersion = "1.5.1"
 const archiveLimit = 64 << 20
 
 func checksum(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }

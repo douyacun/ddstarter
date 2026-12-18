@@ -17,6 +17,23 @@ var platforms = []string{"weixin", "android", "ios"}
 var directories = map[string]string{"api": "api_go", "admin": "admin_react", "web": "web_nextjs", "mobile": "mobile_uniapp", "desktop": "desktop_tauri"}
 
 func has(c config, t string) bool { return slices.Contains(c.Targets, t) }
+
+// agentSource 依据所选快照决定交付方式，旧版只提供配置或客户端入口。
+func agentSource(c config) bool {
+	if !has(c, "agent") {
+		return false
+	}
+	list, _ := templateInputs(c.Archive)
+	return strings.Contains(list, "\nagent_go/go.mod\n")
+}
+
+func appDir(c config, t string) string {
+	if t == "agent" && agentSource(c) {
+		return "agent_go"
+	}
+	return directories[t]
+}
+
 func normalize(c *config) {
 	for _, pair := range []struct{ list, order []string }{{c.Targets, targets}, {c.Platforms, platforms}} {
 		slices.SortFunc(pair.list, func(a, b string) int { return slices.Index(pair.order, a) - slices.Index(pair.order, b) })
@@ -71,13 +88,15 @@ func include(c config, p string) bool {
 			return has(c, "admin")
 		case "compose.web.yml", "nginx/web.conf":
 			return has(c, "web")
-		case "agent.compose.yml", "compose.agent.yml", "compose.agent-db.yml", "compose.local-agent.yml":
+		case "agent.compose.yml":
+			return agentSource(c) || has(c, "api") && has(c, "agent")
+		case "compose.agent.yml", "compose.agent-db.yml", "compose.local-agent.yml":
 			return has(c, "api") && has(c, "agent")
 		default:
 			return has(c, "api") || has(c, "admin") || has(c, "web")
 		}
 	case "agent_go":
-		if !has(c, "api") || !has(c, "agent") || (rest != "AGENTS.md" && !bundleFile(p)) {
+		if !agentSource(c) && !(has(c, "api") && has(c, "agent") && (rest == "AGENTS.md" || bundleFile(p))) {
 			return false
 		}
 		if rest == "agents/admin.yaml" || rest == "skills/roles/SKILL.md" {
@@ -123,8 +142,8 @@ func include(c config, p string) bool {
 		site := member && has(c, "web")
 		mobile := member && has(c, "mobile")
 		switch rest {
-		case "common/v1/base.proto":
-			return site || mobile || has(c, "api") || has(c, "admin")
+		case "common/v1/base.proto", "agent/v1/agent.proto", "buf.yaml":
+			return agentSource(c) || site || mobile || has(c, "api") || has(c, "admin")
 		case "buf.site.yaml":
 			return site
 		case "buf.web.yaml":
@@ -261,7 +280,7 @@ func repositories(root string, c config) error {
 	}
 	if c.Git == "separate" {
 		for _, t := range c.Targets {
-			if d := directories[t]; d != "" {
+			if d := appDir(c, t); d != "" {
 				if e := initGit(filepath.Join(root, d)); e != nil {
 					return e
 				}
@@ -307,6 +326,10 @@ func environmentExample(source string, c config) ([]byte, error) {
 				value = strings.Join(parts, ":")
 			case "COMPOSE_PROJECT_NAME", "MYSQL_DATABASE":
 				value = c.Project.ID
+			case "AGENT_IMAGE":
+				if agentSource(c) {
+					value = c.Project.ID + "-agent:local"
+				}
 			case "WEB_IMAGE", "API_IMAGE", "ADMIN_IMAGE":
 				value = strings.Replace(value, "ddstarter-", c.Project.ID+"-", 1)
 			case "DDSTARTER_MEMBER_ENABLED", "DDSTARTER_MEMBER_AI":
@@ -356,13 +379,13 @@ func applications(c config, raw string) ([]string, error) {
 	var apps []string
 	if raw == "" {
 		for _, t := range c.Targets {
-			if directories[t] != "" {
+			if appDir(c, t) != "" {
 				apps = append(apps, t)
 			}
 		}
 	} else {
 		for _, t := range strings.Split(raw, ",") {
-			if directories[t] == "" || !has(c, t) || slices.Contains(apps, t) {
+			if appDir(c, t) == "" || !has(c, t) || slices.Contains(apps, t) {
 				return nil, invalid("未选择、重复或非应用目标 " + t)
 			}
 			apps = append(apps, t)

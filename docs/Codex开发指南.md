@@ -27,9 +27,9 @@ ddstarter verify --dry-run
 |---|---|---|
 | 契约、权限、表或 MCP 工具 | [API](../api_go/AGENTS.md) | 操作授权、资源范围、事务与迁移 |
 | 管理页面和助手卡片 | [管理后台](../admin_react/AGENTS.md) | 角色按钮、Chat 与 Workspace、确认和文本回退 |
-| 助手指令、示例和能力组合 | [项目助手](../agent_go/AGENTS.md) | 需要 API 和 agent。分别选择管理或会员技能 |
+| 助手指令、示例和能力组合 | [项目助手](../agent_go/AGENTS.md) | 选择 agent，可对接已有 API。分别选择管理或会员技能 |
 | 面向用户的页面 | [网站](../web_nextjs/AGENTS.md)、[移动端](../mobile_uniapp/AGENTS.md)、[桌面端](../desktop_tauri/AGENTS.md) | 静态与会员模式、平台包、会话隔离 |
-| 模型接入、预算、恢复 | [独立引擎](../agent_go/AGENTS.md) | 仅模板仓维护，业务项目通过既有协议调用 |
+| 模型接入、预算、恢复 | [独立引擎](../agent_go/AGENTS.md) | 源码版项目在独立模块维护，禁止导入业务 API 内部包 |
 | 项目创建、补端、发布 | [CLI](../cli/AGENTS.md) | 仅模板仓维护，校验清单、裁剪和旧版兼容 |
 
 只选后台并对接外部 API 时，后台可以生成助手界面，项目内没有助手配置。定制过的指南在补端时整份保留，请对照新增模块核对链接与可选章节。
@@ -85,7 +85,7 @@ ddstarter verify --dry-run
 | mobile | check 和已选平台资源构建，可用 `--targets mobile --platforms weixin` 缩小范围 |
 | desktop | 前端构建、Rust 锁版测试 |
 
-API、后台及启用会员的网站和移动端先核对协议。member 和 agent 是功能开关。独立引擎的验收在维护仓执行。签名、真机、线上发布不在 verify 范围内。
+API、后台及启用会员的网站和移动端先核对协议。源码版项目用 `ddstarter verify --targets agent` 验证独立引擎，集成测试另需独立 AGENT_TEST_DSN。签名、真机、线上发布不在 verify 范围内。
 
 **集成测试会写入测试库。** 仅为独立空库 ddstarter_init_test、prime_role_test 分别配置 DDSTARTER_INIT_TEST_DSN、PRIME_ROLE_TEST_DSN，另用 DDSTARTER_TEST_REDIS_PORT 指向隔离 Redis。复跑前重新准备空库。缺配置时查看结果 message 和 JSON 字段 missingIntegration，退出码为零也不能推断集成测试齐全。不要把连接串写入提示词和版本库。
 

@@ -258,7 +258,7 @@ func (m choiceMenu) create(c config, o options, p preferences, r *result) error 
 			if c.Project.Module == "" {
 				c.Project.Module = prefix + "/" + c.Project.ID
 			}
-			c.Project.Module, err = m.input("Go 模块前缀（自动追加 /api_go）", c.Project.Module, moduleInput)
+			c.Project.Module, err = m.input("Go 模块前缀（自动追加模块目录名）", c.Project.Module, moduleInput)
 		case address:
 			o.apiURL, err = m.input("已有 API 源地址", o.apiURL, addressInput)
 		case platform:
@@ -295,7 +295,7 @@ func (m choiceMenu) create(c config, o options, p preferences, r *result) error 
 			if !has(plan, "mobile") {
 				opts.platforms = ""
 			}
-			if !has(plan, "api") {
+			if !has(plan, "api") && !agentSource(plan) {
 				plan.Project.Module = ""
 			}
 			if !enabled(address) {

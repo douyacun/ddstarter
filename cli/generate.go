@@ -47,9 +47,15 @@ var layeredManifest string
 var layeredGuide string
 
 //go:embed snapshots/1.5.0/files.txt
-var currentManifest string
+var configOnlyManifest string
 
 //go:embed snapshots/1.5.0/project.md.tmpl
+var configOnlyGuide string
+
+//go:embed snapshots/1.5.1/files.txt
+var currentManifest string
+
+//go:embed snapshots/1.5.1/project.md.tmpl
 var currentGuide string
 
 // templateInputs 仅对摘要匹配的正式归档选用发行清单，本地源码和开发包使用当前清单。
@@ -59,6 +65,9 @@ func templateInputs(sha string) (string, string) {
 	}
 	if sha == officialSHA {
 		return currentManifest, currentGuide
+	}
+	if sha == configOnlySHA {
+		return configOnlyManifest, configOnlyGuide
 	}
 	if sha == layeredSHA {
 		return layeredManifest, layeredGuide
@@ -117,7 +126,10 @@ func selected(c config) []string {
 
 // 只编辑 AST 标记的导入字面量，从后向前替换以保持前面节点的偏移不变。
 func imports(path string, b []byte, module string) ([]byte, error) {
-	const old = "ddstarter/api_go"
+	old := "ddstarter/api_go"
+	if strings.HasPrefix(path, "agent_go/") {
+		old = "ddstarter/agent_go"
+	}
 	set := token.NewFileSet()
 	file, e := parser.ParseFile(set, path, b, parser.ImportsOnly)
 	if e != nil {
@@ -142,6 +154,9 @@ func render(path string, b []byte, c config) ([]byte, error) {
 		return moduleGuide(b, c), nil
 	}
 	id, module := c.Project.ID, c.Project.Module+"/api_go"
+	if strings.HasPrefix(path, "agent_go/") {
+		module = c.Project.Module + "/agent_go"
+	}
 	replace := func(from, to string) error {
 		if bytes.Count(b, []byte(from)) != 1 {
 			return fmt.Errorf("%s 模板字段不匹配 %s", path, from)
@@ -153,6 +168,12 @@ func render(path string, b []byte, c config) ([]byte, error) {
 		return renderClient(path, b, c)
 	}
 	switch path {
+	case "deploy/agent.compose.yml":
+		if agentSource(c) {
+			if err := replace("image: ddstarter-agent:local", "image: "+id+"-agent:local"); err != nil {
+				return nil, err
+			}
+		}
 	case "deploy/.env.example":
 		return environmentExample(string(b), c)
 	case "agent_go/config/config.yaml":
@@ -198,6 +219,16 @@ func render(path string, b []byte, c config) ([]byte, error) {
 		}
 	case "AGENTS.md":
 		return projectGuide(b, c)
+	case "agent_go/buf.gen.yaml":
+		b = bytes.ReplaceAll(b, []byte("=ddstarter/agent_go/gen/"), []byte("="+module+"/gen/"))
+	case "agent_go/go.mod":
+		if err := replace("module ddstarter/agent_go\n", "module "+module+"\n"); err != nil {
+			return nil, err
+		}
+	case "agent_go/architecture_test.go":
+		if err := replace(`const project = "ddstarter"`, "const project = "+strconv.Quote(c.Project.Module)); err != nil {
+			return nil, err
+		}
 	case "proto/buf.gen.yaml":
 		b = bytes.ReplaceAll(b, []byte("=ddstarter/api_go/gen/"), []byte("="+module+"/gen/"))
 	case "api_go/go.mod":
@@ -239,7 +270,7 @@ func render(path string, b []byte, c config) ([]byte, error) {
 		if strings.HasSuffix(path, ".go") {
 			out, err := imports(path, b, module)
 			// 变更模块名会改变导入排序，与 Go 插件的 gofmt 输出保持一致。
-			if err == nil && strings.HasPrefix(path, "api_go/gen/") {
+			if err == nil && (strings.HasPrefix(path, "api_go/gen/") || strings.HasPrefix(path, "agent_go/")) {
 				return format.Source(out)
 			}
 			return out, err
@@ -250,6 +281,9 @@ func render(path string, b []byte, c config) ([]byte, error) {
 
 // 预览与发布使用同一份内存快照，源文件在用户确认期间变化也不会混入产物。
 func prepare(root string, c *config) (files, error) {
+	if agentSource(*c) && c.Project.Module == "" {
+		c.Project.Module = "example.com/" + c.Project.ID
+	}
 	f := files{}
 	seen := map[string]bool{}
 	for _, p := range selected(*c) {
@@ -296,13 +330,19 @@ func prepare(root string, c *config) (files, error) {
 		guide = "# " + c.Project.ID + "\n" + admin
 	}
 	for _, t := range c.Targets {
-		if dir := directories[t]; dir != "" {
+		if dir := appDir(*c, t); dir != "" {
 			if c.Git == "separate" {
 				f[".gitignore"] = append(f[".gitignore"], []byte("/"+dir+"/\n")...)
 			}
-			if t != "api" && t != "admin" {
+			if t != "api" && t != "admin" && t != "agent" {
 				guide += "\n进入 " + dir + " 执行 pnpm install --frozen-lockfile，随后在项目根目录运行 ddstarter build --targets " + t + "。\n"
 			}
+		}
+	}
+	if agentSource(*c) {
+		guide += "\n助手源码在 agent_go，使用 Go 1.26.10 或更高版本。按 [助手说明](agent_go/AGENTS.md) 配置后执行 ddstarter dev --targets agent。独立验证和构建使用 ddstarter verify --targets agent 与 ddstarter build --targets agent。\n"
+		if c.Deploy != "none" {
+			guide += "\n配置独立环境后执行 docker compose -f deploy/agent.compose.yml up -d --build。独立编排与整套部署二选一。\n"
 		}
 	}
 	if has(*c, "member") && has(*c, "api") {
@@ -372,8 +412,8 @@ func check(root string, c config) error {
 			return e
 		}
 		switch p {
-		case "api_go/go.mod":
-			if !bytes.HasPrefix(b, []byte("module "+c.Project.Module+"/api_go\n")) {
+		case "api_go/go.mod", "agent_go/go.mod":
+			if !bytes.HasPrefix(b, []byte("module "+c.Project.Module+"/"+filepath.Dir(p)+"\n")) {
 				return invalid("模块路径不匹配")
 			}
 		case "mobile_uniapp/src/project.json", "desktop_tauri/project.json", "web_nextjs/project.json":
@@ -392,7 +432,8 @@ func check(root string, c config) error {
 			}
 		default:
 			if strings.HasSuffix(p, ".go") {
-				next, e := imports(p, b, c.Project.Module+"/api_go")
+				dir, _, _ := strings.Cut(p, "/")
+				next, e := imports(p, b, c.Project.Module+"/"+dir)
 				if e != nil {
 					return e
 				}
@@ -402,19 +443,25 @@ func check(root string, c config) error {
 			}
 		}
 	}
-	// 仅允许配置子树，不能把引擎源码带入生成项目。
-	if entries, err := os.ReadDir(filepath.Join(root, "agent_go")); err == nil {
-		for _, d := range entries {
-			allowed := d.IsDir() && slices.Contains([]string{"config", "agents", "skills"}, d.Name()) || d.Type().IsRegular() && d.Name() == "AGENTS.md"
-			if !allowed || !has(c, "api") || !has(c, "agent") {
-				return invalid("生成项目仅允许 agent_go 下的 config、agents、skills 和 AGENTS.md")
+	// 已发布的配置版仍按原边界校验。
+	if !agentSource(c) {
+		if entries, err := os.ReadDir(filepath.Join(root, "agent_go")); err == nil {
+			for _, d := range entries {
+				allowed := d.IsDir() && slices.Contains([]string{"config", "agents", "skills"}, d.Name()) || d.Type().IsRegular() && d.Name() == "AGENTS.md"
+				if !allowed || !has(c, "api") || !has(c, "agent") {
+					return invalid("生成项目仅允许 agent_go 下的 config、agents、skills 和 AGENTS.md")
+				}
 			}
+		} else if !os.IsNotExist(err) {
+			return err
 		}
-	} else if !os.IsNotExist(err) {
-		return err
 	}
 	forbidden := []string{"cli", "admin_react/public/CNAME"}
-	for t, d := range directories {
+	for _, t := range targets {
+		d := appDir(c, t)
+		if d == "" {
+			continue
+		}
 		if !has(c, t) {
 			forbidden = append(forbidden, d)
 		} else if c.Git != "separate" {

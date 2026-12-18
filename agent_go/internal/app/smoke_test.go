@@ -42,14 +42,14 @@ func TestDeepSeek(t *testing.T) {
 	if key == "" {
 		t.Fatal("未配置模型凭据")
 	}
-	s := testEngine(t)
+	s := testEngine(t, "assistant")
 	t.Setenv("DEEPSEEK_API_KEY", key)
 	checkSampleTool(t, s)
 }
 
 // TestToolSelection 通过真实 ADK 和 MCP、合成模型验证工具过滤和单轮调用预算，禁止访问外部模型。
 func TestToolSelection(t *testing.T) {
-	s := testEngine(t)
+	s := testEngine(t, "assistant")
 	s.cfg.Runtime.MaxLLMCalls = 2
 	var calls atomic.Int32
 	s.modelTransport = transport(func(req *http.Request) (*http.Response, error) {

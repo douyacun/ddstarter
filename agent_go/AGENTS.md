@@ -2,7 +2,7 @@
 
 ## 目录约束
 
-业务项目的 `agent_go/` 只保留本指南和三个平级目录。全局配置仅用 `agent_go/config/config.yaml`，`agent_go/agents/` 每个助手一份小写蛇形命名的 YAML 文件（扩展名 `.yaml`），`agent_go/skills/` 每个技能子目录只放 `SKILL.md`。禁止混入源码、脚本或凭据。交付前核对文件路径和引用。
+`agent_go/` 是独立 Go 模块，配置、助手和技能为三个平级目录。全局配置仅用 `agent_go/config/config.yaml`，`agent_go/agents/` 每个助手一份小写蛇形命名的 YAML 文件（扩展名 `.yaml`），`agent_go/skills/` 每个技能子目录只放 `SKILL.md`。禁止混入源码、脚本或凭据。交付前核对文件路径和引用。
 
 ## 先确定改动位置
 
@@ -14,20 +14,25 @@
 
 ## 管理助手
 
-在 `agent_go/skills/roles/SKILL.md` 定义角色查询与菜单草案流程。先用 read_role 核实目标和版本，再用 draft_role_menus 创建草案。改口后重新生成草案。没有确认回执不得宣称提交成功。工具契约和授权见 `api_go/AGENTS.md`。
+在 `agent_go/skills/roles/SKILL.md` 定义角色查询与菜单草案流程。先用 read_role 核实目标和版本，再用 draft_role_menus 创建草案。改口后重新生成草案。没有确认回执不得宣称提交成功。业务 API 负责工具契约与授权。
 
 ## 会员助手
 
 `agent_go/skills/member/SKILL.md` 仅面向会员。保持 audience 为 member、工具列表为空，拒绝管理请求。验证跨账号和跨会话隔离，禁止引入后台技能或管理数据。
 
-## 模板仓库专用
+## 本地开发与部署
+
+- 使用 Go 1.26.10 或更高版本。新建独立 MySQL 空库并导入 `agent_go/scripts/init.sql`。通过环境变量提供 AGENT_DSN、AGENT_API（内网业务 API 根地址）和 DEEPSEEK_API_KEY。与 API 共用 DDSTARTER_AGENT_PROJECT 和 DDSTARTER_AGENT_KEY（至少 32 字节）。API 配置 DDSTARTER_AGENT_URL 指向引擎，默认地址为 http://127.0.0.1:9081。凭据不得入库。
+- 在模块目录运行 `AGENT_CONFIG=config/config.yaml go run . check-config` 离线检查。启动服务使用 `AGENT_CONFIG=config/config.yaml AGENT_FILES=files go run .`。部署时只读挂载三个业务目录，独立持久化附件，禁止将引擎端口暴露到公网。
+
+## 引擎结构
 
 - 根目录的 Go 文件只允许入口 `main.go` 和 `architecture_test.go`。引擎实现在 `internal/`，协议生成物在 `gen/`，数据库脚本在 `scripts/`。
 - `internal/transport/` 接入协议和探针，`app/` 编排任务，`storage/` 管理持久化，`mcps/` 调用工具，`delegation/` 处理委托签名，`contract/` 定义公共错误和摘要。
-- 修改目录或依赖后，在仓库根执行 `(cd agent_go && go test -count=1 ./...)` 和 `(cd cli && go test -count=1 ./...)`，检查目录、包依赖和生成项目边界。
+- 修改目录或依赖后在模块内运行 `go test -count=1 ./...`，核查目录和包依赖。
 
-- MCP 工具字段和约束由 API 从 `proto/mcp/v1/` 生成，经 tools/list 提供。引擎禁止复制 Schema 或导入业务工具生成包。
-- 先判断需求归属。业务授权与事务见 `api_go/AGENTS.md`。引擎经内部 gRPC 接收委托，经 MCP 使用明确开放的能力，不导入 API 内部包、不访问业务表。
+- MCP 工具字段和约束由业务 API 从其 MCP Proto 契约生成，经 tools/list 提供。引擎禁止复制 Schema 或导入业务工具生成包。
+- 先判断需求归属。业务授权与事务由所连接的 API 负责。引擎经内部 gRPC 接收委托，经 MCP 使用明确开放的能力，不导入 API 内部包、不访问业务表。
 - `agent_go/internal/config/` 和 `agent_go/internal/agents/` 负责组合和启动校验。保持旧配置兼容，未知引用、预算越界和受众越权启动即失败。技能文件只读。业务字段校验留在工具端，通用加载器不解析业务语义。
 - `agent_go/internal/models/` 和 `agent_go/internal/adkruntime/` 负责 Google ADK、上下文、模型预算和工具派发。按助手声明与服务端实际授权取交集，隔离每次调用的身份和工具。不得让模型指定操作者、会话、凭据或任意 MCP 地址。模型重试受时限、调用次数和输出预算约束。
 - `agent_go/internal/app/` 和 `agent_go/internal/storage/` 维护运行状态、租约和恢复。先核对持久化状态再重试，保证取消、失联、并发接管后只有有效执行者能提交终态。事件回放不得重放副作用。确认结果不明先查回执，不能以模型文本推断成功。

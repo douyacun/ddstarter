@@ -213,7 +213,7 @@ func applyChanges(old, next config, before, after files) (err error) {
 		if p == declaration {
 			if next.Git == "separate" {
 				for _, t := range next.Targets {
-					if d := directories[t]; d != "" && !has(old, t) {
+					if d := appDir(next, t); d != "" && !has(old, t) {
 						git := filepath.Join(d, ".git")
 						if e = unused(git); e != nil {
 							return e
@@ -330,7 +330,7 @@ func (m choiceMenu) add(initial []byte, old config, o options, r *result) error 
 			return e
 		}
 		opts := o
-		if !has(c, "api") {
+		if !has(c, "api") && !agentSource(c) {
 			opts.module = ""
 		}
 		if has(c, "api") || (!has(c, "admin") && !has(c, "member")) {

@@ -1,0 +1,22 @@
+# {{ID}}
+
+使用 Go 1.24.13、MySQL 8+ 和 Redis。在 MySQL 创建独立空库（默认库名 {{ID}}），然后运行以下命令。
+
+~~~sh
+cd api_go
+export GOTOOLCHAIN=go1.24.13
+cp -n config/config.example.yml config/config.yml
+chmod 600 config/config.yml
+~~~
+
+填写本地数据库、Redis 和端口配置。通过环境提供独立的 DDSTARTER_MIDDLEWARE_JWT_KEY（至少 32 字节）和首次初始化用的 DDSTARTER_ADMIN_PASSWORD。
+
+~~~sh
+go run . init_db
+unset DDSTARTER_ADMIN_PASSWORD
+go run . server
+~~~
+
+仅首次执行 init_db，登录账号为 admin。后续直接执行 server。请勿提交本地配置。
+系统统一使用轻量 RBAC。可用 go run . audit_permissions 核对资源与权限码。协议源文件在 proto/，从项目根目录执行 ddstarter gen proto --check 验证生成物。
+{{ADMIN}}

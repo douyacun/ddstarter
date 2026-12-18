@@ -51,7 +51,7 @@ func toolReport(apps []string, git, docker bool) string {
 	if git {
 		tools = append(tools, "git")
 	}
-	if slices.Contains(apps, "api") {
+	if slices.Contains(apps, "api") || slices.Contains(apps, "agent") {
 		tools = append(tools, "go")
 	}
 	if slices.ContainsFunc(apps, func(t string) bool { return t != "api" && directories[t] != "" }) {
@@ -114,7 +114,11 @@ func projectDoctor(o options, r *result) error {
 	r.describe(c)
 	r.Message += toolReport(apps, c.Git != "none", docker)
 	for _, app := range apps {
-		dir := directories[app]
+		dir := appDir(c, app)
+		if app == "agent" {
+			r.Message += "\nAgent 需要 Go 1.26.10 或更高版本"
+			continue
+		}
 		if app == "api" {
 			toolchain := os.Getenv("GOTOOLCHAIN")
 			if toolchain == "" {
@@ -280,8 +284,8 @@ func (s setupOptions) execute(c config, o options, r *result) error {
 	var jobs []task
 	if !s.skip {
 		for _, t := range apps {
-			dir := directories[t]
-			if t == "api" {
+			dir := appDir(c, t)
+			if t == "api" || t == "agent" {
 				jobs = append(jobs, task{t, dir, strings.Fields("go mod download")}, task{t, dir, strings.Fields("go mod verify")})
 				continue
 			}
@@ -356,8 +360,8 @@ func runSetup(j task, local bool) error {
 		}
 		p.Env = append(p.Env, kv)
 	}
-	if j.dir == "api_go" {
-		if os.Getenv("GOTOOLCHAIN") == "" {
+	if j.dir == "api_go" || j.dir == "agent_go" {
+		if j.dir == "api_go" && os.Getenv("GOTOOLCHAIN") == "" {
 			p.Env = append(p.Env, "GOTOOLCHAIN=go1.24.13")
 		}
 		// go mod download 可能回填校验和，使用独立副本，避免修改项目锁。

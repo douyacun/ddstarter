@@ -22,7 +22,7 @@ func projectGuide(source []byte, c config) ([]byte, error) {
 	}
 	api, admin := has(c, "api"), has(c, "admin")
 	member := has(c, "member")
-	proto := api || admin || member && (has(c, "web") || has(c, "mobile"))
+	proto := api || admin || agentSource(c) || member && (has(c, "web") || has(c, "mobile"))
 	var kept []string
 	for _, section := range strings.Split(common, "\n## ") {
 		title, _, _ := strings.Cut(section, "\n")
@@ -90,7 +90,7 @@ func projectGuide(source []byte, c config) ([]byte, error) {
 	var out bytes.Buffer
 	out.WriteString(strings.Replace(strings.TrimSpace(strings.Join(kept, "\n## ")), "# DDStarter 开发约定", "# "+c.Project.ID+" 开发约定", 1) + "\n\n")
 	err = tmpl.Execute(&out, map[string]any{
-		"Apps": apps, "Dirs": directories, "API": api, "Admin": admin, "Member": member, "Proto": proto, "AgentConfig": api && has(c, "agent"),
+		"Apps": apps, "Dirs": directories, "API": api, "Admin": admin, "Member": member, "Proto": proto, "AgentConfig": agentSource(c) || api && has(c, "agent"),
 		"Web": has(c, "web"), "Mobile": has(c, "mobile"), "Desktop": has(c, "desktop"),
 		"Platforms": strings.Join(c.Platforms, "、"), "Targets": strings.Join(c.Targets, "、"), "Example": apps[0],
 	})

@@ -43,7 +43,7 @@ func TestSignature(t *testing.T) {
 }
 
 // testEngine 仅在显式初始化的测试库执行，文件单独存放，不连接真实模型。
-func testEngine(t *testing.T) *Engine {
+func testEngine(t *testing.T, entry string) *Engine {
 	t.Helper()
 	dsn := os.Getenv("AGENT_TEST_DSN")
 	if dsn == "" {
@@ -65,12 +65,16 @@ func testEngine(t *testing.T) *Engine {
 	if s.DB.QueryRow("SELECT DATABASE()").Scan(&db) != nil || db != "ddstarter_agent_test" {
 		t.Fatal("仅允许独立测试库")
 	}
+	// 单入口项目仅运行选中受众的业务用例；独立树测试自行加载完整配置。
+	if entry != "" && s.cfg.Find(entry) == nil {
+		t.Skipf("当前项目未启用 %s 入口", entry)
+	}
 	return s
 }
 
 // TestRunLifecycle 在真实 MySQL 上并发创建，验证断线后重放、取消、重启和文件边界。
 func TestRunLifecycle(t *testing.T) {
-	s := testEngine(t)
+	s := testEngine(t, "assistant")
 	ctx := t.Context()
 	create := func() string {
 		c, e := s.CreateSession(ctx, signed(&pb.CreateSessionRequest{Agent: "assistant", RequestId: rand.Text()}))
@@ -168,7 +172,7 @@ func TestRunLifecycle(t *testing.T) {
 
 // TestOfflineADK 通过模拟供应商的流式响应验证真实 ADK、用量与产物，不发起外部请求。
 func TestOfflineADK(t *testing.T) {
-	s := testEngine(t)
+	s := testEngine(t, "assistant")
 	s.cfg.Assistants[0].Tools = nil
 	s.cfg.Runtime.MaxOutputTokens = 321
 	s.cfg.Models["flash"] = "deepseek-example"
@@ -222,7 +226,7 @@ data: [DONE]
 
 // TestDecisionRecovery 模拟业务已提交而回执丢失。重启后只核对原决议，不能换成另一个操作。
 func TestDecisionRecovery(t *testing.T) {
-	s := testEngine(t)
+	s := testEngine(t, "assistant")
 	ctx := t.Context()
 	c, e := s.CreateSession(ctx, signed(&pb.CreateSessionRequest{Agent: "assistant", RequestId: rand.Text()}))
 	if e != nil {
@@ -294,7 +298,7 @@ func TestDecisionRecovery(t *testing.T) {
 
 // TestProviderFailure 真实 ADK 经过错误响应时只记录安全提示，拒绝把供应商返回内容写到公开快照。
 func TestProviderFailure(t *testing.T) {
-	s := testEngine(t)
+	s := testEngine(t, "assistant")
 	s.cfg.Assistants[0].Tools = nil
 	s.modelTransport = transport(func(req *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 401, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"error":{"message":"provider-private-example"}}`)), Request: req}, nil
@@ -337,7 +341,7 @@ func asMember[T any](v *T) *connect.Request[T] {
 
 // TestMemberIsolation 校验会员助手与管理助手的入口和会话隔离。
 func TestMemberIsolation(t *testing.T) {
-	s := testEngine(t)
+	s := testEngine(t, "member")
 	ctx := t.Context()
 	agents, e := s.ListAgents(ctx, asMember(&pb.ListAgentsRequest{}))
 	if e != nil || len(agents.Msg.Items) != 1 || agents.Msg.Items[0].Name != "member" {
@@ -387,7 +391,7 @@ func TestMemberIsolation(t *testing.T) {
 
 // TestMemberTextSurface 核对独立目录、终态补发、来源绑定与会员动作隔离。
 func TestMemberTextSurface(t *testing.T) {
-	s := testEngine(t)
+	s := testEngine(t, "member")
 	ctx := t.Context()
 	cap := &pb.UICapability{Version: "v0.9", CatalogId: a2ui.MemberCatalog}
 	if a2ui.SupportsMemberUI("demo:1", cap) || a2ui.SupportsUI("demo:member-1", cap) || a2ui.SupportsMemberUI("demo:member-1", uiCapability()) {

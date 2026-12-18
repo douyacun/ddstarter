@@ -80,7 +80,7 @@ B31 只生成前三类指令，每个 Surface 仅创建一次，删除和持续�
 | updateDataModel | 按 JSON Pointer 更新数据，输入写入本地草稿。服务端更新与脏字段冲突时标明差异，禁止静默覆盖或按旧版本提交 |
 | deleteSurface | 移除可交互视图，终止订阅并清理草稿。历史消息仅保留获准显示的摘要 |
 
-B30 固定目录 `urn:ddstarter:admin:roles:1`，只发送 RoleResult 和 MenuDiff 两种根组件，见[协议样例](examples/a2ui-v0.9.jsonl)。Text、Column、Row 等可作为 B32 本地组件实现细节。远程动作只开放查询和生成草案，打开原确认控件由宿主处理。输入变化、展开、筛选和模式切换优先在端内完成。需要业务数据时调用已注册处理程序，需要继续推理时才创建新的 Agent 运行。已关闭的运行流不再追加事件。
+B30 固定目录 `urn:ddstarter:admin:roles:1`，只发送 RoleResult 和 MenuDiff 两种根组件，见[协议样例](../agent_go/internal/app/testdata/a2ui-v0.9.jsonl)。Text、Column、Row 等可作为 B32 本地组件实现细节。远程动作只开放查询和生成草案，打开原确认控件由宿主处理。输入变化、展开、筛选和模式切换优先在端内完成。需要业务数据时调用已注册处理程序，需要继续推理时才创建新的 Agent 运行。已关闭的运行流不再追加事件。
 
 ## 5. 安全、恢复和失败处理
 
@@ -108,7 +108,7 @@ B30 固定目录 `urn:ddstarter:admin:roles:1`，只发送 RoleResult 和 MenuDi
 
 ## 会员文本工作台（B34、B35）
 
-会员端沿用已经交付的文本整理场景。[目录样例](examples/member-text-v0.9.jsonl)只开放 `TextResult`，版本为 `v0.9`，目录为 `urn:ddstarter:member:text:1`。React 和 Vue 使用各端原生控件，无需安装管理端组件库。
+会员端沿用已经交付的文本整理场景。[目录样例](../agent_go/internal/app/testdata/member-text-v0.9.jsonl)只开放 `TextResult`，版本为 `v0.9`，目录为 `urn:ddstarter:member:text:1`。React 和 Vue 使用各端原生控件，无需安装管理端组件库。
 
 1. API 检查会员入口、设备身份与助手授权。引擎只接受签名会员主体声明的文本目录。后台角色目录和会员目录不互通。未协商的任务继续使用文本。
 2. 引擎在有正文的任务成功完成时，原子写入建卡、组件绑定和统计值三帧，再写终态快照。来源标识 `member_text` 表示引擎文本投影，没有同名 MCP 工具。正文来自快照，按纯文本显示。字符数按 Unicode 码点计，行数按换行符统计。

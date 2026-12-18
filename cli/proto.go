@@ -47,7 +47,7 @@ func protoGen(o options, r *result) error {
 		return invalid("请在包含 proto 的项目根目录运行")
 	}
 	available := map[string]bool{}
-	for name, path := range map[string]string{"api": "api_go/go.mod", "admin": "admin_react/package.json", "web": "web_nextjs/package.json", "mobile": "mobile_uniapp/package.json"} {
+	for name, path := range map[string]string{"agent": "agent_go/buf.gen.yaml", "api": "api_go/go.mod", "admin": "admin_react/package.json", "web": "web_nextjs/package.json", "mobile": "mobile_uniapp/package.json"} {
 		_, e := os.Stat(path)
 		available[name] = e == nil
 		if name == "mobile" || name == "web" {
@@ -58,7 +58,7 @@ func protoGen(o options, r *result) error {
 	}
 	if o.targets == "" {
 		var names []string
-		for _, t := range []string{"api", "admin", "web", "mobile"} {
+		for _, t := range []string{"api", "admin", "web", "mobile", "agent"} {
 			if available[t] {
 				names = append(names, t)
 			}
@@ -72,6 +72,9 @@ func protoGen(o options, r *result) error {
 			return invalid("当前项目不包含目标 " + t)
 		}
 		switch t {
+		case "agent":
+			// 与 API 同时选择时只生成一次。
+			continue
 		case "api":
 			dirs = append(dirs, "api_go/gen")
 			templates = append(templates, "proto/buf.gen.yaml")
@@ -85,12 +88,12 @@ func protoGen(o options, r *result) error {
 			dirs = append(dirs, "admin_react/src/gen")
 			templates = append(templates, "proto/buf.web.yaml")
 		default:
-			return invalid("仅支持 api、admin、web、mobile")
+			return invalid("仅支持 api、admin、web、mobile、agent")
 		}
 	}
-	// 仅统一维护仓库包含引擎。业务项目始终只生成自己的客户端。
+	// 维护仓和完整源码项目均可单独重建引擎协议，旧版配置项目无此目标。
 	const engineTemplate = "agent_go/buf.gen.yaml"
-	if _, err := os.Stat(engineTemplate); err == nil && slices.Contains(dirs, "api_go/gen") {
+	if available["agent"] && (slices.Contains(dirs, "api_go/gen") || slices.Contains(strings.Split(o.targets, ","), "agent")) {
 		dirs = append(dirs, "agent_go/gen")
 		templates = append(templates, engineTemplate)
 	}

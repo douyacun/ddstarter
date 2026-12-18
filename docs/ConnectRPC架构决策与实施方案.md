@@ -13,7 +13,7 @@ DDStarter 用于反复创建独立项目。启用完整云端能力时部署两�
 | 项目生成 | [DDStarter CLI 架构与实施方案](CLI架构与实施方案.md)定义项目声明、按端生成、契约更新和增量补端流程 |
 | 对外业务接口 | 用 Protobuf 定义服务和消息，由 Connect-Go 注册到 Go 标准库 `net/http`。React 使用生成的 TypeScript 客户端调用 Connect |
 | 业务实现 | `api_go` 内按业务模块组织。RPC、MCP 和兼容期的 REST 入口共用 Service、授权和事务逻辑 |
-| Agent | `agent_go` 是独立 Go Module 和进程。引擎基于 Google ADK Go，统一发布镜像，业务项目分别部署。API 通过 gRPC 调用其会话、运行和流式输出接口。Agent 通过 MCP 调用业务工具 |
+| Agent | `agent_go` 是独立 Go Module 和进程。引擎基于 Google ADK Go，业务项目独立构建和部署。API 通过 gRPC 调用其会话、运行和流式输出接口。Agent 通过 MCP 调用业务工具 |
 | 桌面工具 | [Tauri 2 桌面模板](Tauri桌面工具模板架构与实施方案.md)，默认离线运行，按需接入会员、Agent 和独立处理程序 |
 | 网站 | [Next.js + Tailwind CSS + shadcn/ui 网站模板](网站模板架构与实施方案.md)，公开站点与会员工作区按需生成，复用 Member 和 Agent 契约 |
 | 统一移动端 | `mobile_uniapp` 共用 uni-app、Vue 3 和 TypeScript，微信小程序、Android 和 iOS 可独立选择、构建与发布 |
@@ -116,7 +116,7 @@ ddstarter/
 └── go.work                      # 本地联调
 ~~~
 
-模板与 Agent 引擎在同一仓库维护，分别发布版本，各 Go Module 可独立构建。生成项目固定镜像版本，在 `agent_go/` 下分别用 `config/`、`agents/`、`skills/` 维护配置、指令和技能，在 API 注册 MCP 工具，不复制引擎源码。详见 [Agent 架构与实施方案](Agent架构与实施方案.md)。Agent 只引用通用 Agent 契约，不引用 `api_go/internal` 或项目业务消息。业务和 Agent 可以共用 MySQL 实例，分别管理数据和访问权限。Agent 不直接读写业务表。模板生成时记录版本、替换模块路径，排除本地配置、历史数据、构建产物和原仓库元数据。
+模板与 Agent 引擎在同一仓库维护，分别发布版本，各 Go Module 可独立构建。维护版生成项目携带完整引擎源码，在 `agent_go/` 下分别用 `config/`、`agents/`、`skills/` 维护配置、指令和技能，在 API 注册 MCP 工具。详见 [Agent 架构与实施方案](Agent架构与实施方案.md)。Agent 只引用通用 Agent 契约，不引用 `api_go/internal` 或项目业务消息。业务和 Agent 可以共用 MySQL 实例，分别管理数据和访问权限。Agent 不直接读写业务表。模板生成时记录版本、替换模块路径，排除本地配置、历史数据、构建产物和原仓库元数据。
 
 ## 5. Entity 怎样迁移到 Proto
 

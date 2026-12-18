@@ -16,7 +16,7 @@ func TestContainerTemplates(t *testing.T) {
 		{"desktop", nil, []string{"deploy/.env.example", "api_go/Dockerfile"}},
 		{"web", []string{"web_nextjs/Dockerfile", "deploy/nginx/web.conf"}, []string{"deploy/compose.api.yml", "deploy/compose.dev.yml", "deploy/compose.agent.yml"}},
 		{"api,admin", []string{"deploy/compose.local-api.yml", "admin_react/nginx.conf", "api_go/internal/health.go"}, []string{"deploy/compose.agent.yml", "agent_go/Dockerfile", "deploy/nginx/web.conf"}},
-		{"api,web,member,agent", []string{"deploy/compose.agent-db.yml", "deploy/compose.agent.yml", "deploy/scripts/release.sh"}, []string{"deploy/compose.admin.yml", "agent_go/Dockerfile"}},
+		{"api,web,member,agent", []string{"agent_go/Dockerfile", "deploy/compose.agent-db.yml", "deploy/compose.agent.yml", "deploy/scripts/release.sh"}, []string{"deploy/compose.admin.yml"}},
 	} {
 		c := config{Targets: strings.Split(tc.targets, ",")}
 		c.Project.ID = "alpha"
