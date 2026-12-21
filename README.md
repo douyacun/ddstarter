@@ -285,7 +285,7 @@ ddstarter check
 
 > 阅读 AGENTS.md 和 ddstarter.yaml。参考角色管理，新增商品分类列表和编辑功能。先列出契约、数据表、权限、后台页面的改动范围。只有获授权用户能编辑，并发修改时提示刷新。实现后补齐越权、重名和版本冲突测试，执行 ddstarter verify --targets api,admin，报告实际验证结果、跳过项和迁移步骤。
 
-业务代码由 Codex 结合项目实现。CLI 负责项目生成、协议和模型同步、验证及部署。完整示例见 [Codex 开发指南](docs/Codex开发指南.md)。
+业务代码由 Codex 结合项目实现。CLI 负责项目生成、协议和模型同步、验证及部署。完整示例见 [Codex 开发指南](docs/Codex开发指南.md)。业务修复具有通用价值时，参考[模板反哺流程](docs/Codex开发指南.md#从业务项目反哺模板)。
 
 ## 命令速查
 

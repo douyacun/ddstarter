@@ -42,6 +42,9 @@ func TestProjectWorkflow(t *testing.T) {
 				t.Fatal("MCP 契约应只随 API 分发")
 			}
 			links := string(b)
+			if !strings.Contains(links, "test -f ../.agents/skills/ddstarter-feedback/SKILL.md") || strings.Contains(links, "/Users/") {
+				t.Fatal("项目指南应通过相对路径指向可选的工作区反哺流程")
+			}
 			for target, dir := range map[string]string{
 				"api": "api_go", "admin": "admin_react", "agent": "agent_go",
 				"web": "web_nextjs", "desktop": "desktop_tauri", "mobile": "mobile_uniapp",
