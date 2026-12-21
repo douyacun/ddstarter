@@ -21,6 +21,11 @@ func Before(cmd *cobra.Command) error {
 		return err
 	}
 	server := cmd == ServerCmd
+	if server {
+		if err = config.App.EnsureLocalJWTKey(); err != nil {
+			return err
+		}
+	}
 	if err = config.App.Validate(server); err != nil {
 		return err
 	}

@@ -17,5 +17,5 @@ redis:
   password: ""
 middleware:
   jwt:
-    # 启动服务前通过 DDSTARTER_MIDDLEWARE_JWT_KEY 提供独立的随机密钥（至少 32 字节）
+    # 本地留空时自动生成 .env.jwt，生产环境通过 DDSTARTER_MIDDLEWARE_JWT_KEY 提供至少 32 字节的密钥
     key: ""

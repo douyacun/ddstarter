@@ -3,6 +3,7 @@
 .DS_store
 /vendor
 /config.yml
+/.env.jwt
 /config/config.yml
 /api_go
 /bin/

@@ -17,7 +17,10 @@ import (
 const localEnv = "deploy/.env"
 const localAPI = "api_go/config/config.yml"
 
-type setupOptions struct{ infra, initDB, skip bool }
+type setupOptions struct {
+	mode                string
+	infra, initDB, skip bool
+}
 
 // describe 保留机器可读的声明，避免脚本解析终端文案。
 func (r *result) describe(c config) {
@@ -125,7 +128,7 @@ func projectDoctor(o options, r *result) error {
 				if _, err = os.Stat("api_go/config.yml"); os.IsNotExist(err) {
 					r.Message += "\n未找到 API 私有配置，请核对环境变量"
 					if docker {
-						r.Message += "或运行 setup --infra"
+						r.Message += "或运行 ddstarter setup"
 					}
 				}
 			}
@@ -197,6 +200,11 @@ func localConfigs(c config, initDB bool) (files, error) {
 	if len(values["DDSTARTER_MIDDLEWARE_JWT_KEY"]) < 32 {
 		return nil, invalid("JWT 密钥不足 32 字节")
 	}
+	return renderAPI(c, pending, values, initDB)
+}
+
+// renderAPI 共享服务和独立容器使用相同的配置模板和覆盖检查。
+func renderAPI(c config, pending files, values map[string]string, initDB bool) (files, error) {
 	// 兼容旧版备用路径，不能用新建的优先路径遮蔽用户原有设置。
 	existing, err := read(".", localAPI)
 	if os.IsNotExist(err) {
@@ -218,6 +226,7 @@ func localConfigs(c config, initDB bool) (files, error) {
 		return nil, conflict("请核对 API 示例中的本机地址与库名")
 	}
 	for _, pair := range [][2]string{
+		{"  db_name: " + strconv.Quote(c.Project.ID) + "\n", "  db_name: " + strconv.Quote(values["MYSQL_DATABASE"]) + "\n"},
 		{"  port: 3306\n", "  port: " + values["MYSQL_LOCAL_PORT"] + "\n"},
 		{"  user: root\n  password: \"\"", "  user: " + strconv.Quote(values["MYSQL_USER"]) + "\n  password: " + strconv.Quote(values["MYSQL_PASSWORD"])},
 		{"  port: 6379\n  password: \"\"", "  port: " + values["REDIS_LOCAL_PORT"] + "\n  password: " + strconv.Quote(values["REDIS_PASSWORD"])},
@@ -255,43 +264,67 @@ func privateFile(path string, data []byte) error {
 	return e
 }
 
-// execute 在写入前先校验应用、锁文件和参数。默认只还原依赖，启动服务和写库分别授权。
+// dependencyJobs 创建和补装依赖共用同一套锁文件策略。
+func dependencyJobs(c config, apps []string) []task {
+	var jobs []task
+
+	for _, t := range apps {
+		dir := appDir(c, t)
+		if t == "api" || t == "agent" {
+			jobs = append(jobs, task{t, dir, strings.Fields("go mod download")}, task{t, dir, strings.Fields("go mod verify")})
+			continue
+		}
+		jobs = append(jobs, task{t, dir, strings.Fields("pnpm install --frozen-lockfile")})
+		if t == "desktop" {
+			// 仅恢复开发机目标，避免本机初始化额外下载其他平台的原生依赖。
+			jobs = append(jobs, task{t, dir + "/src-tauri", strings.Fields("cargo fetch --locked --target host-tuple")})
+		}
+	}
+	return jobs
+}
+
+// execute 先完成计划和工具检查，确认后才安装依赖、配置服务和初始化空库。
 func (s setupOptions) execute(c config, o options, r *result) error {
 	apps, e := applications(c, o.targets)
 	if e != nil {
 		return e
 	}
-	if !o.dry && !o.yes {
-		return invalid("请先 --dry-run 预览或传 --yes 执行")
+	if e = s.selectMode(c, o, slices.Contains(apps, "api")); e != nil {
+		return e
 	}
-	if s.skip && !s.infra && !s.initDB {
-		return invalid("--skip-deps 需要 --infra 或 --init-db")
+	password := os.Getenv("DDSTARTER_ADMIN_PASSWORD")
+	generate := s.initDB && password == ""
+	if s.initDB && !o.dry && (len(password) > 72 || !generate && strings.TrimSpace(password) == "") {
+		return invalid("管理员密码不能为空白，最多 72 字节")
 	}
-	if (s.infra || s.initDB) && !slices.Contains(apps, "api") {
-		return invalid("基础服务和空库初始化需要 api")
-	}
-	if s.initDB && !o.dry && len(os.Getenv("DDSTARTER_ADMIN_PASSWORD")) > 72 {
-		return invalid("管理员密码最多 72 字节")
-	}
-	if s.initDB && !o.dry && strings.TrimSpace(os.Getenv("DDSTARTER_ADMIN_PASSWORD")) == "" {
-		return invalid("请先设置 DDSTARTER_ADMIN_PASSWORD")
+	if generate {
+		if os.Getenv("DDSTARTER_ENV") == "prod" {
+			return invalid("生产环境请显式设置 DDSTARTER_ADMIN_PASSWORD")
+		}
+		if _, err := os.Lstat(adminFile); !os.IsNotExist(err) {
+			return conflict("已有 .env.admin，请核对后通过 DDSTARTER_ADMIN_PASSWORD 指定口令")
+		}
+		r.Changes = append(r.Changes, "创建 "+adminFile+"（admin 初始密码）")
 	}
 	var jobs []task
 	if !s.skip {
-		for _, t := range apps {
-			dir := appDir(c, t)
-			if t == "api" || t == "agent" {
-				jobs = append(jobs, task{t, dir, strings.Fields("go mod download")}, task{t, dir, strings.Fields("go mod verify")})
-				continue
-			}
-			jobs = append(jobs, task{t, dir, strings.Fields("pnpm install --frozen-lockfile")})
-			if t == "desktop" {
-				// 仅恢复开发机目标，避免本机初始化额外下载其他平台的原生依赖。
-				jobs = append(jobs, task{t, dir + "/src-tauri", strings.Fields("cargo fetch --locked --target host-tuple")})
-			}
-		}
+		jobs = dependencyJobs(c, apps)
 	}
-	var pending files
+	pending := files{}
+	if s.mode == "shared" {
+		if _, err := renderAPI(c, files{}, map[string]string{"MYSQL_DATABASE": sharedName(c)}, true); err != nil {
+			return err
+		}
+		r.Changes = append(r.Changes, "使用 "+infraRoot()+" · "+sharedName(c)+" · 创建 "+localAPI)
+	}
+	if s.mode == "manual" && !apiConfigured() {
+		sample, err := read(".", "api_go/config/config.example.yml")
+		if err != nil {
+			return err
+		}
+		pending[localAPI] = sample
+		r.Changes = append(r.Changes, "创建 "+localAPI+"，请填写 MySQL 和 Redis 连接")
+	}
 	if s.infra {
 		if c.Deploy == "none" || os.Getenv("DDSTARTER_ENV_DIR") != "" {
 			return invalid("--infra 仅支持项目内的 Docker 本地配置")
@@ -309,8 +342,9 @@ func (s setupOptions) execute(c config, o options, r *result) error {
 		}
 		jobs = append(jobs, task{"infra", "deploy", strings.Fields("docker compose --env-file .env -f compose.dev.yml up -d --no-recreate --wait --wait-timeout 120 mysql redis")})
 	}
+	initJob := task{"init", "api_go", strings.Fields("go run -mod=readonly . init_db")}
 	if s.initDB {
-		jobs = append(jobs, task{"init", "api_go", strings.Fields("go run -mod=readonly . init_db")})
+		jobs = append(jobs, initJob)
 	}
 	for _, j := range jobs {
 		r.Changes = append(r.Changes, j.dir+" · "+strings.Join(j.args, " "))
@@ -325,29 +359,64 @@ func (s setupOptions) execute(c config, o options, r *result) error {
 		r.Message = "仅预览，不安装依赖、不启动服务、不写库"
 		return nil
 	}
-	for _, path := range []string{localEnv, localAPI} {
-		if b := pending[path]; b != nil {
-			if e = privateFile(path, b); e != nil {
-				return e
-			}
+	if !o.yes {
+		if e = confirmSetup(r.Changes); e != nil {
+			return e
 		}
 	}
 	for _, j := range jobs {
-		if e = runSetup(j, s.infra); e != nil {
+		if j.label == "init" {
+			continue
+		}
+		if j.label == "infra" && pending[localEnv] != nil {
+			if e = privateFile(localEnv, pending[localEnv]); e != nil {
+				return e
+			}
+		}
+		if e = runSetup(".", j, s.infra, ""); e != nil {
+			return e
+		}
+	}
+	if s.mode == "shared" {
+		pending, e = sharedConfigs(c)
+		if e != nil {
+			return e
+		}
+	}
+	if b := pending[localAPI]; b != nil {
+		if e = privateFile(localAPI, b); e != nil {
 			return e
 		}
 	}
 	r.Message = "初始化完成 · " + c.Project.ID
+	if s.mode == "manual" && pending[localAPI] != nil {
+		r.Message = "请填写 " + localAPI + "，确认目标为空库后执行 ddstarter setup --init-db --skip-deps --yes"
+	}
+	if s.initDB {
+		if generate {
+			password = rand.Text()
+			if e = privateFile(adminFile, []byte("DDSTARTER_ADMIN_PASSWORD="+password+"\n")); e != nil {
+				return e
+			}
+			r.Message += "\n管理员 admin 初始密码见 " + adminFile + "，请登录后修改"
+		}
+		if e = runSetup(".", initJob, s.infra || s.mode == "shared", password); e != nil {
+			if generate {
+				os.Remove(adminFile)
+			}
+			return e
+		}
+	}
 	return nil
 }
 
 // runSetup 仅向初始化子进程提供管理员口令。本地联动时隔离外部连接变量，避免误写其他数据库。
-func runSetup(j task, local bool) error {
+func runSetup(root string, j task, local bool, password string) error {
 	p := exec.Command(j.args[0], j.args[1:]...)
-	p.Dir = j.dir
+	p.Dir = filepath.Join(root, j.dir)
 	for _, kv := range os.Environ() {
 		key, _, _ := strings.Cut(kv, "=")
-		if strings.EqualFold(key, "DEEPSEEK_API_KEY") || j.label != "init" && strings.HasPrefix(key, "DDSTARTER_") {
+		if key == "DDSTARTER_ADMIN_PASSWORD" || strings.EqualFold(key, "DEEPSEEK_API_KEY") || j.label != "init" && strings.HasPrefix(key, "DDSTARTER_") {
 			continue
 		}
 		if local && (strings.HasPrefix(key, "DDSTARTER_MYSQL_") || strings.HasPrefix(key, "DDSTARTER_REDIS_") || strings.HasPrefix(key, "MYSQL_") || strings.HasPrefix(key, "REDIS_") || strings.HasPrefix(key, "COMPOSE_")) {
@@ -364,7 +433,7 @@ func runSetup(j task, local bool) error {
 		defer os.RemoveAll(tmp)
 		mod := filepath.Join(tmp, "go.mod")
 		for _, name := range []string{"go.mod", "go.sum"} {
-			b, e := read(".", j.dir+"/"+name)
+			b, e := read(root, j.dir+"/"+name)
 			if e != nil {
 				return e
 			}
@@ -377,12 +446,13 @@ func runSetup(j task, local bool) error {
 		p.Args = slices.Insert(p.Args, 3, "-modfile="+mod)
 	}
 	if j.label == "init" {
+		p.Env = append(p.Env, "DDSTARTER_ADMIN_PASSWORD="+password)
 		out, err := p.CombinedOutput()
 		if err != nil {
 			if bytes.Contains(out, []byte("目标数据库非空")) {
 				return conflict("目标数据库非空，已停止初始化")
 			}
-			return fmt.Errorf("init_db 失败，请核对连接、管理员密码和已创建的表，未执行清库")
+			return fmt.Errorf("init_db 失败，未清库。核对连接和已有表，确认空库后执行 ddstarter setup --init-db --skip-deps --yes")
 		}
 		return nil
 	}

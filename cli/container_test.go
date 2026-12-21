@@ -57,7 +57,7 @@ func TestContainerTemplates(t *testing.T) {
 // TestAddPreservesEnvironment 补端更新示例文件，不能改变本机生效的配置。
 func TestAddPreservesEnvironment(t *testing.T) {
 	root := testRoot(t)
-	must(t, run([]string{"create", "alpha", "--targets", "api", "--module", "example.org/alpha", "--source", root, "--yes", "--git", "none"}, &result{}))
+	must(t, run([]string{"create", "alpha", "--targets", "api", "--module", "example.org/alpha", "--source", root, "--skip-deps", "--yes", "--git", "none"}, &result{}))
 	t.Chdir("alpha")
 	must(t, os.WriteFile("deploy/.env", []byte("LOCAL_ONLY=1"), 0600))
 	must(t, run([]string{"add", "web", "--source", root, "--yes"}, &result{}))

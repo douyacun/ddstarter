@@ -13,7 +13,7 @@ import (
 // TestAddPlatforms 验证品牌、配置保留、预览、重复增补和冲突前置检查。
 func TestAddPlatforms(t *testing.T) {
 	src := testRoot(t)
-	must(t, run([]string{"create", "elm", "--source", src, "--targets", "web,mobile", "--platforms", "weixin", "--git", "separate", "--yes"}, &result{}))
+	must(t, run([]string{"create", "elm", "--source", src, "--targets", "web,mobile", "--platforms", "weixin", "--git", "separate", "--skip-deps", "--yes"}, &result{}))
 	t.Chdir("elm")
 	for _, f := range []string{"mobile_uniapp/src/account", "web_nextjs/workspace", "proto", "api_go", "agent"} {
 		if _, e := os.Lstat(f); !os.IsNotExist(e) {
@@ -83,7 +83,7 @@ func TestRemote(t *testing.T) {
 	must(t, e)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(b) }))
 	defer srv.Close()
-	args := []string{"create", "site", "--source", srv.URL, "--targets", "web", "--git", "none", "--yes", "--template-version", templateVersion, "--sha256", checksum(b)}
+	args := []string{"create", "site", "--source", srv.URL, "--targets", "web", "--git", "none", "--skip-deps", "--yes", "--template-version", templateVersion, "--sha256", checksum(b)}
 	bad := append([]string{}, args...)
 	bad[len(bad)-1] = strings.Repeat("0", 64)
 	expectCode(t, run(bad, &result{}), 2)

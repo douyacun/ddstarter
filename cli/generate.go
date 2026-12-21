@@ -60,9 +60,15 @@ var hertzManifest string
 var hertzGuide string
 
 //go:embed snapshots/2.0.0/files.txt
-var currentManifest string
+var rpcManifest string
 
 //go:embed snapshots/2.0.0/project.md.tmpl
+var rpcGuide string
+
+//go:embed snapshots/2.1.0/files.txt
+var currentManifest string
+
+//go:embed snapshots/2.1.0/project.md.tmpl
 var currentGuide string
 
 // templateInputs 仅对摘要匹配的正式归档选用发行清单，本地源码和开发包使用当前清单。
@@ -72,6 +78,9 @@ func templateInputs(sha string) (string, string) {
 	}
 	if sha == officialSHA {
 		return currentManifest, currentGuide
+	}
+	if sha == rpcSHA {
+		return rpcManifest, rpcGuide
 	}
 	if sha == hertzSHA {
 		return hertzManifest, hertzGuide

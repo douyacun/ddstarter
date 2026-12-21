@@ -27,9 +27,12 @@ const configOnlySHA = "27ba9861ab77f6d02894321c0b0a6eb92a3d5986a374b9e60d778ebd2
 const hertzVersion = "1.5.1"
 const hertzSHA = "77df91d38f660a850fee13058bc3605ea5224ffebffc380b4dca6b85a2cc817f"
 
-const officialSHA = "bc0e57084c4b58fd0a3ec2929124d44d6bfecaee9f8810635311626cc8ffb18a"
+const officialSHA = "5926a4443f3255f7bf3ffdd2d26f32c12d4f216fe01dbea91164169594d8d1d7"
 
-var releaseHashes = map[string]string{templateVersion: officialSHA, hertzVersion: hertzSHA, configOnlyVersion: configOnlySHA, layeredVersion: layeredSHA, previousVersion: previousSHA, legacyVersion: legacySHA}
+const rpcVersion = "2.0.0"
+const rpcSHA = "bc0e57084c4b58fd0a3ec2929124d44d6bfecaee9f8810635311626cc8ffb18a"
+
+var releaseHashes = map[string]string{templateVersion: officialSHA, rpcVersion: rpcSHA, hertzVersion: hertzSHA, configOnlyVersion: configOnlySHA, layeredVersion: layeredSHA, previousVersion: previousSHA, legacyVersion: legacySHA}
 
 const previousSHA = "0ead0bf4f72b43e069da90846a399b4ec4a5ef999a08ccd44409f918f071b69d"
 

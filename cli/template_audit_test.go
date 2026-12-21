@@ -55,7 +55,7 @@ func TestAdminProjectIdentity(t *testing.T) {
 	src := testRoot(t)
 	const name = "青禾管理"
 	const origin = "http://127.0.0.1:39554"
-	must(t, run([]string{"create", "qinghe", "--module", "example.org/qinghe", "--source", src, "--name", name, "--targets", "api,admin", "--api-url", origin, "--git", "none", "--yes"}, &result{}))
+	must(t, run([]string{"create", "qinghe", "--module", "example.org/qinghe", "--source", src, "--name", name, "--targets", "api,admin", "--api-url", origin, "--git", "none", "--skip-deps", "--yes"}, &result{}))
 	for file, want := range map[string]string{
 		"config/defaultSettings.ts":       name,
 		"src/manifest.json":               name,
@@ -79,7 +79,7 @@ func TestAdminProjectIdentity(t *testing.T) {
 // TestAssistantAdd 先从无助手项目移除路由和页面，再通过正式增补流程恢复完整工作台。
 func TestAssistantAdd(t *testing.T) {
 	src := testRoot(t)
-	must(t, run([]string{"create", "plain", "--module", "example.org/plain", "--source", src, "--targets", "api,admin", "--git", "none", "--yes"}, &result{}))
+	must(t, run([]string{"create", "plain", "--module", "example.org/plain", "--source", src, "--targets", "api,admin", "--git", "none", "--skip-deps", "--yes"}, &result{}))
 	t.Chdir("plain")
 	for _, enabled := range []bool{false, true} {
 		if enabled {
@@ -108,7 +108,7 @@ func TestMemberSurface(t *testing.T) {
 			t.Fatal("会员目录适配器分叉", p)
 		}
 	}
-	must(t, run([]string{"create", "cards", "--module", "example.org/cards", "--source", src, "--targets", "api,member,web,mobile,desktop", "--platforms", "weixin", "--git", "none", "--yes"}, &result{}))
+	must(t, run([]string{"create", "cards", "--module", "example.org/cards", "--source", src, "--targets", "api,member,web,mobile,desktop", "--platforms", "weixin", "--git", "none", "--skip-deps", "--yes"}, &result{}))
 	t.Chdir("cards")
 	for _, enabled := range []bool{false, true} {
 		if enabled {

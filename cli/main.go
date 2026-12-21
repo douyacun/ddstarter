@@ -18,7 +18,7 @@ import (
 	"unicode"
 )
 
-const version = "2.0.0"
+const version = "2.1.0"
 const declaration = "ddstarter.yaml"
 
 // config 描述项目身份、模板版本、生成目标和 Git 布局。
@@ -43,6 +43,7 @@ type config struct {
 
 // options 保存当前子命令的参数，预览和检查模式不得写入目标。
 type options struct {
+	skipDeps                                bool
 	platforms, apiURL, sha, release, output string
 	check                                   bool
 	against                                 string
@@ -225,6 +226,7 @@ func run(args []string, r *result) error {
 		fs.StringVar(&o.targets, "targets", "", "")
 		fs.BoolVar(&o.yes, "yes", false, "")
 		fs.BoolVar(&o.dry, "dry-run", false, "")
+		fs.StringVar(&setup.mode, "mode", "", "")
 		fs.BoolVar(&setup.infra, "infra", false, "")
 		fs.BoolVar(&setup.initDB, "init-db", false, "")
 		fs.BoolVar(&setup.skip, "skip-deps", false, "")
@@ -233,7 +235,7 @@ func run(args []string, r *result) error {
 		fs.StringVar(&o.source, "source", ".", "")
 		fs.StringVar(&o.output, "output", "", "")
 	}
-	if cmd == "verify" || cmd == "build" || cmd == "dev" || cmd == "add" || cmd == "create" || cmd == "doctor" {
+	if cmd == "verify" || cmd == "build" || cmd == "dev" || cmd == "start" || cmd == "add" || cmd == "create" || cmd == "doctor" {
 		fs.StringVar(&o.targets, "targets", "", "")
 		fs.StringVar(&o.platforms, "platforms", "", "")
 	}
@@ -251,6 +253,7 @@ func run(args []string, r *result) error {
 		fs.StringVar(&deployment, "deploy", "", "")
 	}
 	if cmd == "create" {
+		fs.BoolVar(&o.skipDeps, "skip-deps", false, "")
 		fs.StringVar(&o.preset, "preset", "", "")
 		fs.StringVar(&o.file, "config", "", "")
 		fs.StringVar(&o.name, "name", "", "")
@@ -267,7 +270,7 @@ func run(args []string, r *result) error {
 	if cmd == "gen proto" {
 		fs.StringVar(&o.targets, "targets", "", "")
 	}
-	if cmd == "verify" || cmd == "add" || cmd == "dev" || cmd == "build" || cmd == "create" || cmd == "gen proto" || cmd == "gen model" {
+	if cmd == "verify" || cmd == "add" || cmd == "dev" || cmd == "start" || cmd == "build" || cmd == "create" || cmd == "gen proto" || cmd == "gen model" {
 		fs.BoolVar(&o.dry, "dry-run", false, "")
 	}
 	if e := fs.Parse(args); e == flag.ErrHelp {
@@ -293,7 +296,7 @@ func run(args []string, r *result) error {
 		return pack(o, r)
 	case "add":
 		return add(id, o, r)
-	case "dev", "build":
+	case "dev", "start", "build":
 		return processes(cmd, o, r)
 	case "version":
 		r.Message = "ddstarter " + version + " · schema 1"
@@ -457,6 +460,13 @@ func finishProject(cmd string, c config, o options, r *result, menu choiceMenu) 
 	}
 	r.Changes = sortedNames(plan)
 	r.Message = fmt.Sprintf("%s · %s · %s · Git %s · %d 个文件 · %s", c.Project.ID, c.Project.Module, strings.Join(c.Targets, ","), c.Git, len(plan), c.Template.Digest)
+	install := !o.skipDeps && !o.offline
+	if c.Git != "none" {
+		r.Message += " · master 首次提交「项目初始化」"
+	}
+	if install {
+		r.Message += " · 安装依赖"
+	}
 	if o.dry {
 		r.Status = "preview"
 		return nil
@@ -465,7 +475,7 @@ func finishProject(cmd string, c config, o options, r *result, menu choiceMenu) 
 		if !o.interactive() {
 			return invalid("非交互创建请传 --yes 或 --dry-run")
 		}
-		menu.progress("2/3  已生成文件计划")
+		menu.progress("2/3  " + r.Message)
 		if err := menu.confirm(c, r.Changes, "创建"); err != nil {
 			return err
 		}
@@ -474,10 +484,21 @@ func finishProject(cmd string, c config, o options, r *result, menu choiceMenu) 
 	if e = publish(c, plan); e != nil {
 		return e
 	}
+	if install {
+		apps, err := applications(c, "")
+		if err != nil {
+			return err
+		}
+		for _, j := range dependencyJobs(c, apps) {
+			if err = runSetup(c.Project.ID, j, false, ""); err != nil {
+				return fmt.Errorf("项目已创建，依赖安装失败。请进入 %s 执行 ddstarter setup --mode deps --yes 重试: %w", c.Project.ID, err)
+			}
+		}
+	}
 	if o.interactive() {
 		menu.success("项目创建完成")
 	}
-	r.Message += "\n" + nextSteps(c)
+	r.Message += "\n" + nextSteps(c, install)
 	return nil
 }
 func main() {

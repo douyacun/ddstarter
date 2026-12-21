@@ -38,13 +38,13 @@ func TestPreferences(t *testing.T) {
 	if !bytes.Equal(before, after) {
 		t.Fatal("非法偏好改写了文件")
 	}
-	must(t, run(strings.Fields("create mall --preset management --yes"), &result{}))
+	must(t, run(strings.Fields("create mall --preset management --skip-deps --yes"), &result{}))
 	c, e := load("mall/ddstarter.yaml")
 	must(t, e)
 	if c.Project.Module != "example.org/team/mall" || c.Git != "none" || c.Deploy != "none" {
 		t.Fatal(c)
 	}
-	must(t, run(strings.Fields("create shop --preset ai --module example.net/shop --deploy docker --git mono --yes"), &result{}))
+	must(t, run(strings.Fields("create shop --preset ai --module example.net/shop --deploy docker --git mono --skip-deps --yes"), &result{}))
 	c, e = load("shop/ddstarter.yaml")
 	must(t, e)
 	if c.Project.Module != "example.net/shop" || c.Git != "mono" || c.Deploy != "docker" {
@@ -68,7 +68,7 @@ func TestPresets(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	for _, key := range presetNames {
 		name := "demo-" + key
-		args := []string{"create", name, "--source", root, "--preset", key, "--module", "example.org/" + name, "--git", "none", "--yes"}
+		args := []string{"create", name, "--source", root, "--preset", key, "--module", "example.org/" + name, "--git", "none", "--skip-deps", "--yes"}
 		must(t, run(args, &result{}))
 		c, err := load(name + "/ddstarter.yaml")
 		must(t, err)
@@ -92,7 +92,7 @@ func TestPresets(t *testing.T) {
 func TestAddMenu(t *testing.T) {
 	root := testRoot(t)
 	t.Setenv("HOME", t.TempDir())
-	must(t, run([]string{"create", "desk", "--targets", "web", "--source", root, "--git", "none", "--yes"}, &result{}))
+	must(t, run([]string{"create", "desk", "--targets", "web", "--source", root, "--git", "none", "--skip-deps", "--yes"}, &result{}))
 	t.Chdir("desk")
 	pick := func(input string, dry bool) error {
 		old, err := load(declaration)
@@ -138,7 +138,7 @@ func TestLocalTemplateParent(t *testing.T) {
 	if o.source != "./ddstarter" || !strings.Contains(out.String(), "AGENTS.md") {
 		t.Fatal(o.source, out.String())
 	}
-	args := []string{"create", "demo", "--module", "example.org/demo", "--targets", "api,admin", "--deploy", "docker", "--git", "none", "--yes", "--source", "."}
+	args := []string{"create", "demo", "--module", "example.org/demo", "--targets", "api,admin", "--deploy", "docker", "--git", "none", "--skip-deps", "--yes", "--source", "."}
 	err := run(args, &result{})
 	expectCode(t, err, 2)
 	if !strings.Contains(err.Error(), "模板根目录") || strings.Contains(err.Error(), "lstat") {

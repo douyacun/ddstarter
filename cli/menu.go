@@ -19,7 +19,11 @@ type choiceMenu struct {
 }
 
 var menuLabels = map[string]string{
-	"codeup": "官方固定模板 " + templateVersion, "local": "本地模板目录", "https": "自建 HTTPS 模板",
+	"setup-shared": "共享 infra_docker · 使用项目专属库",
+	"setup-docker": "独立 Docker · 启动 MySQL 和 Redis",
+	"setup-manual": "手动配置 · 自备 MySQL 和 Redis",
+	"setup-deps":   "仅安装依赖",
+	"codeup":       "官方固定模板 " + templateVersion, "local": "本地模板目录", "https": "自建 HTTPS 模板",
 	"management": "管理系统 · API + 后台", "ai": "AI 应用 · API + 后台 + 助手",
 	"site": "企业官网 · 网站", "saas": "SaaS · API + 后台 + 网站 + 会员",
 	"app": "移动应用 · API + 后台 + 移动端 + 会员", "tool": "桌面工具", "all": "全部应用与功能", "custom": "自定义 · 保留当前选择",

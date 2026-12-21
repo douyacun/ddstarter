@@ -27,6 +27,10 @@ func testRoot(t *testing.T) string {
 	t.Helper()
 	// 隔离本机个人偏好和离线模板缓存，避免开发机配置影响脚本回归。
 	t.Setenv("HOME", t.TempDir())
+	for _, role := range []string{"AUTHOR", "COMMITTER"} {
+		t.Setenv("GIT_"+role+"_NAME", "DDStarter Test")
+		t.Setenv("GIT_"+role+"_EMAIL", "test@example.org")
+	}
 	src, e := filepath.Abs("..")
 	must(t, e)
 	t.Chdir(t.TempDir())
@@ -36,7 +40,7 @@ func testRoot(t *testing.T) string {
 func TestCreateProjects(t *testing.T) {
 	src := testRoot(t)
 	for _, id := range []string{"mall", "crm"} {
-		args := []string{"create", id, "--targets", "api,admin,agent", "--name", "管理后台 '测试'", "--source", src, "--module", "example.com/" + id, "--non-interactive", "--git", "none"}
+		args := []string{"create", id, "--targets", "api,admin,agent", "--name", "管理后台 '测试'", "--source", src, "--module", "example.com/" + id, "--skip-deps", "--non-interactive", "--git", "none"}
 		var preview, result result
 		must(t, run(append(args, "--dry-run"), &preview))
 		entries, e := os.ReadDir(".")
@@ -93,7 +97,7 @@ func TestConfigAndModelPreview(t *testing.T) {
 	cfg := `{"schemaVersion":1,"template":{"version":"local"},"project":{"id":"mini","module":"example.com/mini"},"targets":["api"],"git":"none"}`
 	must(t, os.WriteFile("input.yaml", []byte(cfg), 0600))
 	var r result
-	must(t, run([]string{"create", "--config", "input.yaml", "--source", src, "--yes"}, &r))
+	must(t, run([]string{"create", "--config", "input.yaml", "--source", src, "--skip-deps", "--yes"}, &r))
 	if _, e := os.Stat("mini/admin_react"); !os.IsNotExist(e) {
 		t.Fatal("不应生成后台")
 	}
@@ -186,7 +190,7 @@ func TestAssistantSelection(t *testing.T) {
 		{"panel", "api,admin,agent", true, false}, {"reader", "api,member,agent", false, true}, {"both", "api,admin,member,agent", true, true},
 	} {
 		var r result
-		must(t, run([]string{"create", tc.id, "--targets", tc.targets, "--source", src, "--git", "none", "--module", "example.com/" + tc.id, "--yes"}, &r))
+		must(t, run([]string{"create", tc.id, "--targets", tc.targets, "--source", src, "--git", "none", "--module", "example.com/" + tc.id, "--skip-deps", "--yes"}, &r))
 		for _, file := range []string{"main.go", "go.mod", "go.sum", "Dockerfile", "architecture_test.go", "buf.gen.yaml", "scripts/init.sql", "internal/app/testdata/a2ui-v0.9.jsonl", "internal/app/engine.go", "gen/agent/v1/agent.pb.go"} {
 			b, err := read(tc.id, "agent_go/"+file)
 			must(t, err)
@@ -223,7 +227,7 @@ func TestAssistantSelection(t *testing.T) {
 // TestAgentSourceAdd 对接已有 API 时，助手可以分仓开发，增补入口不能改写已有引擎。
 func TestAgentSourceAdd(t *testing.T) {
 	src := testRoot(t)
-	must(t, run([]string{"create", "desk", "--source", src, "--targets", "admin", "--api-url", "https://api.example.org", "--git", "separate", "--yes"}, &result{}))
+	must(t, run([]string{"create", "desk", "--source", src, "--targets", "admin", "--api-url", "https://api.example.org", "--git", "separate", "--skip-deps", "--yes"}, &result{}))
 	t.Chdir("desk")
 	must(t, run([]string{"add", "agent", "--source", src, "--yes"}, &result{}))
 	if _, err := os.Stat("agent_go/.git"); err != nil {

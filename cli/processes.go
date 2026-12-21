@@ -96,6 +96,41 @@ func tasks(cmd string, c config, o options) ([]task, error) {
 	}
 	return jobs, nil
 }
+
+// prepareLocalAPI 仅初始化新项目。已有配置与本地容器一致时只恢复容器，其余连接由用户管理。
+func prepareLocalAPI(c config, o options, r *result) error {
+	if externalConnections() {
+		return nil
+	}
+	o.yes = true
+	o.targets = "api"
+	s := setupOptions{skip: true}
+	if apiConfigured() {
+		if _, err := os.Stat(localEnv); err != nil {
+			return nil
+		}
+		if _, err := localConfigs(c, true); err != nil {
+			return nil
+		}
+		s.infra = true
+	} else {
+		if os.Getenv("DDSTARTER_INFRA_DIR") != "" {
+			s.mode = "shared"
+		} else if _, err := exec.LookPath("docker"); err == nil && c.Deploy != "none" {
+			s.mode = "docker"
+		} else {
+			return invalid("未配置 API 连接，请先运行 ddstarter setup --mode manual --skip-deps --yes 并填写数据库配置")
+		}
+	}
+	if err := s.execute(c, o, r); err != nil {
+		return err
+	}
+	if !o.dry && !o.machine {
+		fmt.Fprintln(os.Stderr, r.Message)
+	}
+	return nil
+}
+
 func processes(cmd string, o options, r *result) error {
 	c, e := load(declaration)
 	if e != nil {
@@ -107,9 +142,21 @@ func processes(cmd string, o options, r *result) error {
 	if e = check(".", c); e != nil {
 		return e
 	}
+	start := cmd == "start"
+	if start {
+		cmd = "dev"
+		if o.platforms == "" && len(c.Platforms) > 1 && (o.targets == "" || slices.Contains(strings.Split(o.targets, ","), "mobile")) {
+			o.platforms = c.Platforms[0]
+		}
+	}
 	jobs, e := tasks(cmd, c, o)
 	if e != nil {
 		return e
+	}
+	if start && slices.ContainsFunc(jobs, func(j task) bool { return j.label == "api" }) {
+		if e = prepareLocalAPI(c, o, r); e != nil {
+			return e
+		}
 	}
 	for _, j := range jobs {
 		r.Changes = append(r.Changes, j.label+" · "+strings.Join(j.args, " "))
@@ -169,6 +216,11 @@ func supervise(ctx context.Context, jobs []task) error {
 	for _, j := range jobs {
 		p := exec.Command(j.args[0], j.args[1:]...)
 		p.Dir = j.dir
+		if j.label == "api" && j.args[1] == "run" {
+			if err := injectSharedRedis(p); err != nil {
+				return err
+			}
+		}
 		if j.label == "agent" && j.args[1] == "run" {
 			p.Env = os.Environ()
 			if os.Getenv("AGENT_CONFIG") == "" {

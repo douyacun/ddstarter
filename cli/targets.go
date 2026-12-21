@@ -260,14 +260,38 @@ func renderClient(path string, b []byte, c config) ([]byte, error) {
 	return encode(m), nil
 }
 
+// initGit 固定新仓的首分支，隔离父仓的工作树、对象库和暂存区。
 func initGit(root string) error {
-	cmd := exec.Command("git", "init", "-q")
+	return projectGit(root, "init", "-q", "-b", "master")
+}
+
+func projectGit(root string, args ...string) error {
+	cmd := exec.Command("git", args...)
 	cmd.Dir = root
-	cmd.Env = append(os.Environ(), "GIT_DIR=.git", "GIT_WORK_TREE=.")
-	if e := cmd.Run(); e != nil {
-		return fmt.Errorf("Git 初始化失败 %w", e)
+	for _, kv := range os.Environ() {
+		key, _, _ := strings.Cut(kv, "=")
+		switch key {
+		case "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX":
+			continue
+		}
+		cmd.Env = append(cmd.Env, kv)
+	}
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("Git %s 失败，请检查 Git 配置及 user.name、user.email: %w", args[0], err)
 	}
 	return nil
+}
+
+// newRepository 仅提交临时目录中的生成文件，依赖安装和运行时配置在首次提交之后执行。
+func newRepository(root string) error {
+	if err := initGit(root); err != nil {
+		return err
+	}
+	if err := projectGit(root, "add", "--all", "--", "."); err != nil {
+		return err
+	}
+	return projectGit(root, "commit", "-q", "-m", "项目初始化")
 }
 
 // 分仓模式保留根仓维护契约与项目声明。各端自带生成物、依赖锁和构建入口。
@@ -275,13 +299,13 @@ func repositories(root string, c config) error {
 	if c.Git == "none" {
 		return nil
 	}
-	if e := initGit(root); e != nil {
+	if e := newRepository(root); e != nil {
 		return e
 	}
 	if c.Git == "separate" {
 		for _, t := range c.Targets {
 			if d := appDir(c, t); d != "" {
-				if e := initGit(filepath.Join(root, d)); e != nil {
+				if e := newRepository(filepath.Join(root, d)); e != nil {
 					return e
 				}
 			}

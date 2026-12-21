@@ -12,7 +12,7 @@ import (
 func TestContainerSelection(t *testing.T) {
 	src := testRoot(t)
 	for _, mode := range []string{"none", "docker"} {
-		must(t, run([]string{"create", mode, "--targets", "web", "--source", src, "--deploy", mode, "--yes", "--git", "none"}, &result{}))
+		must(t, run([]string{"create", mode, "--targets", "web", "--source", src, "--deploy", mode, "--skip-deps", "--yes", "--git", "none"}, &result{}))
 		for _, f := range []string{"deploy/flow.yml", "deploy/scripts/flow.sh", "web_nextjs/Dockerfile", "web_nextjs/.dockerignore"} {
 			_, err := os.Stat(filepath.Join(mode, f))
 			if mode == "none" && !os.IsNotExist(err) || mode == "docker" && err != nil {
@@ -41,7 +41,7 @@ func TestContainerSelection(t *testing.T) {
 // TestRegistryBundle 用临时 Docker 替身检查摘要回读和架构缺失，绝不向外发送测试镜像。
 func TestRegistryBundle(t *testing.T) {
 	src := testRoot(t)
-	must(t, run([]string{"create", "site", "--targets", "web", "--source", src, "--yes", "--git", "none"}, &result{}))
+	must(t, run([]string{"create", "site", "--targets", "web", "--source", src, "--skip-deps", "--yes", "--git", "none"}, &result{}))
 	t.Chdir("site")
 	dir, err := os.Getwd()
 	must(t, err)

@@ -18,9 +18,10 @@ const usage = `DDStarter ` + version + `  ·  多端项目脚手架
 
 开发与验证（在含 ddstarter.yaml 的项目根目录执行）
   info                     查看项目、模板摘要、应用和部署信息
-  setup --dry-run|--yes    按锁文件安装依赖，可选 --infra、--init-db，详见 ddstarter help setup
+  setup                    选择本地服务、安装依赖、初始化空库，详见 ddstarter help setup
   add [目标] [--yes]          省略目标进入增补菜单，已有应用保留
   check                    检查声明、目录、模块路径及关键文件
+  start [--targets 列表]    准备本地数据服务并直接启动应用，详见 ddstarter help start
   dev [--targets 列表]      启动开发服务，助手需显式指定 --targets agent，多平台移动端用 --platforms 选一个
   build [--targets 列表]    构建应用，可用 --platforms 限定移动平台
   verify [--targets 列表]   按端校验协议、测试和构建，--dry-run 仅预览
@@ -80,7 +81,7 @@ const createUsage = `ddstarter create [ID] [选项]  ·  在当前目录下新�
                        HTTP 仅允许 localhost 或 127.0.0.1，可带端口。
 
 工程布局
-  --git 模式            Git 仓库初始化方式，默认 mono
+  --git 模式            Git 仓库初始化方式，默认 mono。新仓使用 master，首次提交「项目初始化」
 ` + gitHelp + `
   --deploy 模式         是否生成容器构建和部署文件，不会实际启动或发布
                        docker   包含 api、admin、web 或助手源码时默认启用
@@ -90,11 +91,12 @@ const createUsage = `ddstarter create [ID] [选项]  ·  在当前目录下新�
   --source 来源         默认从 Codeup 获取固定模板，首次下载需要 SSH 读权限。
                        在模板仓根目录默认读取本地源码。也可指定本地模板目录、
                        ` + codeupSource + ` 或自建 HTTPS 模板 ZIP 地址。
-  --template-version 版本  默认 ` + templateVersion + `，兼容 ` + hertzVersion + "、" + configOnlyVersion + "、" + layeredVersion + "、" + previousVersion + "、" + legacyVersion + `，已有项目沿用创建时的模板。
+  --template-version 版本  默认 ` + templateVersion + `，兼容 ` + rpcVersion + "、" + hertzVersion + "、" + configOnlyVersion + "、" + layeredVersion + "、" + previousVersion + "、" + legacyVersion + `，已有项目沿用创建时的模板。
                        显式指定版本可在维护仓选择发行版。
   --sha256 摘要         模板 ZIP 的 64 位小写十六进制 SHA-256。自建站需同时提供
                        --template-version 和 --sha256，Codeup 自动校验内置摘要。
                        使用本地目录时不要传版本和归档摘要。
+  --skip-deps           创建后跳过依赖安装，稍后执行 ddstarter setup --mode deps --yes。离线创建自动跳过。
   --offline             远程模板只用本机缓存，缺失或损坏时报错。首次联网可运行
                        ddstarter doctor --template-version ` + templateVersion + ` 预热缓存。
                        此选项不负责安装项目依赖。
@@ -102,7 +104,7 @@ const createUsage = `ddstarter create [ID] [选项]  ·  在当前目录下新�
 执行与输出
   --dry-run             只预览文件和配置，不创建目录、不初始化 Git、不填充缓存。
                        仍需读取模板，可能联网。与 --yes 同时使用时仍只预览。
-  --yes                 跳过交互和最终确认，校验通过后直接创建。请先提供完整参数。
+  --yes                 跳过交互和最终确认，创建项目并按锁文件安装依赖。请先提供完整参数。
   --non-interactive     禁止提问，脚本中需搭配 --yes 或 --dry-run。
   --json                标准输出返回 JSON，同时关闭交互，需搭配 --yes 或 --dry-run。
   --verbose             输出文件明细，显式指定本地模板时还会显示来源目录。
@@ -122,7 +124,7 @@ const createUsage = `ddstarter create [ID] [选项]  ·  在当前目录下新�
   ddstarter create desk --module example.com/desk --targets api,admin,agent --yes
 
 创建后进入项目目录，阅读 README.md 和 AGENTS.md，执行 ddstarter verify --dry-run。
-创建只生成源码及配置，不会安装依赖、初始化数据库或推送 Git 远端。`
+创建后进入项目执行 ddstarter start。创建过程不会初始化数据库或推送 Git 远端。`
 
 const targetHelp = `    api       Go + ConnectRPC 后端，生成 api_go/
     admin     React + Ant Design 管理后台，生成 admin_react/
@@ -141,13 +143,23 @@ const gitHelp = `    mono      所有应用和契约共用一个 Git 仓库
     none      不初始化 Git，适合已有仓库或临时验证`
 
 var commandHelp = map[string]string{
-	"setup": `ddstarter setup [--targets api,admin] [--infra] [--init-db] [--skip-deps] --dry-run|--yes
-  默认按锁文件恢复项目已选应用的依赖。--targets 可选 api、admin、web、mobile、desktop，用逗号分隔。
-  --infra      为 Docker 项目补齐缺失的本地私有配置，启动 MySQL 和 Redis 并等待健康
-  --init-db    使用 API 的 init_db 仅初始化空库，执行前设置 DDSTARTER_ADMIN_PASSWORD
-               与 --infra 同用时限定本地配置，单独使用时按 API 配置及环境变量连接
-  --skip-deps  已安装依赖时仅执行上述服务或数据库步骤
-  --dry-run    只预览，无需口令。--yes 确认执行，--json 输出结构化结果`,
+	"start": `ddstarter start [--targets api,admin] [--platforms weixin] [--dry-run]
+  在项目根目录直接启动开发服务。首次启动 API 时优先使用 DDSTARTER_INFRA_DIR 指定的共享服务，
+  否则使用项目独立 Docker，自动初始化空库。已有自定义连接直接复用，不建表。
+  移动端默认使用首个已选平台，助手须显式传 --targets agent。Ctrl+C 停止应用，数据容器继续运行。
+  --dry-run 只预览。仅启动应用、不准备本地数据服务请用 ddstarter dev。`,
+	"setup": `ddstarter setup [--mode shared|docker|manual|deps] [--targets api,admin] [--dry-run|--yes]
+  终端中选择模式并确认。--yes 自动执行，首次 API 优先显式配置的共享目录，其次独立 Docker，最后手动配置。
+  已有 API 配置或外部连接变量时默认只安装依赖。没有 API 时只安装依赖。
+  --mode shared  使用 ../infra_docker 或 DDSTARTER_INFRA_DIR，首次创建项目库、账号并初始化空库
+  --mode docker  启动项目独立 MySQL 和 Redis，首次生成 API 配置并初始化空库
+  --mode manual  补齐 API 私有配置样例，自行填写连接后用 --init-db
+  --mode deps    仅安装锁定依赖。--targets 限定应用，多个用逗号分隔
+  --infra        仅启动独立容器并补齐配置，可与 --init-db 同用，不与 --mode 同用
+  --init-db      明确初始化目标空库，非空拒绝。单独使用时按 API 配置及环境变量连接
+                 admin 密码默认随机生成到 .env.admin，可通过 DDSTARTER_ADMIN_PASSWORD 指定
+  --skip-deps    跳过依赖安装，须指定服务模式、--infra 或 --init-db
+  --dry-run      只预览。--json 输出结构化结果，执行需加 --yes`,
 	"info":   "ddstarter info [--json]  离线显示项目、CLI、模板摘要、应用、平台和部署方式",
 	"doctor": "ddstarter doctor [--targets api,admin] [--json]  项目内检查已生成文件、开发工具和配置状态。项目外检查模板，指定 --source 或 --template-version 可切换到模板检查。",
 	"self": `ddstarter self upgrade --version X.Y.Z --sha256 二进制摘要 [--binary 本地文件 | --offline] --dry-run|--yes

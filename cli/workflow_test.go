@@ -26,7 +26,7 @@ func TestProjectWorkflow(t *testing.T) {
 		{"desktopapp", "desktop", []string{"cargo test --locked", "desktop_tauri/src-tauri/src/main.rs"}, []string{"api_go/", "pnpm tsc", "gen proto"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			args := []string{"create", tc.name, "--source", root, "--targets", tc.targets, "--module", "example.org/" + tc.name, "--git", "none", "--yes"}
+			args := []string{"create", tc.name, "--source", root, "--targets", tc.targets, "--module", "example.org/" + tc.name, "--git", "none", "--skip-deps", "--yes"}
 			if tc.name == "external" {
 				args = append(args, "--api-url", "https://api.example.org")
 			}
@@ -111,7 +111,7 @@ func TestVerifyTargets(t *testing.T) {
 // TestWorkflowAdd 自动更新未改动的指南，同时保留已经写入业务约定的项目文件。
 func TestWorkflowAdd(t *testing.T) {
 	src := testRoot(t)
-	must(t, run([]string{"create", "shop", "--module", "example.org/shop", "--targets", "api", "--source", src, "--git", "none", "--yes"}, &result{}))
+	must(t, run([]string{"create", "shop", "--module", "example.org/shop", "--targets", "api", "--source", src, "--git", "none", "--skip-deps", "--yes"}, &result{}))
 	t.Chdir("shop")
 	must(t, run([]string{"add", "admin", "--source", src, "--yes"}, &result{}))
 	b, err := read(".", "AGENTS.md")

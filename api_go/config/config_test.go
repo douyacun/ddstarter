@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -66,5 +67,41 @@ func TestRetiredAuthorization(t *testing.T) {
 		if (err == nil) != (mode == "" || mode == "rbac") {
 			t.Fatalf("旧配置 %q 校验异常 %v", mode, err)
 		}
+	}
+}
+
+// TestLocalJWTKey 验证本地密钥跨重启复用，配置优先，生产环境不读写本地密钥。
+func TestLocalJWTKey(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for _, c := range []*Config{{Env: "prod"}, {Env: "debug", Middleware: Middleware{Jwt: MiddlewareJwt{Key: "short"}}}} {
+		old := c.Middleware.Jwt.Key
+		if err := c.EnsureLocalJWTKey(); err != nil || c.Middleware.Jwt.Key != old {
+			t.Fatal("覆盖显式配置或生产配置")
+		}
+	}
+	if _, err := os.Stat(".env.jwt"); !os.IsNotExist(err) {
+		t.Fatal("意外生成本地密钥")
+	}
+	first := Config{Env: "debug"}
+	if err := first.EnsureLocalJWTKey(); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(".env.jwt")
+	if err != nil || info.Mode().Perm() != 0600 || len(first.Middleware.Jwt.Key) != 64 {
+		t.Fatal("密钥长度或权限错误")
+	}
+	next := Config{Env: "test"}
+	if err := next.EnsureLocalJWTKey(); err != nil || next.Middleware.Jwt.Key != first.Middleware.Jwt.Key {
+		t.Fatal("重启未复用原密钥")
+	}
+	prod := Config{Env: "prod"}
+	if err := prod.EnsureLocalJWTKey(); err != nil || prod.Middleware.Jwt.Key != "" {
+		t.Fatal("生产环境误用本地密钥")
+	}
+	if err := os.WriteFile(".env.jwt", []byte("bad"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := (&Config{Env: "debug"}).EnsureLocalJWTKey(); err == nil {
+		t.Fatal("不应静默替换损坏密钥")
 	}
 }

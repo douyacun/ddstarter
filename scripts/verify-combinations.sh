@@ -23,7 +23,7 @@ while [ "$mask" -lt 128 ]; do
     if [ $((bits & bit)) -ne 0 ]; then names=${names:+$names,}$name; fi
     bit=$((bit*2))
   done
-  set -- --source "$base" --targets "$names" --module example.org/sample --git none --yes
+  set -- --source "$base" --targets "$names" --module example.org/sample --git none --skip-deps --yes
   if [ $((bits & 8)) -ne 0 ]; then set -- "$@" --platforms weixin,android,ios; fi
   if [ $((bits & 1)) -eq 0 ]; then set -- "$@" --api-url https://api.example.org; fi
   echo "验证 $names"

@@ -19,7 +19,7 @@ func TestCreateHelp(t *testing.T) {
 			t.Fatal(args)
 		}
 	}
-	for _, key := range strings.Fields("name module preset targets platforms api-url git deploy config source template-version sha256 offline dry-run yes non-interactive json verbose") {
+	for _, key := range strings.Fields("name module preset targets platforms api-url git deploy config source template-version sha256 offline skip-deps dry-run yes non-interactive json verbose") {
 		if !strings.Contains(createUsage, "\n  --"+key+" ") {
 			t.Error("缺少创建参数", key)
 		}
@@ -72,7 +72,7 @@ func createWithInput(t *testing.T, root, name, input string) (config, string) {
 	m := choiceMenu{bufio.NewReader(strings.NewReader(input)), &out, false}
 	c := config{Schema: 1, Targets: []string{"api", "admin"}, Git: "mono"}
 	c.Template.Version = "local"
-	if e := m.create(c, options{source: root}, preferences{"modulePrefix": "example.org"}, &result{}); e != nil {
+	if e := m.create(c, options{source: root, skipDeps: true}, preferences{"modulePrefix": "example.org"}, &result{}); e != nil {
 		t.Fatal(e, out.String())
 	}
 	got, e := load(name + "/" + declaration)

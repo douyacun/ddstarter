@@ -374,14 +374,13 @@ func (m choiceMenu) confirm(c config, paths []string, action string) error {
 }
 
 // nextSteps 只列出已选端实际能运行的命令，多平台开发时限定一个目标。
-func nextSteps(c config) string {
+func nextSteps(c config, installed bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "已创建 %s，下一步\n  cd %s\n", c.Project.Name, c.Project.ID)
-	b.WriteString("  ddstarter doctor\n  ddstarter setup --dry-run\n  ddstarter setup --yes\n")
-	if has(c, "api") {
-		b.WriteString("  按 README.md 配置 MySQL、Redis 和 JWT，仅首次初始化空库。\n")
+	if !installed {
+		b.WriteString("  ddstarter setup --mode deps --yes\n")
 	}
-	b.WriteString("  ddstarter verify --dry-run\n  ddstarter dev")
+	b.WriteString("  ddstarter start")
 	if len(c.Platforms) > 1 {
 		b.WriteString(" --platforms " + c.Platforms[0])
 	}

@@ -2,6 +2,9 @@
 package config
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -108,6 +111,46 @@ func LoadConfig(path string) error {
 func validPort(value string) bool {
 	p, err := strconv.ParseUint(value, 10, 16)
 	return err == nil && p > 0
+}
+
+// EnsureLocalJWTKey 只为本地服务补齐未配置的密钥，生产实例必须共享显式配置。
+func (c *Config) EnsureLocalJWTKey() error {
+	if c.Middleware.Jwt.Key != "" || (c.Env != "debug" && c.Env != "test") {
+		return nil
+	}
+	const path = ".env.jwt"
+	// 独占创建，避免重复启动覆盖已签发令牌使用的密钥。
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err == nil {
+		var raw [32]byte
+		rand.Read(raw[:])
+		key := hex.EncodeToString(raw[:])
+		_, writeErr := f.WriteString(key)
+		if err := errors.Join(writeErr, f.Close()); err != nil {
+			return fmt.Errorf("保存本地 JWT 密钥: %w", err)
+		}
+		c.Middleware.Jwt.Key = key
+		return nil
+	}
+	if !errors.Is(err, os.ErrExist) {
+		return fmt.Errorf("创建本地 JWT 密钥: %w", err)
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() != 64 {
+		return fmt.Errorf("请检查 .env.jwt 文件内容和权限（0600）")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if _, err = hex.DecodeString(string(data)); err != nil {
+		return fmt.Errorf(".env.jwt 密钥格式错误")
+	}
+	c.Middleware.Jwt.Key = string(data)
+	return nil
 }
 
 // Validate 仅服务进程需要 JWT 和 Redis，建表和模型生成只依赖 MySQL。
