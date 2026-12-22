@@ -1,3 +1,5 @@
+import { useIntl } from '@umijs/max';
+import { msg, type MessageKey } from '@/i18n';
 import {
   Alert,
   Button,
@@ -14,13 +16,13 @@ import {
   Switch,
   Typography,
 } from 'antd';
-import { useEffect, useState } from 'react';
+import { menuLabels } from '../../Menu/filter';
+import { useEffect, useMemo, useState } from 'react';
 import { fetchMenu } from '@/services/system/menu';
 import { addRole, getRole, updateRole } from '@/services/system/role';
 import {
   changes,
   flatten,
-  type Grant,
   grantTree,
   isBuiltinAdmin,
   roleIds,
@@ -45,17 +47,19 @@ export default function RoleModal({
   onCancel,
   onSuccess,
 }: RoleModalProps) {
+  const intl = useIntl();
   const [form] = Form.useForm<API.Role>();
   const [modal, holder] = Modal.useModal();
   const [source, setSource] = useState<API.Role>();
-  const [roots, setRoots] = useState<Grant[]>([]);
+  const [menus, setMenus] = useState<API.Menu[]>([]);
+  const roots = useMemo(() => grantTree(menuLabels(menus, intl.messages)), [menus, intl]);
   const [selected, setSelected] = useState(new Set<string>());
-  const [error, setError] = useState('');
+  const [error, setError] = useState<MessageKey | ''>('');
   const [retry, setRetry] = useState(0);
   const [dirty, setDirty] = useState(false);
   const [preview, setPreview] = useState<API.Role>();
   const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState('');
+  const [failure, setFailure] = useState<MessageKey | ''>('');
   const edit = Boolean(id) && !copy;
   const admin = edit && isBuiltinAdmin(source);
   const [conflict, setConflict] = useState(false);
@@ -82,23 +86,23 @@ export default function RoleModal({
         throw Error();
       const role = detail?.data;
       if (copy && isBuiltinAdmin(role)) {
-        setError('内置管理员不支持复制，请新建普通角色');
+        setError('permissions.builtin');
         return;
       }
       if (
         (id && !role?.version) ||
         response.data.some((menu) => menu.has_write === undefined)
       ) {
-        setError('未获取最新授权信息，请重新加载');
+        setError('permissions.stale');
         return;
       }
       const tree = grantTree(response.data);
       if (!tree.length) {
-        setError('暂无可分配的权限，请检查菜单配置');
+        setError('permissions.none');
         return;
       }
       const ids = roleIds(role);
-      setRoots(tree);
+      setMenus(response.data);
       setSource(role);
       setSelected(
         copy
@@ -118,7 +122,7 @@ export default function RoleModal({
       });
     }
     load().catch(() => {
-      if (active) setError('权限或角色加载失败');
+      if (active) setError('permissions.loadError');
     });
     return () => {
       active = false;
@@ -142,9 +146,9 @@ export default function RoleModal({
       return;
     }
     modal.confirm({
-      title: '放弃未保存的修改？',
-      okText: '放弃修改',
-      cancelText: '继续编辑',
+      title: msg('permissions.discardPrompt'),
+      okText: msg('permissions.discard'),
+      cancelText: msg('permissions.continue'),
       onOk: onCancel,
     });
   };
@@ -153,7 +157,7 @@ export default function RoleModal({
       !nodes.some((n) => n.kind !== 'module' && selected.has(n.id)) &&
       (!edit || added.length || removed.length || !initial.size)
     ) {
-      message.warning('请至少选择一个页面');
+      message.warning(msg('permissions.pageRequired'));
       return;
     }
     const { statusChecked, ...fields } = values;
@@ -173,20 +177,20 @@ export default function RoleModal({
       const res =
         edit && id ? await updateRole(id, preview) : await addRole(preview);
       if (!res.success) throw Error();
-      message.success('角色已保存');
+      message.success(msg('permissions.saved'));
       onSuccess();
     } catch (error) {
       const reason = (error as { response?: { data?: { errorName?: string } } })
         ?.response?.data?.errorName;
       if (reason === 'ROLE_CODE_EXISTS') {
-        setFailure('角色编码已存在，请核对角色列表或返回编辑更换编码。');
+        setFailure('permissions.duplicate');
         return;
       }
       if (reason === 'ROLE_VERSION_CONFLICT') {
         setConflict(true);
         return;
       }
-      setFailure('未能确认保存结果，请核对角色列表后再试。');
+      setFailure('permissions.unknown');
     } finally {
       setSaving(false);
     }
@@ -196,17 +200,18 @@ export default function RoleModal({
     <Drawer
       open={visible}
       title={title}
+      className="system-editor"
       width="min(960px, 100vw)"
       onClose={close}
       footer={
         <Space style={{ display: 'flex', justifyContent: 'end' }}>
-          <Button onClick={close}>取消</Button>
+          <Button onClick={close}>{msg('common.cancel')}</Button>
           <Button
             type="primary"
             disabled={!ready || !!error}
             onClick={() => form.submit()}
           >
-            预览并保存
+            {msg('permissions.preview')}
           </Button>
         </Space>
       }
@@ -216,9 +221,9 @@ export default function RoleModal({
         <Alert
           type="error"
           showIcon
-          message={error}
+          message={msg(error)}
           action={
-            <Button onClick={() => setRetry((v) => v + 1)}>重新加载</Button>
+            <Button onClick={() => setRetry((v) => v + 1)}>{msg('permissions.reload')}</Button>
           }
         />
       ) : (
@@ -233,66 +238,65 @@ export default function RoleModal({
           >
             {copy && source && (
               <Typography.Paragraph type="secondary">
-                从「{source.name}
-                」复制可分配的权限，请填写新名称和编码。账号绑定不会复制。
+                {msg('permissions.copyHint', { name: source.name || '' })}
               </Typography.Paragraph>
             )}
             <Row gutter={16}>
-              <Col xs={12} sm={9}>
+              <Col xs={24} sm={9}>
                 <Form.Item
                   name="name"
-                  label="角色名称"
+                  label={msg('permissions.name')}
                   rules={[
                     {
                       required: true,
                       whitespace: true,
-                      message: '请输入角色名称',
+                      message: msg('permissions.nameHint'),
                     },
                   ]}
                 >
-                  <Input placeholder="请输入角色名称" />
+                  <Input placeholder={msg('permissions.nameHint')} />
                 </Form.Item>
               </Col>
-              <Col xs={12} sm={9}>
+              <Col xs={24} sm={9}>
                 <Form.Item
                   name="code"
-                  label="角色编码"
+                  label={msg('permissions.code')}
                   rules={[
                     {
                       required: true,
                       whitespace: true,
-                      message: '请输入角色编码',
+                      message: msg('permissions.codeHint'),
                     },
                   ]}
                 >
                   <Input
                     spellCheck={false}
                     disabled={admin}
-                    placeholder="请输入唯一编码"
+                    placeholder={msg('permissions.unique')}
                   />
                 </Form.Item>
               </Col>
-              <Col xs={6} sm={6}>
+              <Col xs={24} sm={6}>
                 <Form.Item
                   name="statusChecked"
-                  label="状态"
+                  label={msg('common.status')}
                   valuePropName="checked"
                 >
-                  <Switch checkedChildren="启用" unCheckedChildren="禁用" />
+                  <Switch checkedChildren={msg('common.enable')} unCheckedChildren={msg('common.disable')} />
                 </Form.Item>
               </Col>
-              <Col xs={11} sm={18}>
-                <Form.Item name="description" label="描述">
+              <Col xs={24} sm={18}>
+                <Form.Item name="description" label={msg('permissions.description')}>
                   <Input.TextArea
                     autoSize={{ minRows: 1, maxRows: 3 }}
-                    placeholder="选填"
+                    placeholder={msg('permissions.optional')}
                   />
                 </Form.Item>
               </Col>
-              <Col xs={7} sm={6}>
+              <Col xs={24} sm={6}>
                 <Form.Item
                   name="sequence"
-                  label="排序值"
+                  label={msg('permissions.sort')}
                   getValueFromEvent={(v) => v ?? 0}
                 >
                   <InputNumber precision={0} style={{ width: '100%' }} />
@@ -302,8 +306,7 @@ export default function RoleModal({
           </Form>
           {!!legacy && (
             <Typography.Paragraph type="secondary">
-              有 {legacy} 项停用或不可分配的历史授权，
-              {copy ? '本次不复制' : '保存时保留原绑定'}。
+              {copy ? msg('permissions.legacyCopy', { count: legacy }) : msg('permissions.legacySave', { count: legacy })}
             </Typography.Paragraph>
           )}
           {ready && (
@@ -320,9 +323,9 @@ export default function RoleModal({
       )}
       <Modal
         open={!!preview}
-        title="确认角色变更"
-        okText={conflict ? '放弃修改并重新加载' : '确认保存'}
-        cancelText="返回编辑"
+        title={msg('permissions.review')}
+        okText={conflict ? msg('permissions.discardReload') : msg('permissions.confirm')}
+        cancelText={msg('permissions.back')}
         confirmLoading={saving}
         okButtonProps={{ disabled: !!failure }}
         closable={!saving}
@@ -335,7 +338,7 @@ export default function RoleModal({
           setPreview(undefined);
           setConflict(false);
           setDirty(false);
-          setRoots([]);
+          setMenus([]);
           setSource(undefined);
           form.resetFields();
           setRetry((v) => v + 1);
@@ -343,13 +346,11 @@ export default function RoleModal({
       >
         <Typography.Paragraph strong>
           {preview?.name}（{preview?.code}） ·{' '}
-          {preview?.status ? '启用' : '禁用'}
+          {preview?.status ? msg('common.enable') : msg('common.disable')}
         </Typography.Paragraph>
         {edit && (
           <Typography.Paragraph>
-            关联账号 {source?.account_count ?? '数量未知'}
-            {source?.account_count != null ? ' 个' : ''}
-            （含停用账号）。账号最终权限由全部启用角色共同决定。
+            {msg('permissions.accounts', { count: source?.account_count ?? msg('permissions.unknownCount') })}
           </Typography.Paragraph>
         )}
         {edit && source?.status !== preview?.status && (
@@ -357,8 +358,8 @@ export default function RoleModal({
             type="warning"
             message={
               preview?.status
-                ? '启用后，关联账号将获得本角色权限。'
-                : '停用后，本角色将不再提供权限。'
+                ? msg('permissions.enable')
+                : msg('permissions.disable')
             }
           />
         )}
@@ -369,28 +370,28 @@ export default function RoleModal({
             overflowWrap: 'anywhere',
           }}
         >
-          {!conflict && !added.length && !removed.length && <p>授权项无变化</p>}
+          {!conflict && !added.length && !removed.length && <p>{msg('permissions.unchanged')}</p>}
           {[
-            { label: '新增', items: added },
-            { label: '移除', items: removed },
+            { label: msg('common.added'), items: added },
+            { label: msg('common.removed'), items: removed },
           ].map(
             ({ label, items }) =>
               items.length > 0 && (
                 <div key={label}>
                   <Typography.Text strong>
-                    {label} {items.length} 项
+                    {msg('permissions.changeCount', { label, count: items.length })}
                   </Typography.Text>
                   <ul>
                     {items.map((item) => (
                       <li key={item.id}>
                         {item.label}（
                         {item.kind === 'module'
-                          ? '目录'
+                          ? msg('permissions.folder')
                           : item.kind === 'page'
                             ? item.hasWrite
-                              ? '页面，含写入'
-                              : '页面'
-                            : '操作'}
+                              ? msg('permissions.writable')
+                              : msg('permissions.page')
+                            : msg('common.action')}
                         ）
                       </li>
                     ))}
@@ -403,10 +404,10 @@ export default function RoleModal({
           <Alert
             type="warning"
             showIcon
-            message="角色已被修改或删除，本次未保存。请重新加载后核对最新权限。"
+            message={msg('permissions.conflict')}
           />
         )}
-        {failure && <Alert type="error" message={failure} />}
+        {failure && <Alert type="error" message={msg(failure)} />}
       </Modal>
     </Drawer>
   );

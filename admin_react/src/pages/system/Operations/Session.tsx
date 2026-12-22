@@ -1,3 +1,5 @@
+import { msg } from '@/i18n';
+import { getLocale } from '@umijs/max';
 import { Button, Tag } from 'antd';
 import type { OnlineSession } from '@/gen/system/v1/system_pb';
 import { operations, numberOf } from '@/services/system/rpc';
@@ -7,39 +9,44 @@ import Records, { columns } from './Records';
 export default function Session({ revoke }: { revoke: boolean }) {
   return (
     <Records<OnlineSession>
-      title="在线会话"
-      description="仅显示有效会话。强制下线后，该设备需重新登录。"
+      mobileColumns={[
+        { title: msg('common.account'), dataIndex: 'username', ellipsis: true, render: (_, row) => (
+          <>{row.username}{row.current && <small className="row-note">{msg('records.device')}</small>}</>
+        ) },
+        { title: msg('common.ip'), dataIndex: 'ip', ellipsis: true },
+      ]}
+      description={msg('records.sessionHint')}
       list={operations.listSessions}
       columns={[
         ...columns<OnlineSession>({
-          username: '账号',
-          ip: '来源 IP',
-          time: '登录时间',
+          username: msg('common.account'),
+          ip: msg('common.ip'),
+          time: msg('common.loginTime'),
         }),
         {
-          title: '过期时间',
+          title: msg('records.expires'),
           dataIndex: 'expiresAt',
-          render: (v) =>
-            new Date(numberOf(v) * 1000).toLocaleString('zh-CN', {
+          render: (_, row) =>
+            new Date(numberOf(row.expiresAt) * 1000).toLocaleString(getLocale(), {
               timeZone: 'Asia/Shanghai',
             }),
         },
       ]}
       action={(r, confirm) =>
         r.current ? (
-          <Tag color="blue">当前设备</Tag>
+          <Tag color="blue">{msg('records.device')}</Tag>
         ) : (
           revoke && (
             <Button
               danger
               type="link"
               onClick={() =>
-                confirm('确认让 ' + r.username + ' 在 ' + r.ip + ' 的会话下线？', () =>
+                confirm(msg('records.revoke', { user: r.username, ip: r.ip }), () =>
                   operations.revokeSession({ id: r.id })
                 )
               }
             >
-              强制下线
+              {msg('records.end')}
             </Button>
           )
         )

@@ -10,6 +10,7 @@ pub struct Session(Mutex<(u64, String)>);
 pub async fn request(
     state: State<'_, Session>,
     method: String,
+    locale: String,
     body: Value,
 ) -> Result<Value, String> {
     let config: Value =
@@ -41,6 +42,14 @@ pub async fn request(
             endpoint.trim_end_matches('/')
         ))
         .header("Connect-Protocol-Version", "1")
+        .header(
+            "Accept-Language",
+            if locale.split('-').next() == Some("en") {
+                "en-US"
+            } else {
+                "zh-CN"
+            },
+        )
         .json(&body);
     if !login {
         req = req.bearer_auth(token)

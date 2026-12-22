@@ -89,9 +89,9 @@ func (s *Engine) SubmitUIAction(ctx context.Context, q *connect.Request[pb.Submi
 		args["version"] = v.Version
 		args["menus"] = append([]int64{}, a.Context.Menus...)
 	}
-	req := &pb.CreateRunRequest{SessionId: source.SessionId, RequestId: m.RequestId, Prompt: prompt, Ui: source.Ui}
+	req := &pb.CreateRunRequest{SessionId: source.SessionId, RequestId: m.RequestId, Prompt: prompt, Ui: source.Ui, ParentRunId: m.ParentRunId}
 	fresh := false
-	res, e := s.createRun(ctx, u, req, "action:"+businessInput(m), &fresh)
+	res, e := s.createRun(ctx, u, req, "action:"+businessInput(m), source.RunId, &fresh)
 	if e != nil {
 		return nil, e
 	}

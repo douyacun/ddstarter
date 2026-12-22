@@ -1,8 +1,10 @@
+import { msg } from '@/i18n';
+import { MobileActions, useMobileTable, mobilePagination } from '../MobileTable';
 import { canOperate } from '@/services/system/permissions';
 import { CopyOutlined } from '@ant-design/icons';
 import type { ActionType, ProColumns } from '@ant-design/pro-components';
 import { PageContainer, ProTable } from '@ant-design/pro-components';
-import { Button, message, Space, Tag, Tooltip } from 'antd';
+import { Grid, Button, message, Space, Tag, Tooltip } from 'antd';
 import React, { useReducer, useRef } from 'react';
 import { useIntl, useMatch, useModel } from '@umijs/max';
 import { AddButton, DelIconButton, EditIconButton } from '@/components/Button';
@@ -24,7 +26,6 @@ interface Action {
 
 interface State {
   visible: boolean;
-  title: string;
   id?: number;
   copy?: boolean;
 }
@@ -47,60 +48,70 @@ const Role: React.FC = () => {
         case ActionTypeEnum.COPY:
           return {
             visible: true,
-            title: '复制角色',
             id: action.payload?.id,
             copy: true,
           };
         case ActionTypeEnum.ADD:
           return {
             visible: true,
-            title: addTitle,
           };
         case ActionTypeEnum.EDIT:
           return {
             visible: true,
-            title: editTitle,
             id: action.payload?.id,
           };
         case ActionTypeEnum.CANCEL:
           return {
             visible: false,
-            title: '',
             id: undefined,
           };
         default:
           return pre;
       }
     },
-    { visible: false, title: '' },
+    { visible: false },
   );
 
+  const compact = Grid.useBreakpoint().md === false;
+  const mobile = useMobileTable<API.Role>('role', (row) => ({
+    name: row.name, code: row.code, sequence: row.sequence,
+  }));
+  const remove = async (record: API.Role) => {
+    const res = await delRole(record.id!);
+    if (res.success) {
+      message.success(intl.formatMessage({ id: 'component.message.success.delete' }));
+      actionRef.current?.reload();
+    }
+  };
   const columns: ProColumns<API.Role>[] = [
     {
       title: intl.formatMessage({ id: 'pages.system.role.form.name' }),
       dataIndex: 'name',
       ellipsis: true,
-      width: 160,
+      width: compact ? undefined : 160,
       key: 'name', // Query field name
     },
     {
       title: intl.formatMessage({ id: 'pages.system.role.form.code' }),
       dataIndex: 'code',
+      hideInTable: compact,
       width: 160,
       key: 'code', // Query field name
     },
     {
       title: intl.formatMessage({ id: 'pages.system.role.form.sequence' }),
       dataIndex: 'sequence',
+      hideInTable: compact,
       width: 120,
       search: false,
     },
     {
       title: intl.formatMessage({ id: 'pages.system.role.form.status' }),
       dataIndex: 'status',
-      width: 130,
+      width: compact ? (intl.locale === 'en-US' ? 88 : 76) : 130,
       search: false,
       render: (_, record) => {
+        if (compact) return mobile.status(record);
         const status = record.status;
         return (
           <Tag color={status === 1 ? 'success' : 'error'}>
@@ -118,6 +129,7 @@ const Role: React.FC = () => {
     {
       title: intl.formatMessage({ id: 'pages.system.role.form.created_at' }),
       dataIndex: 'created_at',
+      hideInTable: compact,
       valueType: 'dateTime',
       search: false,
       width: 180,
@@ -125,6 +137,7 @@ const Role: React.FC = () => {
     {
       title: intl.formatMessage({ id: 'pages.system.role.form.updated_at' }),
       dataIndex: 'updated_at',
+      hideInTable: compact,
       valueType: 'dateTime',
       search: false,
       width: 180,
@@ -133,9 +146,19 @@ const Role: React.FC = () => {
       title: intl.formatMessage({ id: 'pages.table.column.operation' }),
       valueType: 'option',
       key: 'option',
-      fixed: 'right', // 固定在右侧
-      width: 130,
-      render: (_, record) => (
+      fixed: compact ? undefined : 'right', // 固定在右侧
+      width: compact ? (intl.locale === 'en-US' ? 68 : 56) : 130,
+      render: (_, record) => compact ? (
+        <MobileActions
+          view={() => mobile.show(record)}
+          edit={() => dispatch({ type: ActionTypeEnum.EDIT, payload: record })}
+          remove={() => remove(record)}
+          delTip={delTip}
+          extra={canAdd && !isBuiltinAdmin(record) ? {
+            label: msg('permissions.copy'), onClick: () => dispatch({ type: ActionTypeEnum.COPY, payload: record }),
+          } : undefined}
+        />
+      ) : (
         <Space size={2}>
           <EditIconButton
             key="edit"
@@ -145,10 +168,10 @@ const Role: React.FC = () => {
             }}
           />
           {canAdd && !isBuiltinAdmin(record) && (
-            <Tooltip title="复制角色">
+            <Tooltip title={msg('permissions.copy')}>
               <Button
                 type="text"
-                aria-label="复制角色"
+                aria-label={msg('permissions.copy')}
                 icon={<CopyOutlined />}
                 onClick={() =>
                   dispatch({ type: ActionTypeEnum.COPY, payload: record })
@@ -160,58 +183,44 @@ const Role: React.FC = () => {
             key="delete"
             code="delete"
             title={delTip}
-            onConfirm={async () => {
-              const res = await delRole(record.id!);
-              if (res.success) {
-                message.success(
-                  intl.formatMessage({
-                    id: 'component.message.success.delete',
-                  }),
-                );
-                actionRef.current?.reload();
-              }
-            }}
+            onConfirm={() => remove(record)}
           />
         </Space>
       ),
     },
   ];
 
+  const add = (
+    <AddButton key="add" code="add" onClick={() => dispatch({ type: ActionTypeEnum.ADD })} />
+  );
   return (
-    <PageContainer>
+    <PageContainer extra={compact ? add : undefined}>
+      {compact && mobile.content}
       <ProTable<API.Role, API.PaginationParam>
         columns={columns}
         actionRef={actionRef}
         request={fetchRole}
         rowKey="id"
         cardBordered
-        search={{
-          labelWidth: 'auto',
-        }}
-        pagination={{ pageSize: 10, showSizeChanger: true }}
-        options={{
+        search={compact ? false : { labelWidth: 'auto' }}
+        params={compact ? mobile.params : undefined}
+        onRow={compact ? mobile.onRow : undefined}
+        pagination={compact ? { pageSize: 10, ...mobilePagination } : { pageSize: 10, showSizeChanger: true }}
+        options={compact ? false : {
           density: true,
           fullScreen: true,
           reload: true,
         }}
-        scroll={{ x: 'max-content' }}
+        scroll={compact ? undefined : { x: 'max-content' }}
         dateFormatter="string"
-        toolBarRender={() => [
-          <AddButton
-            key="add"
-            code="add"
-            onClick={() => {
-              dispatch({ type: ActionTypeEnum.ADD });
-            }}
-          />,
-        ]}
+        toolBarRender={compact ? false : () => [add]}
       />
 
       {state.visible && (
         <RoleModal
           copy={state.copy}
           visible={state.visible}
-          title={state.title}
+          title={state.copy ? msg('permissions.copy') : state.id ? editTitle : addTitle}
           id={state.id}
           onCancel={() => {
             dispatch({ type: ActionTypeEnum.CANCEL });

@@ -1,9 +1,11 @@
+import { MobileActions, useMobileTable } from '../MobileTable';
 import { PageContainer } from '@ant-design/pro-components';
 import React, { useRef, useReducer } from 'react';
 import type { ProColumns, ActionType } from '@ant-design/pro-components';
 import { ProTable } from '@ant-design/pro-components';
-import { message, Space, Tag } from 'antd';
+import { Grid, message, Space, Tag } from 'antd';
 import { useIntl } from '@umijs/max';
+import { menuLabels, filterMenus, parentKeys } from './filter';
 import { fetchMenu, delMenu } from '@/services/system/menu';
 import MenuModal from './components/SaveForm';
 import { AddButton, AddIconButton, EditIconButton, DelIconButton } from '@/components/Button';
@@ -22,7 +24,6 @@ interface Action {
 
 interface State {
   visible: boolean;
-  title: string;
   id?: number;
   parentID?: number;
 }
@@ -41,26 +42,22 @@ const Menu: React.FC = () => {
         case ActionTypeEnum.ADD:
           return {
             visible: true,
-            title: addTitle,
             parentID: undefined,
           };
         case ActionTypeEnum.ADD_CHILD:
           return {
             visible: true,
-            title: addTitle,
             parentID: action.payload?.id,
           };
         case ActionTypeEnum.EDIT:
           return {
             visible: true,
-            title: editTitle,
             id: action.payload?.id,
             parentID: action.payload?.parent_id,
           };
         case ActionTypeEnum.CANCEL:
           return {
             visible: false,
-            title: '',
             id: undefined,
             parentID: undefined,
           };
@@ -68,20 +65,35 @@ const Menu: React.FC = () => {
           return pre;
       }
     },
-    { visible: false, title: '' },
+    { visible: false },
   );
 
+  const compact = Grid.useBreakpoint().md === false;
+  const mobile = useMobileTable<API.Menu>('menu', (row) => ({
+    name: row.name, code: row.code,
+    type: intl.formatMessage({id: 'pages.system.menu.form.type.' + (row.type === 'page' ? 'page' : 'button') }),
+  }));
+  const [expanded, setExpanded] = React.useState<readonly React.Key[]>([]);
+  const searching = compact && !!(mobile.params.name || mobile.params.code);
+  const remove = async (record: API.Menu) => {
+    const res = await delMenu(record.id!);
+    if (res.success) {
+      message.success(intl.formatMessage({ id: 'component.message.success.delete' }));
+      actionRef.current?.reload();
+    }
+  };
   const columns: ProColumns<API.Menu>[] = [
     {
       title: intl.formatMessage({ id: 'pages.system.menu.form.name' }),
       dataIndex: 'name',
       ellipsis: true,
-      width: 200,
+      width: compact ? undefined : 200,
       key: 'name', // Query field name
     },
     {
       title: intl.formatMessage({ id: 'pages.system.menu.form.code' }),
       dataIndex: 'code',
+      hideInTable: compact,
       ellipsis: true,
       width: 160,
       key: 'code', // Query field name
@@ -95,6 +107,7 @@ const Menu: React.FC = () => {
     {
       title: intl.formatMessage({ id: 'pages.system.menu.form.type' }),
       dataIndex: 'type',
+      hideInTable: compact,
       width: 120,
       search: false,
       render: (_, record) => {
@@ -111,9 +124,10 @@ const Menu: React.FC = () => {
     {
       title: intl.formatMessage({ id: 'pages.system.menu.form.status' }),
       dataIndex: 'status',
-      width: 130,
+      width: compact ? (intl.locale === 'en-US' ? 88 : 76) : 130,
       search: false,
       render: (_, record) => {
+        if (compact) return mobile.status(record);
         const status = record.status;
         return (
           <Tag color={status == 1 ? 'success' : 'error'}>
@@ -127,6 +141,7 @@ const Menu: React.FC = () => {
     {
       title: intl.formatMessage({ id: 'pages.system.menu.form.created_at' }),
       dataIndex: 'created_at',
+      hideInTable: compact,
       valueType: 'dateTime',
       search: false,
       width: 180,
@@ -134,6 +149,7 @@ const Menu: React.FC = () => {
     {
       title: intl.formatMessage({ id: 'pages.system.menu.form.updated_at' }),
       dataIndex: 'updated_at',
+      hideInTable: compact,
       valueType: 'dateTime',
       search: false,
       width: 180,
@@ -141,10 +157,21 @@ const Menu: React.FC = () => {
     {
       title: intl.formatMessage({ id: 'pages.table.column.operation' }),
       valueType: 'option',
-      fixed: 'right', // 固定在右侧
+      fixed: compact ? undefined : 'right', // 固定在右侧
       key: 'option',
-      width: 130,
-      render: (_, record) => (
+      width: compact ? (intl.locale === 'en-US' ? 68 : 56) : 130,
+      render: (_, record) => compact ? (
+        <MobileActions
+          view={() => mobile.show(record)}
+          edit={() => dispatch({ type: ActionTypeEnum.EDIT, payload: record })}
+          remove={() => remove(record)}
+          delTip={delTip}
+          extra={record.type === 'page' ? {
+            label: intl.formatMessage({ id: 'pages.system.menu.button.addChild' }),
+            onClick: () => dispatch({ type: ActionTypeEnum.ADD_CHILD, payload: record }),
+          } : undefined}
+        />
+      ) : (
         <Space>
           <EditIconButton
             key="edit"
@@ -167,54 +194,53 @@ const Menu: React.FC = () => {
             key="delete"
             code="delete"
             title={delTip}
-            onConfirm={async () => {
-              const res = await delMenu(record.id!);
-              if (res.success) {
-                message.success(intl.formatMessage({ id: 'component.message.success.delete' }));
-                actionRef.current?.reload();
-              }
-            }}
+            onConfirm={() => remove(record)}
           />
         </Space>
       ),
     },
   ];
 
+  const add = (
+    <AddButton key="add" code="add" onClick={() => dispatch({ type: ActionTypeEnum.ADD })} />
+  );
   return (
-    <PageContainer>
+    <PageContainer extra={compact ? add : undefined}>
+      {compact && mobile.content}
       <ProTable<API.Menu, API.PaginationParam>
         columns={columns}
         actionRef={actionRef}
-        request={fetchMenu}
+        request={async (params) => {
+          const response = await fetchMenu(params);
+          const rows = menuLabels(response.data, intl.messages);
+          return { ...response, data: filterMenus(rows, { name: params.name, code: params.code }) };
+        }}
+        onLoad={searching ? (rows) => setExpanded(parentKeys(rows)) : undefined}
+        expandable={compact ? {
+          indentSize: 10,
+          ...(searching && { expandedRowKeys: expanded, onExpandedRowsChange: setExpanded }),
+        } : undefined}
         rowKey="id"
         cardBordered
-        search={{
-          labelWidth: 'auto',
-        }}
-        scroll={{ x: 'max-content'}}
+        search={compact ? false : { labelWidth: 'auto' }}
+        params={{ ...(compact ? mobile.params : {}), locale: intl.locale }}
+        onRow={compact ? mobile.onRow : undefined}
+        scroll={compact ? undefined : { x: 'max-content' }}
         pagination={false}
-        options={{
+        options={compact ? false : {
           density: true,
           fullScreen: true,
           reload: true,
         }}
         dateFormatter="string"
-        toolBarRender={() => [
-          <AddButton
-            key="add"
-            code="add"
-            onClick={() => {
-              dispatch({ type: ActionTypeEnum.ADD });
-            }}
-          />,
-        ]}
+        toolBarRender={compact ? false : () => [add]}
       />
 
       <MenuModal
         visible={state.visible}
         id={state.id}
         parentID={state.parentID}
-        title={state.title}
+        title={state.id ? editTitle : addTitle}
         onCancel={() => {
           dispatch({ type: ActionTypeEnum.CANCEL });
         }}

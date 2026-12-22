@@ -19,7 +19,7 @@ func NewHandler() http.Handler {
 	handler.RegisterAgent(mux)
 	handler.RegisterMembers(mux)
 	svc := handler.System{}
-	opt := connect.WithInterceptors(connect.UnaryInterceptorFunc(handler.RPCGuard), connect.UnaryInterceptorFunc(handler.BaseResult))
+	opt := connect.WithInterceptors(connect.UnaryInterceptorFunc(handler.BaseResult), connect.UnaryInterceptorFunc(handler.RPCGuard))
 	mux.Handle(rpc.NewOperationsServiceHandler(svc, opt))
 	mux.Handle(rpc.NewRoleServiceHandler(svc, opt))
 	mux.Handle(rpc.NewMenuServiceHandler(svc, opt))

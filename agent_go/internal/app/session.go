@@ -2,15 +2,18 @@ package app
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 	pb "ddstarter/agent_go/gen/agent/v1"
 	"ddstarter/agent_go/internal/contract"
-	"google.golang.org/protobuf/proto"
+	"ddstarter/agent_go/internal/storage"
 )
 
-// ListAgents 仅公开名称和描述，不暴露凭据或内部提示。
+// ListAgents 仅公开入口信息和角色技能操作，不暴露凭据或内部提示。
 func (s *Engine) ListAgents(ctx context.Context, q *connect.Request[pb.ListAgentsRequest]) (*connect.Response[pb.ListAgentsResponse], error) {
 	u, e := owner(q)
 	if e != nil {
@@ -21,7 +24,15 @@ func (s *Engine) ListAgents(ctx context.Context, q *connect.Request[pb.ListAgent
 		if !a.Visible(u) {
 			continue
 		}
-		out.Items = append(out.Items, &pb.Assistant{Name: a.Name, Description: a.Description})
+		item := &pb.Assistant{Name: a.Name, Description: a.Description}
+		if slices.Contains(a.Skills, "roles") {
+			for _, name := range a.Tools {
+				if name == "read_role" || name == "draft_role_menus" {
+					item.SkillActions = append(item.SkillActions, name)
+				}
+			}
+		}
+		out.Items = append(out.Items, item)
 	}
 	return connect.NewResponse(out), nil
 }
@@ -57,7 +68,11 @@ func (s *Engine) ListSessions(ctx context.Context, q *connect.Request[pb.ListSes
 	if e != nil {
 		return nil, e
 	}
-	rows, e := s.DB.QueryContext(ctx, "SELECT ordinal,sid,assistant,title,created FROM conversations WHERE owner=? AND (?=0 OR ordinal<?) ORDER BY ordinal DESC LIMIT 21", u, q.Msg.Before, q.Msg.Before)
+	keyword := strings.TrimSpace(q.Msg.Keyword)
+	if utf8.RuneCountInString(keyword) > 128 {
+		return nil, contract.Invalid
+	}
+	rows, e := s.DB.QueryContext(ctx, "SELECT ordinal,sid,assistant,title,created FROM conversations WHERE owner=? AND deleted_at=0 AND INSTR(title,?)>0 AND (?=0 OR ordinal<?) ORDER BY ordinal DESC LIMIT 21", u, keyword, q.Msg.Before, q.Msg.Before)
 	if e != nil {
 		return nil, contract.Busy
 	}
@@ -92,27 +107,9 @@ func (s *Engine) GetSession(ctx context.Context, q *connect.Request[pb.GetSessio
 	if e != nil {
 		return nil, e
 	}
-	rows, e := s.DB.QueryContext(ctx, "SELECT ordinal,snapshot FROM runs WHERE owner=? AND sid=? AND (?=0 OR ordinal<?) ORDER BY ordinal DESC LIMIT 11", u, m.SessionId, m.Before, m.Before)
-	if e != nil {
-		return nil, contract.Busy
-	}
-	defer rows.Close()
 	out := &pb.GetSessionResponse{Item: c}
-	var pos int64
-	for rows.Next() {
-		if len(out.Runs) == 10 {
-			out.Next = pos
-			break
-		}
-		r := new(pb.Run)
-		var b []byte
-		if rows.Scan(&pos, &b) != nil || proto.Unmarshal(b, r) != nil {
-			return nil, contract.Busy
-		}
-		out.Runs = append(out.Runs, r)
-	}
-	if rows.Err() != nil {
-		return nil, contract.Busy
+	if e = s.branchPage(ctx, u, m, out); e != nil {
+		return nil, e
 	}
 	return connect.NewResponse(out), nil
 }
@@ -142,4 +139,49 @@ func (s *Engine) DownloadFile(ctx context.Context, q *connect.Request[pb.Downloa
 		return nil, e
 	}
 	return connect.NewResponse(&pb.DownloadFileResponse{File: f, Content: b}), nil
+}
+
+// UpdateSession 与 CreateRun 锁定同一会话，避免检查后又有新任务开始。
+func (s *Engine) UpdateSession(ctx context.Context, q *connect.Request[pb.UpdateSessionRequest]) (*connect.Response[pb.UpdateSessionResponse], error) {
+	u, e := owner(q)
+	if e != nil {
+		return nil, e
+	}
+	m := q.Msg
+	title := strings.TrimSpace(m.Title)
+	if m.SessionId == "" || m.ExpectedTitle == "" || m.Deleted != (title == "") || utf8.RuneCountInString(title) > 128 {
+		return nil, contract.Invalid
+	}
+	tx, e := s.DB.BeginTx(ctx, nil)
+	if e != nil {
+		return nil, contract.Busy
+	}
+	defer tx.Rollback()
+	var deleted int64
+	var previous string
+	if e = tx.QueryRowContext(ctx, "SELECT deleted_at,title FROM conversations WHERE owner=? AND sid=? FOR UPDATE", u, m.SessionId).Scan(&deleted, &previous); e != nil {
+		return nil, storage.Lookup(e)
+	}
+	if previous != m.ExpectedTitle {
+		return nil, contract.Conflict
+	}
+	if m.Deleted {
+		var active bool
+		if tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM runs WHERE sid=? AND status IN ('queued','running','waiting','deciding'))", m.SessionId).Scan(&active) != nil {
+			return nil, contract.Busy
+		}
+		if active {
+			return nil, contract.Conflict
+		}
+		_, e = tx.ExecContext(ctx, "UPDATE conversations SET deleted_at=? WHERE owner=? AND sid=? AND deleted_at=0", time.Now().UnixMilli(), u, m.SessionId)
+	} else {
+		if deleted != 0 {
+			return nil, contract.Denied
+		}
+		_, e = tx.ExecContext(ctx, "UPDATE conversations SET title=? WHERE owner=? AND sid=?", title, u, m.SessionId)
+	}
+	if e != nil || tx.Commit() != nil {
+		return nil, contract.Busy
+	}
+	return connect.NewResponse(&pb.UpdateSessionResponse{}), nil
 }

@@ -1,3 +1,4 @@
+import { msg } from '@/i18n';
 import React, {useState, useEffect, useRef} from 'react';
 import {useIntl} from '@umijs/max';
 import {message, Modal} from 'antd';
@@ -46,7 +47,7 @@ const MenuModal: React.FC<MenuModalProps> = (props: MenuModalProps) => {
         }
       });
     }
-  }, [props]);
+  }, [props.visible, props.id, props.parentID]);
 
   const handleFinish = async () => {
     const menu = await menuFormRef.current?.validateFields();
@@ -62,7 +63,7 @@ const MenuModal: React.FC<MenuModalProps> = (props: MenuModalProps) => {
       }
 
       if (props.id) {
-        if(!window.confirm("修改菜单和资源会立即影响关联账号的权限。确认保存？"))return;
+        if(!window.confirm(msg('permissions.menuConfirm')))return;
         delete formData.resources;
         await updateMenu(props.id, {...formData, ...menu});
       } else {
@@ -74,7 +75,7 @@ const MenuModal: React.FC<MenuModalProps> = (props: MenuModalProps) => {
   };
 
   return (
-    <Modal
+    <Modal className="system-editor"
       open={props.visible}
       title={props.title}
       width={800}

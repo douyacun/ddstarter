@@ -241,6 +241,6 @@ func injectSharedRedis(p *exec.Cmd) error {
 	if err != nil {
 		return err
 	}
-	p.Env = append(os.Environ(), "DDSTARTER_REDIS_ADDR=127.0.0.1", "DDSTARTER_REDIS_PORT="+v["REDIS_PORT"], "DDSTARTER_REDIS_PASSWORD="+v["REDIS_PASSWORD"])
+	p.Env = append(p.Environ(), "DDSTARTER_REDIS_ADDR=127.0.0.1", "DDSTARTER_REDIS_PORT="+v["REDIS_PORT"], "DDSTARTER_REDIS_PASSWORD="+v["REDIS_PASSWORD"])
 	return nil
 }

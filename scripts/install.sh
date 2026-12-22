@@ -4,12 +4,12 @@ set -eu
 umask 077
 repo=git@codeup.aliyun.com:601282d657a5c7b95a42b958/douyacun/ddstarter.git
 prefix=$HOME/.local
-version=2.1.0
+version=2.2.0
 offline=no
 rollback=no
 selected=no
 fail() { printf '%s\n' "$*" >&2; exit 1; }
-usage() { echo '用法 sh scripts/install.sh [--prefix 绝对路径] [--version 2.1.0|2.0.0|1.5.1|1.5.0|1.4.2|1.4.1|1.3.1|1.3.0|1.2.2|1.2.1 | --rollback] [--offline]'; }
+usage() { echo '用法 sh scripts/install.sh [--prefix 绝对路径] [--version 2.2.0|2.1.0|2.0.0|1.5.1|1.5.0|1.4.2|1.4.1|1.3.1|1.3.0|1.2.2|1.2.1 | --rollback] [--offline]'; }
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --prefix) [ "$#" -ge 2 ] || fail '缺少安装目录'; prefix=$2; shift;;
@@ -62,6 +62,9 @@ case "$version/$platform" in
   1.3.1/darwin-arm64) expected=e6092aa1568f4719a31382add434a0e3f60c9141ccb632c473f632c339d85f43;;
   1.3.1/linux-amd64) expected=b238dab8bc5b695c479a25be4258ffca1c67dd179ad7536bbab76b5d61d800c3;;
   1.3.1/linux-arm64) expected=b12312b7d05859cf999cfa69e5ce03e155606db096ac8c598db8b8cedc3f62c2;;
+  2.2.0/darwin-arm64) expected=7f37d909cd235f5ff52e6628c8aada9e02e08a2b4b66aa7046abc753b24f5fce;;
+  2.2.0/linux-amd64) expected=1c798e8bdab1fcad8db6f10927bb6fe6505b48fca4d377f6d214aad9167878c7;;
+  2.2.0/linux-arm64) expected=f3ce2789d25671e808b4dce236045c21cdfc4629f541077c96c9073f820be0d9;;
   2.1.0/darwin-arm64) expected=c28318dce6fb5b0d5421bc615ce1f374e25a6897349ec86b64579e797323224a;;
   2.1.0/linux-amd64) expected=d3fa7aa28695b263c944fc91abe8915c058a0d206a00202124903d7be9d4ca95;;
   2.1.0/linux-arm64) expected=9aa563b4abcb6a1a8c296723383b0734d7dc1451da2400114e518ad437fa4662;;
@@ -90,7 +93,7 @@ current=
 if [ -L "$entry" ]; then
   target=$(readlink "$entry")
   case "$target" in
-    "$root"/1.2.1/ddstarter|"$root"/1.2.2/ddstarter|"$root"/1.3.0/ddstarter|"$root"/1.3.1/ddstarter|"$root"/1.4.1/ddstarter|"$root"/1.4.2/ddstarter|"$root"/1.5.0/ddstarter|"$root"/1.5.1/ddstarter|"$root"/2.0.0/ddstarter|"$root"/2.1.0/ddstarter) current=$(basename "$(dirname "$target")");;
+    "$root"/1.2.1/ddstarter|"$root"/1.2.2/ddstarter|"$root"/1.3.0/ddstarter|"$root"/1.3.1/ddstarter|"$root"/1.4.1/ddstarter|"$root"/1.4.2/ddstarter|"$root"/1.5.0/ddstarter|"$root"/1.5.1/ddstarter|"$root"/2.0.0/ddstarter|"$root"/2.1.0/ddstarter|"$root"/2.2.0/ddstarter) current=$(basename "$(dirname "$target")");;
     *) fail "保留非本安装器管理的链接 $entry";;
   esac
 elif [ -e "$entry" ]; then

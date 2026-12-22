@@ -1,5 +1,5 @@
 import type { XAgentCommand_v0_9 as Command } from '@ant-design/x-card';
-import type { Run, RunEvent } from '@/gen/agent/v1/agent_pb';
+import type { Run, RunEvent, TurnVersions } from '@/gen/agent/v1/agent_pb';
 
 export const capability = {
   version: 'v0.9',
@@ -20,11 +20,13 @@ export type Surface = {
   data: Role | Diff;
 };
 export type View = Run & {
+  versions?:TurnVersions;
   cards?: Surface[];
   frames?: RunEvent[];
   incompatible?: boolean;
 };
 export type Submission = {
+  parentRunId?:string;
   runId: string;
   revision: bigint;
   requestId: string;
@@ -167,7 +169,9 @@ export async function restore(
   run: Run,
   list: (after: bigint) => Promise<RunEvent[]>
 ): Promise<View> {
-  if (!run.ui) return run;
+  // 旧引擎会在生成结束后追加回复副本。首条快照记录原始上传，不能按文件名误删同名附件。
+  const legacy = run.files?.at(-1)?.name === '回复.txt';
+  if (!run.ui && !legacy) return run;
   let view: View = run;
   let cursor = 0n;
   while (cursor < run.sequence) {
@@ -176,6 +180,13 @@ export async function restore(
     for (const event of events) {
       if (event.runId !== run.runId || event.sequence !== cursor + 1n)
         return { ...run, incompatible: true };
+      if (legacy && cursor === 0n && event.payload.case === 'snapshot' && event.payload.value.runId === run.runId) {
+        const original = event.payload.value.files;
+        if (!original.some(f => f.id === run.files.at(-1)?.id)) {
+          view = { ...view, files: run.files.slice(0, -1) };
+        }
+      }
+      if (!run.ui) return view;
       cursor = event.sequence;
       view = collect(view, event);
       if (cursor === run.sequence) break;

@@ -1,3 +1,4 @@
+import { msg } from '@/i18n';
 import { account } from '@/services/system/rpc';
 
 /** 记住登录页的账号输入，不保存密码。 */
@@ -59,7 +60,7 @@ let publicKeyPromise: Promise<CryptoKey> | undefined;
 function loadPublicKey(): Promise<CryptoKey> {
   if (!publicKeyPromise) {
     publicKeyPromise = account.getPublicKey({}).then(async ({ publicKey: pem }) => {
-      if (!pem) throw new Error('登录公钥不存在');
+      if (!pem) throw new Error(msg('errors.publicKey'));
       const der = Uint8Array.from(
         atob(pem.replace(/-----[^-]+-----|\s/g, '')),
         (char) => char.charCodeAt(0),

@@ -2,17 +2,16 @@ package handler
 
 import (
 	"context"
-	"errors"
 	"strings"
 
+	"connectrpc.com/connect"
 	pb "ddstarter/api_go/gen/system/v1"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
+	"ddstarter/api_go/internal/i18n"
 	"ddstarter/api_go/internal/middleware"
 	"ddstarter/api_go/internal/model"
 	"ddstarter/api_go/internal/utils/sensitive"
-
-	"connectrpc.com/connect"
 	"github.com/dchest/captcha"
 )
 
@@ -119,7 +118,7 @@ func doChangePassword(ctx context.Context, q *pb.ChangePasswordRequest) (*pb.Cha
 		return nil, internalError()
 	}
 	if !sensitive.IPasswordImpl.Compare(user.Password, old) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("旧密码错误"))
+		return nil, connect.NewError(connect.CodeInvalidArgument, i18n.InvalidPassword)
 	}
 	// 只写密码列，避免空值覆盖资料及账号状态。
 	hash, e := sensitive.IPasswordImpl.Encrypt(next)

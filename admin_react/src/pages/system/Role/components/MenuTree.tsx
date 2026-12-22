@@ -1,3 +1,5 @@
+import { useIntl } from '@umijs/max';
+import { msg } from '@/i18n';
 import { DownOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons';
 import {
   Button,
@@ -29,6 +31,7 @@ type Props = {
 
 /** 展示角色授权树，选择变更通过回调交给上层保存。 */
 export default function MenuTree({ roots, selected, onChange }: Props) {
+  useIntl();
   const { token } = theme.useToken();
   const [modal, holder] = Modal.useModal();
   const [query, setQuery] = useState('');
@@ -54,7 +57,7 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
     }))
     .filter((g) => g.rows.length);
   const options = [
-    { value: '', label: '全部模块' },
+    { value: '', label: msg('permissions.all') },
     ...roots.map((n) => ({ value: n.id, label: n.name })),
   ];
   const change = (n: Grant, checked: boolean, clearModule = false) => {
@@ -76,12 +79,12 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
     );
     if (checked && bundled.length) {
       modal.confirm({
-        title: '此授权包含写入操作',
+        title: msg('permissions.write'),
         content: bundled.map((page) => (
-          <p key={page.id}>{page.label} 的访问和写入权限会一并授予。</p>
+          <p key={page.id}>{msg('permissions.writeConfirm', { name: page.label })}</p>
         )),
-        okText: '确认授权',
-        cancelText: '取消',
+        okText: msg('permissions.grant'),
+        cancelText: msg('common.cancel'),
         onOk: () => onChange(next),
       });
       return;
@@ -94,7 +97,7 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
       (n.kind === 'module' || removed.some((item) => item.id !== n.id))
     ) {
       modal.confirm({
-        title: `确认取消「${n.name}」的授权？`,
+        title: msg('permissions.revokeConfirm', { name: n.name }),
         content: (
           <div style={{ maxHeight: '40vh', overflow: 'auto' }}>
             {removed.map((item) => (
@@ -102,8 +105,8 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
             ))}
           </div>
         ),
-        okText: '取消授权',
-        cancelText: '保留',
+        okText: msg('permissions.revoke'),
+        cancelText: msg('permissions.keep'),
         okButtonProps: { danger: true },
         onOk: () => onChange(next),
       });
@@ -115,9 +118,9 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
     <>
       {holder}
       <Flex wrap gap={12} align="center" justify="space-between">
-        <Typography.Text strong>权限配置</Typography.Text>
+        <Typography.Text strong>{msg('permissions.title')}</Typography.Text>
         <Typography.Text type="secondary" aria-live="polite">
-          已选 {pages.length} 个页面 · {actions.length} 项操作
+          {msg('permissions.selected', { pages: pages.length, actions: actions.length })}
         </Typography.Text>
       </Flex>
       <Flex
@@ -130,9 +133,9 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
         <Input
           value={query}
           allowClear
-          aria-label="搜索权限"
+          aria-label={msg('permissions.search')}
           prefix={<SearchOutlined />}
-          placeholder="搜索模块、页面或操作"
+          placeholder={msg('permissions.searchHint')}
           style={{ flex: wide ? '1 1 220px' : '1 1 100%' }}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -147,7 +150,7 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
             setClosed([]);
           }}
         >
-          仅看已选
+          {msg('permissions.selectedOnly')}
         </Checkbox>
         <Button
           type="link"
@@ -155,18 +158,18 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
             setClosed(expanded ? groups.map((g) => g.root.id) : [])
           }
         >
-          {expanded ? '全部收起' : '全部展开'}
+          {expanded ? msg('permissions.collapseAll') : msg('permissions.expandAll')}
         </Button>
       </Flex>
       {missing.length > 0 && (
         <Typography.Paragraph type="warning">
-          历史授权缺少上级入口，请核对后重新勾选：
+          {msg('permissions.missing')}
           {missing.map((n) => n.label).join('、')}
         </Typography.Paragraph>
       )}
       {!wide && (
         <Select
-          aria-label="选择模块"
+          aria-label={msg('permissions.select')}
           style={{ width: '100%', marginBottom: 8 }}
           value={scope}
           options={options}
@@ -187,7 +190,7 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
       >
         {wide && (
           <nav
-            aria-label="权限模块"
+            aria-label={msg('permissions.module')}
             style={{
               width: 174,
               flexShrink: 0,
@@ -240,7 +243,7 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
           {!groups.length && (
             <Empty
               image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={only ? '没有符合条件的已选权限' : '没有匹配的权限'}
+              description={only ? msg('permissions.emptySelection') : msg('permissions.empty')}
             />
           )}
           {groups.map(({ root, rows }) => {
@@ -269,7 +272,7 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
                   <Button
                     size="small"
                     type="text"
-                    aria-label={(collapsed ? '展开' : '收起') + root.name}
+                    aria-label={(collapsed ? msg('permissions.expand') : msg('permissions.collapse')) + root.name}
                     aria-expanded={!collapsed}
                     icon={collapsed ? <RightOutlined /> : <DownOutlined />}
                     onClick={() =>
@@ -293,7 +296,7 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
                           type="warning"
                           style={{ whiteSpace: 'nowrap' }}
                         >
-                          （含写入）
+                          {msg('permissions.includesWrite')}
                         </Typography.Text>
                       )}
                     </Checkbox>
@@ -305,7 +308,7 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
                       indeterminate={eligible.some(has) && !checked}
                       onChange={(e) => change(root, e.target.checked)}
                     >
-                      全选只读页面
+                      {msg('permissions.selectRead')}
                     </Checkbox>
                   )}
                   {bulk && some && (
@@ -315,7 +318,7 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
                       danger
                       onClick={() => change(root, false, true)}
                     >
-                      清空模块
+                      {msg('permissions.clear')}
                     </Button>
                   )}
                 </Flex>
@@ -336,8 +339,8 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
                             style={{ flex: wide ? '0 0 184px' : undefined }}
                           >
                             {row.id === root.id
-                              ? '模块操作'
-                              : row.label + ' · 操作'}
+                              ? msg('permissions.actions')
+                              : row.label + ' ' + msg('permissions.suffix')}
                           </Typography.Text>
                         )}
                         {group && row.kind === 'page' && (
@@ -352,7 +355,7 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
                                 type="warning"
                                 style={{ whiteSpace: 'nowrap' }}
                               >
-                                （含写入）
+                                {msg('permissions.includesWrite')}
                               </Typography.Text>
                             )}
                           </Checkbox>
@@ -369,7 +372,7 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
                           ))}
                           {!row.children.length && group && !row.hasWrite && (
                             <Typography.Text type="secondary">
-                              仅页面访问
+                              {msg('permissions.pageOnly')}
                             </Typography.Text>
                           )}
                         </Space>
@@ -382,7 +385,7 @@ export default function MenuTree({ roots, selected, onChange }: Props) {
         </div>
       </div>
       <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
-        批量勾选仅包含只读页面。含写入的页面需单独确认，普通操作会补选上级入口。
+        {msg('permissions.bulk')}
       </Typography.Paragraph>
     </>
   );

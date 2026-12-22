@@ -1,10 +1,20 @@
-import { LockOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
-import type { ProFormInstance } from '@ant-design/pro-components';
-import { LoginForm, ProFormText } from '@ant-design/pro-components';
-import { Button, Col, message, Row } from 'antd';
+import {
+  ArrowRightOutlined,
+  LockOutlined,
+  SafetyCertificateOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
+import {
+  Button,
+  ConfigProvider,
+  Form,
+  Input,
+  message,
+  theme,
+} from 'antd';
 import React, { useEffect, useRef, useState } from 'react';
-import { Helmet, history, SelectLang, useIntl, useModel } from '@umijs/max';
-import Footer from '@/components/Footer';
+import { Helmet, useIntl, useModel } from '@umijs/max';
+import { useAppearance } from '@/components/RightContent/Appearance';
 import { HOST } from '@/services';
 import {
   getCaptchaId,
@@ -19,7 +29,11 @@ import styles from './index.less';
 const Login: React.FC = () => {
   const { initialState, setInitialState } = useModel('@@initialState');
   const intl = useIntl();
-  const formRef = useRef<ProFormInstance<API.LoginForm> | undefined>(undefined);
+  const [form] = Form.useForm<API.LoginForm>();
+  const [submitting, setSubmitting] = useState(false);
+  const { buttons, dark } = useAppearance(true);
+  const t = (key: string) => intl.formatMessage({ id: 'pages.login.' + key });
+
   const [captchaID, setCaptchaID] = useState('');
   const [captchaURL, setCaptchaURL] = useState('');
 
@@ -33,7 +47,7 @@ const Login: React.FC = () => {
     setCaptchaLoading(true);
     setCaptchaReady(false);
     setCaptchaURL('');
-    formRef.current?.resetFields(['captcha_code']);
+    form.setFieldValue('captcha_code', '');
     try {
       const res = await getCaptchaId();
       if (requestId.current !== id) return;
@@ -51,7 +65,9 @@ const Login: React.FC = () => {
 
   useEffect(() => {
     fetchCaptchaID();
-    return () => { requestId.current += 1; };
+    return () => {
+      requestId.current += 1;
+    };
   }, []);
 
   const fetchInitData = async () => {
@@ -65,15 +81,18 @@ const Login: React.FC = () => {
   };
 
   const handleSubmit = async (values: API.LoginForm) => {
+    if (!captchaReady || submitting) return;
+    setSubmitting(true);
     try {
-      values.captcha_id = captchaID;
-      values.password = await Util.encryptPassword(values.password);
-      const result = await login({ ...values });
+      const result = await login({
+        ...values,
+        captcha_id: captchaID,
+        password: await Util.encryptPassword(values.password),
+      });
       if (result.success) {
         message.success(
           intl.formatMessage({
             id: 'pages.login.success',
-            defaultMessage: '登录成功',
           }),
         );
         Util.setUsername(values.username);
@@ -88,149 +107,153 @@ const Login: React.FC = () => {
         await fetchInitData();
 
         const urlParams = new URL(window.location.href).searchParams;
-        const dest = new URL(urlParams.get('redirect') || '/',window.location.origin);
-        window.location.href = dest.origin === window.location.origin ? dest.href : '/';
+        const dest = new URL(
+          urlParams.get('redirect') || '/',
+          window.location.origin,
+        );
+        window.location.href =
+          dest.origin === window.location.origin ? dest.href : '/';
         return;
       }
-    } catch (error) {}
+    } catch {
+      // 请求层展示错误，下次提交必须使用新的验证码。
+    } finally {
+      setSubmitting(false);
+    }
 
     fetchCaptchaID();
   };
 
-  return (
-    <div className={styles.container}>
-      <Helmet>
-        <title>
-          {intl.formatMessage({
-            id: 'menu.login',
-            defaultMessage: '登录',
-          })}
-          - {Settings.title}
-        </title>
-      </Helmet>
-      <div className={styles.lang} data-lang>
-        {SelectLang && <SelectLang />}
-      </div>
-      <div className={styles.content}>
-        <LoginForm<API.LoginForm>
-          formRef={formRef}
-          logo={<img alt="logo" src="/logo.svg" />}
-          title={Settings.title?.toString()}
-          subTitle={intl.formatMessage({
-            id: 'pages.layouts.userLayout.title',
-          })}
-          actions={null}
-          submitter={{
-            submitButtonProps: { disabled: !captchaReady },
-            searchConfig: {
-              submitText: intl.formatMessage({
-                id: 'pages.login.submit',
-                defaultMessage: '登录',
-              }),
-            },
-          }}
-          onFinish={async (values: API.LoginForm) => {
-            if (captchaReady) await handleSubmit(values);
-          }}
-        >
-          <ProFormText
-            name="username"
-            fieldProps={{
-              size: 'large',
-              prefix: <UserOutlined className={styles.prefixIcon} />,
-            }}
-            placeholder={intl.formatMessage({
-              id: 'pages.login.username.placeholder',
-              defaultMessage: '请输入用户名',
-            })}
-            rules={[
-              {
-                required: true,
-                message: intl.formatMessage({
-                  id: 'pages.login.username.required',
-                  defaultMessage: '请输入用户名!',
-                }),
-              },
-            ]}
-          />
-          <ProFormText.Password
-            name="password"
-            fieldProps={{
-              size: 'large',
-              prefix: <LockOutlined className={styles.prefixIcon} />,
-            }}
-            placeholder={intl.formatMessage({
-              id: 'pages.login.password.placeholder',
-              defaultMessage: '请输入密码',
-            })}
-            rules={[
-              {
-                required: true,
-                message: intl.formatMessage({
-                  id: 'pages.login.password.required',
-                  defaultMessage: '请输入密码！',
-                }),
-              },
-            ]}
-          />
+  const primary = Settings.colorPrimary || '#1890ff';
 
-          <Row justify={'space-between'} gutter={8}>
-            <Col span={17}>
-              <ProFormText
-                fieldProps={{
-                  size: 'large',
-                  prefix: <SafetyOutlined />,
-                }}
-                placeholder={intl.formatMessage({
-                  id: 'pages.login.captcha.placeholder',
-                  defaultMessage: '请输入验证码',
-                })}
-                name="captcha_code"
-                rules={[
-                  {
-                    required: true,
-                    message: intl.formatMessage({
-                      id: 'pages.login.captcha.required',
-                      defaultMessage: '请输入验证码！',
-                    }),
-                  },
-                ]}
+  return (
+    <ConfigProvider
+      button={{ autoInsertSpace: false }}
+      theme={{
+        algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
+        token: {
+          colorPrimary: primary,
+          borderRadius: 9,
+          controlHeightLG: 44,
+          fontSizeLG: 15,
+        },
+      }}
+    >
+      <div
+        className={styles.container}
+        data-dark={dark}
+        style={{ '--primary': primary } as React.CSSProperties}
+      >
+        <Helmet>
+          <title>
+            {t('submit')} - {Settings.title}
+          </title>
+        </Helmet>
+        <svg
+          className={styles.waves}
+          viewBox="0 0 1440 900"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          {Array.from({ length: 36 }, (_, i) => (
+            <path
+              key={i}
+              d={`M -10 ${405 + i * 10} C 245 ${345 + i * 2}, 340 ${755 - i * 2}, 720 ${645 + i * 3} S 1210 ${295 + i * 14}, 1450 ${444 + i * 6}`}
+            />
+          ))}
+        </svg>
+        <header className={styles.tools}>{buttons}</header>
+        <main className={styles.card}>
+          <div className={styles.brand}>
+            <img src={Settings.logo} width="50" height="50" alt="" />
+            <h1>{Settings.title}</h1>
+            <p>
+              {intl.formatMessage({ id: 'pages.layouts.userLayout.title' })}
+            </p>
+          </div>
+          <Form
+            form={form}
+            layout="vertical"
+            requiredMark={false}
+            size="large"
+            onFinish={handleSubmit}
+          >
+            <Form.Item
+              name="username"
+              label={t('username.label')}
+              rules={[{ required: true, message: t('username.required') }]}
+            >
+              <Input
+                autoComplete="username"
+                placeholder={t('username.prompt')}
+                prefix={<UserOutlined />}
               />
-            </Col>
-            <Col span={7}>
-              <Button
-                aria-label="刷新验证码"
-                htmlType="button"
-                loading={captchaLoading}
-                style={{
-                  height: 40,
-                  width: '100%',
-                  padding: 0,
-                  overflow: 'hidden',
-                }}
+            </Form.Item>
+            <Form.Item
+              name="password"
+              label={t('password.placeholder')}
+              rules={[{ required: true, message: t('password.required') }]}
+            >
+              <Input.Password
+                autoComplete="current-password"
+                placeholder={t('password.prompt')}
+                prefix={<LockOutlined />}
+              />
+            </Form.Item>
+            <div className={styles.challenge}>
+              <Form.Item
+                name="captcha_code"
+                label={t('captcha.placeholder')}
+                rules={[{ required: true, message: t('captcha.required') }]}
+              >
+                <Input
+                  autoComplete="off"
+                  inputMode="numeric"
+                  placeholder={t('captcha.prompt')}
+                  prefix={<SafetyCertificateOutlined />}
+                />
+              </Form.Item>
+              <button
+                className={styles.captcha}
+                aria-label={t('refresh')}
+                type="button"
+                disabled={captchaLoading || submitting}
                 onClick={fetchCaptchaID}
               >
-                {!captchaLoading && !captchaURL && '重新加载'}
-                {captchaURL && (
+                {captchaURL ? (
                   <img
                     key={captchaURL}
+                    src={HOST + captchaURL}
+                    alt=""
                     onLoad={() => setCaptchaReady(true)}
                     onError={() => {
                       setCaptchaReady(false);
                       setCaptchaURL('');
                     }}
-                    src={`${HOST}${captchaURL}`}
-                    alt=""
-                    style={{ width: '100%', height: '100%' }}
                   />
+                ) : (
+                  !captchaLoading && t('retry')
                 )}
-              </Button>
-            </Col>
-          </Row>
-        </LoginForm>
+              </button>
+            </div>
+            <Button
+              className={styles.submit}
+              type="primary"
+              htmlType="submit"
+              block
+              disabled={!captchaReady}
+              loading={submitting}
+            >
+              {t('submit')}
+              {!submitting && <ArrowRightOutlined />}
+            </Button>
+          </Form>
+        </main>
+        <footer>
+          © {new Date().getFullYear()} {Settings.title}
+        </footer>
       </div>
-      <Footer />
-    </div>
+    </ConfigProvider>
   );
 };
 

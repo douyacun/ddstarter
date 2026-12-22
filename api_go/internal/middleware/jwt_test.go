@@ -1,11 +1,17 @@
 package middleware
 
 import (
+	"context"
 	"crypto/rand"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"ddstarter/api_go/config"
+	"ddstarter/api_go/internal/cli"
+	"ddstarter/api_go/internal/model"
+	"gorm.io/gorm"
 
 	"connectrpc.com/connect"
 	"github.com/golang-jwt/jwt/v4"
@@ -40,6 +46,33 @@ func TestIdentity(t *testing.T) {
 	for i, h := range invalid {
 		if _, err := Identity(t.Context(), h); connect.CodeOf(err) != connect.CodeUnauthenticated {
 			t.Fatalf("无效令牌 %d 未被拒绝", i)
+		}
+	}
+}
+
+// TestAssistantEntry 本地配置引导不能授予助手调用权限，未启用时不显示入口。
+func TestAssistantEntry(t *testing.T) {
+	db, err := gorm.Open(nil, &gorm.Config{DryRun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.WithValue(t.Context(), cli.SessionKey, db)
+	ctx = context.WithValue(ctx, actorKey{}, &model.AdminUser{ID: 1, IsAdmin: 1})
+	t.Setenv("DDSTARTER_AGENT_PROJECT", "demo")
+	t.Setenv("DDSTARTER_AGENT_KEY", strings.Repeat("x", 32))
+	for _, tc := range []struct{ url, setup, want string }{
+		{"", "", ""}, {"", "1", "agent.assistant.setup"}, {"http://127.0.0.1:9081", "", "agent.assistant.use"},
+	} {
+		t.Setenv("DDSTARTER_AGENT_URL", tc.url)
+		t.Setenv("DDSTARTER_AGENT_SETUP", tc.setup)
+		codes, e := EffectivePermissions(ctx)
+		if e != nil {
+			t.Fatal(e)
+		}
+		for _, code := range []string{"agent.assistant.use", "agent.assistant.setup"} {
+			if slices.Contains(codes, code) != (code == tc.want) {
+				t.Errorf("助手权限不匹配，预期 %q", tc.want)
+			}
 		}
 	}
 }

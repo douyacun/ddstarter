@@ -59,16 +59,12 @@ export default [
       {
         path: '/system/user',
         code: 'user',
-        access: 'showUsers',
+        access: 'showUserPage',
         name: 'user',
-        component: './system/User',
+        component: './system/Operations',
       },
-      { path: '/system/logins', code: 'logins', access: 'showLogins', name: 'logins', component: './system/Operations' },
-      { path: '/system/audits', code: 'audits', access: 'showAudits', name: 'audits', component: './system/Operations' },
-      { path: '/system/sessions', code: 'sessions', access: 'showSessions', name: 'sessions', component: './system/Operations' },
-      { path: '/system/members', code: 'members', access: 'showMembers', name: 'members', component: './system/Operations' },
+      { path: '/system/audits', code: 'audits', access: 'showAuditPage', name: 'audits', component: './system/Operations' },
       { path: '/system/settings', code: 'settings', access: 'showSettings', name: 'settings', component: './system/Operations' },
-      { path: '/system/dictionary', code: 'dictionary', access: 'showDictionary', name: 'dictionary', component: './system/Operations' },
     ],
   },
   {
@@ -79,7 +75,9 @@ export default [
   },
   {
     path: '/',
-    redirect: '/welcome',
+    layout: false,
+    hideInMenu: true,
+    component: './Assistant/Home',
   },
   {
     path: '*',

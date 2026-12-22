@@ -18,7 +18,7 @@ import (
 	"unicode"
 )
 
-const version = "2.1.0"
+const version = "2.2.0"
 const declaration = "ddstarter.yaml"
 
 // config 描述项目身份、模板版本、生成目标和 Git 布局。
@@ -336,6 +336,9 @@ func run(args []string, r *result) error {
 				return invalid("模型生成需要 api 目标")
 			}
 			return models(o, r)
+		}
+		if e = checkGoImports(".", c); e != nil {
+			return e
 		}
 		r.Message = "项目检查通过 " + c.Project.ID
 		return nil

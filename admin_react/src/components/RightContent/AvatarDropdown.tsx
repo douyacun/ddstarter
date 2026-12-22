@@ -1,9 +1,10 @@
+import { msg } from '@/i18n';
 import {
   LogoutOutlined,
   SettingOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import {history, useModel} from '@umijs/max';
+import {history, useIntl, useModel} from '@umijs/max';
 import type {MenuProps} from 'antd';
 import {Spin} from 'antd';
 import {createStyles} from 'antd-style';
@@ -15,6 +16,7 @@ import {logout} from "@/services/system/login";
 
 export type GlobalHeaderRightProps = {
   menu?: boolean;
+  preferences?: React.ReactNode;
   children?: React.ReactNode;
 };
 
@@ -22,7 +24,7 @@ export type GlobalHeaderRightProps = {
 export const AvatarName = () => {
   const {initialState} = useModel('@@initialState');
   const {currentUser} = initialState || {};
-  return <span className="anticon">{currentUser?.name}</span>;
+  return <span className="account-name" title={currentUser?.name}>{currentUser?.name}</span>;
 };
 
 const useStyles = createStyles(({token}) => {
@@ -46,24 +48,25 @@ const useStyles = createStyles(({token}) => {
 /** 提供本人资料与退出入口，退出后清理本地登录状态。 */
 export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
                                                                    menu,
+                                                                   preferences,
                                                                    children,
                                                                  }) => {
   /**
-   * 退出登录，并且将当前的 url 保存
+   * 主动退出时不携带上一账号的页面地址，重新登录按本人权限选择首页。
    */
   const loginOut = async () => {
     const token=getToken();
     try {await logout();} catch { /* 即使网络中断也清理当前标签页 */ }
     if(token!==getToken())return;
     removeToken();
-    const {search,pathname}=window.location;
-    history.replace({pathname:'/user/login',search:new URLSearchParams({redirect:pathname+search}).toString()});
+    history.replace('/user/login');
   };
 
   const {styles} = useStyles();
 
   const {initialState, setInitialState} = useModel('@@initialState');
 
+  useIntl();
   const onMenuClick: MenuProps['onClick'] = (event) => {
     const {key} = event;
     if (key === 'logout') {
@@ -101,18 +104,26 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
   const menuItems = [
     ...(menu ? [
       // {key: 'center', icon: <UserOutlined/>, label: '个人中心',},
-      {key: 'profile', icon: <SettingOutlined/>, label: '个人设置',},
+      {key: 'profile', icon: <SettingOutlined/>, label: msg('common.profile'),},
       {type: 'divider' as const,},
     ] : []),
     {
       key: 'logout',
       icon: <LogoutOutlined/>,
-      label: '退出登录',
+      label: msg('common.logout'),
     },
   ];
 
   return (
     <HeaderDropdown
+      trigger={['click']}
+      placement="topLeft"
+      popupRender={preferences ? (menuNode) => (
+        <div className="account-popup">
+          <div className="account-options">{preferences}</div>
+          {menuNode}
+        </div>
+      ) : undefined}
       menu={{
         selectedKeys: [],
         onClick: onMenuClick,

@@ -11,12 +11,11 @@ import (
 	pb "ddstarter/api_go/gen/system/v1"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
+	"ddstarter/api_go/internal/i18n"
 	"ddstarter/api_go/internal/model"
 	"ddstarter/api_go/internal/utils/sensitive"
-
 	"github.com/dchest/captcha"
 	"github.com/golang-jwt/jwt/v4"
-	"github.com/pkg/errors"
 	"gorm.io/gorm"
 )
 
@@ -38,13 +37,13 @@ type AdminUser struct {
 func Authenticate(ctx context.Context, loginVals *pb.LoginRequest, ip string) (*AdminUser, error) {
 	// 所有环境共用真实验证码校验，避免模板保留固定通行码。
 	if !captcha.VerifyString(loginVals.CaptchaId, loginVals.CaptchaCode) {
-		return nil, errors.New("验证码错误")
+		return nil, i18n.InvalidCaptcha
 	}
 
 	username := strings.TrimSpace(loginVals.Username)
 	password, err := sensitive.DecryptPassword(loginVals.Password)
 	if err != nil {
-		return nil, errors.New("账号或密码错误")
+		return nil, i18n.InvalidCredentials
 	}
 	accountLockKey := config.App.Redis.Key("login:account:" + strings.ToLower(username))
 	ipLockKey := config.App.Redis.Key("login:ip:" + ip)
@@ -52,7 +51,7 @@ func Authenticate(ctx context.Context, loginVals *pb.LoginRequest, ip string) (*
 	// 两个计数器只记录失败，使用 Lua 保证首个失败和过期时间同时生效。
 	counts, err := cli.RedisClient.MGet(ctx, accountLockKey, ipLockKey).Result()
 	if err != nil {
-		return nil, errors.New("登录服务暂不可用")
+		return nil, i18n.LoginUnavailable
 	}
 	for i := range counts {
 		if counts[i] == nil {
@@ -61,22 +60,22 @@ func Authenticate(ctx context.Context, loginVals *pb.LoginRequest, ip string) (*
 		value, _ := counts[i].(string)
 		n, e := strconv.ParseInt(value, 10, 64)
 		if e != nil {
-			return nil, errors.New("登录服务暂不可用")
+			return nil, i18n.LoginUnavailable
 		}
 		if n >= []int64{5, 10}[i] {
-			return nil, errors.New("失败次数过多，请稍后再试")
+			return nil, i18n.LoginRateLimited
 		}
 	}
 	user, err := dao.AdminUser.GetByUserName(ctx, username)
 	if err != nil {
-		return nil, errors.New("登录服务暂不可用")
+		return nil, i18n.LoginUnavailable
 	}
 	if user == nil || !sensitive.IPasswordImpl.Compare(user.Password, password) {
 		const record = "for i,k in ipairs(KEYS) do if redis.call('INCR',k)==1 then redis.call('EXPIRE',k,ARGV[i]) end end return 1"
 		if err = cli.RedisClient.Eval(ctx, record, []string{accountLockKey, ipLockKey}, 1800, 3600).Err(); err != nil {
-			return nil, errors.New("登录服务暂不可用")
+			return nil, i18n.LoginUnavailable
 		}
-		return nil, errors.New("账号或密码错误")
+		return nil, i18n.InvalidCredentials
 	}
 	cli.RedisClient.Del(ctx, accountLockKey)
 	return &AdminUser{Id: user.ID, passwordHash: user.Password}, nil
@@ -96,7 +95,7 @@ func IssueSession(ctx context.Context, actor *AdminUser, ip string) (string, tim
 			return e
 		}
 		if u.ID == 0 || u.Password != actor.passwordHash {
-			return errors.New("登录状态已改变")
+			return i18n.LoginChanged
 		}
 		if e := tx.Exec("DELETE FROM admin_session WHERE expires_at<=UNIX_TIMESTAMP() LIMIT 100").Error; e != nil {
 			return e

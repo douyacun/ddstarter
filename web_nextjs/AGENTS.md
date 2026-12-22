@@ -2,6 +2,8 @@
 
 从 `web_nextjs/project.json` 核对模式。修改路由源文件，避免直接修改构建准备的产物。用 Next.js、Tailwind 和已有 UI 组件，执行 `pnpm check` 与 `pnpm build`。
 
+新增、修改或审查后台和网站界面时，必须先读取 [responsive-ui](../.agents/skills/responsive-ui/SKILL.md)，同时考虑大屏和手机触控。实现后分别验证关键操作，单端改动须回归另一端，交付说明实测范围和未测项。
+
 ## 静态站点
 
 静态导出保持可独立托管，避免引入登录接口和服务端运行依赖。

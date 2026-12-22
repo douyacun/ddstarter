@@ -34,7 +34,7 @@ const MenuForm: React.FC<MenuFormProps> = (props: MenuFormProps) => {
           name="parent_name"
           label={intl.formatMessage({ id: 'pages.system.menu.form.parent_name' })}
           placeholder=""
-          colProps={{ span: 12 }}
+          colProps={{ xs: 24, sm: 12 }}
         />
         <ProFormRadio.Group
           disabled={props.typeDisabled}
@@ -50,7 +50,7 @@ const MenuForm: React.FC<MenuFormProps> = (props: MenuFormProps) => {
               value: 'button',
             },
           ]}
-          colProps={{ span: 12 }}
+          colProps={{ xs: 24, sm: 12 }}
         />
         <ProFormText
           name="name"
@@ -62,7 +62,7 @@ const MenuForm: React.FC<MenuFormProps> = (props: MenuFormProps) => {
               message: intl.formatMessage({ id: 'pages.system.menu.form.name.required' }),
             },
           ]}
-          colProps={{ span: 12 }}
+          colProps={{ xs: 24, sm: 12 }}
         />
         <ProFormText
           name="code"
@@ -74,17 +74,17 @@ const MenuForm: React.FC<MenuFormProps> = (props: MenuFormProps) => {
               message: intl.formatMessage({ id: 'pages.system.menu.form.code.required' }),
             },
           ]}
-          colProps={{ span: 12 }}
+          colProps={{ xs: 24, sm: 12 }}
         />
         <ProFormText
           name="path"
           label={intl.formatMessage({ id: 'pages.system.menu.form.path' })}
-          colProps={{ span: 12 }}
+          colProps={{ xs: 24, sm: 12 }}
         />
         <ProFormText
           name="description"
           label={intl.formatMessage({ id: 'pages.system.menu.form.description' })}
-          colProps={{ span: 12 }}
+          colProps={{ xs: 24, sm: 12 }}
         />
         <ProFormSwitch
           name="statusChecked"
@@ -93,7 +93,7 @@ const MenuForm: React.FC<MenuFormProps> = (props: MenuFormProps) => {
             checkedChildren: intl.formatMessage({ id: 'pages.system.menu.form.status.enabled' }),
             unCheckedChildren: intl.formatMessage({ id: 'pages.system.menu.form.status.disabled' }),
           }}
-          colProps={{ span: 12 }}
+          colProps={{ xs: 24, sm: 12 }}
         />
       </ProForm.Group>
     </ProForm>

@@ -18,6 +18,7 @@ import (
 	pb "ddstarter/api_go/gen/member/v1"
 	rpc "ddstarter/api_go/gen/member/v1/memberv1connect"
 	"ddstarter/api_go/internal/dao"
+	"ddstarter/api_go/internal/i18n"
 	"ddstarter/api_go/internal/model"
 	"ddstarter/api_go/internal/utils/sensitive"
 	"gorm.io/gorm"
@@ -44,8 +45,8 @@ func RegisterMembers(mux *http.ServeMux) {
 }
 
 // inputError 将输入错误与未认证、权限拒绝区分。
-func inputError(msg string) error {
-	return connect.NewError(connect.CodeInvalidArgument, errors.New(msg))
+func inputError(msg i18n.Code) error {
+	return connect.NewError(connect.CodeInvalidArgument, msg)
 }
 
 // memberCall 统一读取当前主体。写操作在核对身份后才进入业务逻辑，停用和退出与写入串行。
@@ -77,7 +78,7 @@ func (m members) Register(ctx context.Context, q *connect.Request[pb.RegisterReq
 	account := strings.ToLower(strings.TrimSpace(q.Msg.Account))
 	pw := q.Msg.Password
 	if !accountKey.MatchString(account) || len(pw) < 8 || len(pw) > 72 || strings.TrimSpace(pw) == "" {
-		return nil, inputError("账号需 4 至 32 位字母、数字或下划线，密码需 8 至 72 字节")
+		return nil, inputError(i18n.CredentialsFormat)
 	}
 	hash, e := sensitive.IPasswordImpl.Encrypt(pw)
 	if e != nil {
@@ -129,10 +130,10 @@ func (m members) Login(ctx context.Context, q *connect.Request[pb.LoginRequest])
 func wechatSubject(ctx context.Context, code string) (string, error) {
 	app, key := os.Getenv("DDSTARTER_WECHAT_APP_ID"), os.Getenv("DDSTARTER_WECHAT_SECRET")
 	if app == "" || key == "" {
-		return "", connect.NewError(connect.CodeFailedPrecondition, errors.New("本项目未启用微信登录"))
+		return "", connect.NewError(connect.CodeFailedPrecondition, i18n.WechatDisabled)
 	}
 	if code == "" || len(code) > 512 {
-		return "", inputError("请重新获取微信登录凭证")
+		return "", inputError(i18n.WechatRetry)
 	}
 	params := url.Values{"appid": {app}, "secret": {key}, "js_code": {code}, "grant_type": {"authorization_code"}}
 	req, e := http.NewRequestWithContext(ctx, "GET", "https://api.weixin.qq.com/sns/jscode2session?"+params.Encode(), nil)
@@ -150,7 +151,7 @@ func wechatSubject(ctx context.Context, code string) (string, error) {
 		ErrCode int
 	}
 	if res.StatusCode != 200 || json.NewDecoder(res.Body).Decode(&v) != nil || v.ErrCode != 0 || v.OpenID == "" {
-		return "", inputError("微信登录验证失败，请重新授权")
+		return "", inputError(i18n.WechatFailed)
 	}
 	return dao.Fingerprint([]byte(v.OpenID)), nil
 }
@@ -184,7 +185,7 @@ func (m members) WechatLogin(ctx context.Context, q *connect.Request[pb.WechatLo
 	db := dao.MemberDB(ctx)
 	e = db.Where("provider='weixin' AND app_id=? AND subject_hash=?", os.Getenv("DDSTARTER_WECHAT_APP_ID"), sub).Take(&v).Error
 	if errors.Is(e, gorm.ErrRecordNotFound) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("请先用账号登录并绑定微信"))
+		return nil, connect.NewError(connect.CodeFailedPrecondition, i18n.WechatUnbound)
 	}
 	if e != nil {
 		return nil, dao.MemberError(e)
@@ -214,7 +215,7 @@ func (m members) UpdateProfile(ctx context.Context, q *connect.Request[pb.Update
 	return memberCall(ctx, q, true, func(tx *gorm.DB, a *model.MemberAccount, _ string) (*pb.UpdateProfileResponse, error) {
 		a.Name = strings.TrimSpace(q.Msg.Name)
 		if a.Name == "" || utf8.RuneCountInString(a.Name) > 48 {
-			return nil, inputError("名称应为 1 至 48 个字符")
+			return nil, inputError(i18n.NameLength)
 		}
 		if e := tx.Model(a).UpdateColumn("name", a.Name).Error; e != nil {
 			return nil, e
@@ -240,7 +241,7 @@ func (m members) ListFiles(ctx context.Context, q *connect.Request[pb.ListFilesR
 	return memberCall(ctx, q, false, func(db *gorm.DB, a *model.MemberAccount, _ string) (*pb.ListFilesResponse, error) {
 		query := dao.MemberFiles(db, a.ID)
 		if q.Msg.Before < 0 {
-			return nil, inputError("文件游标无效")
+			return nil, inputError(i18n.FileCursor)
 		}
 		if q.Msg.Before > 0 {
 			query = query.Where("ordinal<?", q.Msg.Before)
@@ -278,7 +279,7 @@ func (m members) UploadFile(ctx context.Context, q *connect.Request[pb.UploadFil
 		v := q.Msg
 		ext := strings.ToLower(filepath.Ext(v.Name))
 		if !uploadKey.MatchString(v.RequestId) || len(v.Name) > 128 || strings.ContainsAny(v.Name, "/\\\r\n\x00") || (ext != ".txt" && ext != ".md") || len(v.Content) == 0 || len(v.Content) > 1<<20 || !utf8.Valid(v.Content) {
-			return nil, inputError("请选择不超过 1 MiB 的 UTF-8 文本或 Markdown 文件")
+			return nil, inputError(i18n.FileFormat)
 		}
 		hash := dao.Fingerprint(v.Content)
 		var f model.MemberFile
@@ -291,7 +292,7 @@ func (m members) UploadFile(ctx context.Context, q *connect.Request[pb.UploadFil
 			return nil, e
 		}
 		if f.Name != v.Name || hash != f.Sha256 {
-			return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("同一上传编号的文件发生变化"))
+			return nil, connect.NewError(connect.CodeAlreadyExists, i18n.UploadChanged)
 		}
 		return &pb.UploadFileResponse{File: fileInfo(&f)}, nil
 	})
@@ -303,13 +304,13 @@ func (m members) DownloadFile(ctx context.Context, q *connect.Request[pb.Downloa
 		var f model.MemberFile
 		e := db.Where("member_id=? AND id=?", a.ID, q.Msg.Id).Take(&f).Error
 		if errors.Is(e, gorm.ErrRecordNotFound) {
-			return nil, connect.NewError(connect.CodeNotFound, errors.New("文件不可用"))
+			return nil, connect.NewError(connect.CodeNotFound, i18n.FileUnavailable)
 		}
 		if e != nil {
 			return nil, e
 		}
 		if dao.Fingerprint(f.Content) != f.Sha256 {
-			return nil, connect.NewError(connect.CodeDataLoss, errors.New("文件校验失败"))
+			return nil, connect.NewError(connect.CodeDataLoss, i18n.FileChecksum)
 		}
 		return &pb.DownloadFileResponse{File: fileInfo(&f), Content: f.Content}, nil
 	})

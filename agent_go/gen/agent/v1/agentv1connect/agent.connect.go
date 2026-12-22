@@ -40,6 +40,9 @@ const (
 	// AgentServiceCreateSessionProcedure is the fully-qualified name of the AgentService's
 	// CreateSession RPC.
 	AgentServiceCreateSessionProcedure = "/agent.v1.AgentService/CreateSession"
+	// AgentServiceUpdateSessionProcedure is the fully-qualified name of the AgentService's
+	// UpdateSession RPC.
+	AgentServiceUpdateSessionProcedure = "/agent.v1.AgentService/UpdateSession"
 	// AgentServiceListSessionsProcedure is the fully-qualified name of the AgentService's ListSessions
 	// RPC.
 	AgentServiceListSessionsProcedure = "/agent.v1.AgentService/ListSessions"
@@ -74,6 +77,8 @@ type AgentServiceClient interface {
 	ListAgents(context.Context, *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error)
 	// CreateSession 按请求键创建本人会话。
 	CreateSession(context.Context, *connect.Request[v1.CreateSessionRequest]) (*connect.Response[v1.CreateSessionResponse], error)
+	// UpdateSession 仅允许本人重命名或软删除会话，尚有未结束任务时禁止删除。
+	UpdateSession(context.Context, *connect.Request[v1.UpdateSessionRequest]) (*connect.Response[v1.UpdateSessionResponse], error)
 	// ListSessions 分页读取本人会话。
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	// GetSession 读取本人会话的运行历史。
@@ -123,6 +128,12 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+AgentServiceCreateSessionProcedure,
 			connect.WithSchema(agentServiceMethods.ByName("CreateSession")),
+			connect.WithClientOptions(opts...),
+		),
+		updateSession: connect.NewClient[v1.UpdateSessionRequest, v1.UpdateSessionResponse](
+			httpClient,
+			baseURL+AgentServiceUpdateSessionProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("UpdateSession")),
 			connect.WithClientOptions(opts...),
 		),
 		listSessions: connect.NewClient[v1.ListSessionsRequest, v1.ListSessionsResponse](
@@ -193,6 +204,7 @@ type agentServiceClient struct {
 	listEvents     *connect.Client[v1.ListEventsRequest, v1.ListEventsResponse]
 	listAgents     *connect.Client[v1.ListAgentsRequest, v1.ListAgentsResponse]
 	createSession  *connect.Client[v1.CreateSessionRequest, v1.CreateSessionResponse]
+	updateSession  *connect.Client[v1.UpdateSessionRequest, v1.UpdateSessionResponse]
 	listSessions   *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
 	getSession     *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
 	createRun      *connect.Client[v1.CreateRunRequest, v1.CreateRunResponse]
@@ -218,6 +230,11 @@ func (c *agentServiceClient) ListAgents(ctx context.Context, req *connect.Reques
 // CreateSession calls agent.v1.AgentService.CreateSession.
 func (c *agentServiceClient) CreateSession(ctx context.Context, req *connect.Request[v1.CreateSessionRequest]) (*connect.Response[v1.CreateSessionResponse], error) {
 	return c.createSession.CallUnary(ctx, req)
+}
+
+// UpdateSession calls agent.v1.AgentService.UpdateSession.
+func (c *agentServiceClient) UpdateSession(ctx context.Context, req *connect.Request[v1.UpdateSessionRequest]) (*connect.Response[v1.UpdateSessionResponse], error) {
+	return c.updateSession.CallUnary(ctx, req)
 }
 
 // ListSessions calls agent.v1.AgentService.ListSessions.
@@ -278,6 +295,8 @@ type AgentServiceHandler interface {
 	ListAgents(context.Context, *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error)
 	// CreateSession 按请求键创建本人会话。
 	CreateSession(context.Context, *connect.Request[v1.CreateSessionRequest]) (*connect.Response[v1.CreateSessionResponse], error)
+	// UpdateSession 仅允许本人重命名或软删除会话，尚有未结束任务时禁止删除。
+	UpdateSession(context.Context, *connect.Request[v1.UpdateSessionRequest]) (*connect.Response[v1.UpdateSessionResponse], error)
 	// ListSessions 分页读取本人会话。
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	// GetSession 读取本人会话的运行历史。
@@ -323,6 +342,12 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		AgentServiceCreateSessionProcedure,
 		svc.CreateSession,
 		connect.WithSchema(agentServiceMethods.ByName("CreateSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	agentServiceUpdateSessionHandler := connect.NewUnaryHandler(
+		AgentServiceUpdateSessionProcedure,
+		svc.UpdateSession,
+		connect.WithSchema(agentServiceMethods.ByName("UpdateSession")),
 		connect.WithHandlerOptions(opts...),
 	)
 	agentServiceListSessionsHandler := connect.NewUnaryHandler(
@@ -393,6 +418,8 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceListAgentsHandler.ServeHTTP(w, r)
 		case AgentServiceCreateSessionProcedure:
 			agentServiceCreateSessionHandler.ServeHTTP(w, r)
+		case AgentServiceUpdateSessionProcedure:
+			agentServiceUpdateSessionHandler.ServeHTTP(w, r)
 		case AgentServiceListSessionsProcedure:
 			agentServiceListSessionsHandler.ServeHTTP(w, r)
 		case AgentServiceGetSessionProcedure:
@@ -432,6 +459,10 @@ func (UnimplementedAgentServiceHandler) ListAgents(context.Context, *connect.Req
 
 func (UnimplementedAgentServiceHandler) CreateSession(context.Context, *connect.Request[v1.CreateSessionRequest]) (*connect.Response[v1.CreateSessionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent.v1.AgentService.CreateSession is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) UpdateSession(context.Context, *connect.Request[v1.UpdateSessionRequest]) (*connect.Response[v1.UpdateSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agent.v1.AgentService.UpdateSession is not implemented"))
 }
 
 func (UnimplementedAgentServiceHandler) ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {

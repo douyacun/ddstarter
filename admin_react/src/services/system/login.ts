@@ -1,3 +1,4 @@
+import { msg } from '@/i18n';
 import { account, numberOf, result } from './rpc';
 import { menuView } from './menu';
 import { userView } from './user';
@@ -37,7 +38,7 @@ export async function updateCurrentPassword(body: API.UpdateLoginPassword) {
 /** 取得本人资料与精确操作编码，缺少账号时拒绝建立登录状态。 */
 export async function getCurrentUser() {
   const { item, permissions } = await account.getCurrentUser({});
-  if (!item) throw new Error('无法读取当前账号');
+  if (!item) throw new Error(msg('errors.account'));
   return result({ ...userView(item), permissions });
 }
 

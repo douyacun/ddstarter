@@ -37,7 +37,7 @@ func compact(contents []*genai.Content, turns int) []*genai.Content {
 type Update func(string, func(*pb.Run), ...*pb.UIMessage) error
 
 // Run 为本轮构建 ADK 树并消费事件流，连接和预算由全树共享。
-func Run(ctx context.Context, cfg *config.Config, sessions session.Service, next http.RoundTripper, u string, r *pb.Run, a *agents.Definition, prompt string, update Update) error {
+func Run(ctx context.Context, cfg *config.Config, sessions session.Service, next http.RoundTripper, u, runtimeID string, r *pb.Run, a *agents.Definition, prompt string, update Update) error {
 	client := models.Client(next, time.Duration(cfg.Runtime.TimeoutSeconds)*time.Second, cfg.Runtime.MaxOutputTokens)
 	var closers []io.Closer
 	defer func() {
@@ -66,7 +66,7 @@ func Run(ctx context.Context, cfg *config.Config, sessions session.Service, next
 		text.Reset()
 		return e
 	}
-	for ev, err := range run.Run(ctx, u, r.SessionId, genai.NewContentFromText(prompt, "user"), agent.RunConfig{StreamingMode: agent.StreamingModeSSE, MaxLLMCalls: cfg.Runtime.MaxLLMCalls}) {
+	for ev, err := range run.Run(ctx, u, runtimeID, genai.NewContentFromText(prompt, "user"), agent.RunConfig{StreamingMode: agent.StreamingModeSSE, MaxLLMCalls: cfg.Runtime.MaxLLMCalls}) {
 		if err != nil {
 			return err
 		}
@@ -90,4 +90,23 @@ func Run(ctx context.Context, cfg *config.Config, sessions session.Service, next
 		}
 	}
 	return flush()
+}
+
+// Seed 为新分支复制此前已完成的可见问答，不复制工具调用、待审批动作或内部状态。
+func Seed(ctx context.Context, sessions session.Service, app, owner, id string, prefix []*pb.Run) error {
+	created, err := sessions.Create(ctx, &session.CreateRequest{AppName: app, UserID: owner, SessionID: id})
+	if err != nil {
+		return err
+	}
+	for _, r := range prefix {
+		for _, part := range []struct{ author, role, text string }{{"user", "user", r.Prompt}, {app, "model", r.Text}} {
+			ev := session.NewEvent(ctx, r.RunId)
+			ev.Author = part.author
+			ev.Content = genai.NewContentFromText(part.text, genai.Role(part.role))
+			if err = sessions.AppendEvent(ctx, created.Session, ev); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

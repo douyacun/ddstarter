@@ -29,7 +29,7 @@ type Response = {
   }[];
 };
 // 每次调用都经过 Rust 侧白名单。会员文本与本地文件工作区始终分开。
-const call = (method: string, body: object = {}) => invoke<Response>('request', { method, body });
+const call = (method: string, body: object = {}) => invoke<Response>('request', { method, body, locale: navigator.language });
 /** 会员云端独立维护文本和草稿，不读取原生工作区的文件或预览。 */
 export default function Member() {
   const [user, setUser] = useState(''),

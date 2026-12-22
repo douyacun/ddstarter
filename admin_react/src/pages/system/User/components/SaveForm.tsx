@@ -1,3 +1,4 @@
+import { msg } from '@/i18n';
 import type { ProFormInstance } from '@ant-design/pro-components';
 import {
   ModalForm,
@@ -62,6 +63,7 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
         },
       }}
       modalProps={{
+        className: 'system-editor',
         destroyOnHidden: true,
         maskClosable: false,
         onCancel: () => {
@@ -69,7 +71,7 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
         },
       }}
       onFinish={async (values: API.User) => {
-        if(props.id && !window.confirm(values.password?'重置密码会让该账号的全部会话下线。确认保存？':'账号状态和角色权限将立即生效。确认保存？')) return false;
+        if(props.id && !window.confirm(values.password?msg('permissions.passwordConfirm'):msg('permissions.userConfirm'))) return false;
         values.status = values.statusChecked ? 1 : 0;
         delete values.statusChecked;
         values.password = values.password
@@ -121,10 +123,10 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
             // [a-zA-Z0-9]* : 后续可以是任意数量的字母或数字
             // $ : 结束
             pattern: /^[a-zA-Z][a-zA-Z0-9]*$/,
-            message: '用户名必须是英文数字组合，且不能以数字开头',
+            message: msg('permissions.username'),
           },
         ]}
-        colProps={{ span: 12 }}
+        colProps={{ xs: 24, sm: 12 }}
       />
       <ProFormText.Password
         name="password"
@@ -138,7 +140,7 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
                 id: 'pages.system.user.form.password.placeholder',
               })
         }
-        colProps={{ span: 12 }}
+        colProps={{ xs: 24, sm: 12 }}
         // 动态校验规则
         rules={[
           {
@@ -149,7 +151,7 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
           },
           {
             min: 8,
-            message: '密码长度不能少于 8 位',
+            message: msg('permissions.password'),
           },
         ]}
       />
@@ -167,9 +169,9 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
             }),
           },
         ]}
-        colProps={{ span: 12 }}
+        colProps={{ xs: 24, sm: 12 }}
       />
-      <Col span={12}>
+      <Col xs={24} sm={12}>
         <ProFormItem
           name="roles"
           label={intl.formatMessage({ id: 'pages.system.user.form.roles' })}
@@ -195,11 +197,11 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
         placeholder={intl.formatMessage({
           id: 'pages.system.user.form.email.placeholder',
         })}
-        colProps={{ span: 12 }}
+        colProps={{ xs: 24, sm: 12 }}
         rules={[
           {
             type: 'email',
-            message: '请输入正确的邮箱格式！',
+            message: msg('common.invalidEmail'),
           },
         ]}
       />
@@ -209,13 +211,13 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
         placeholder={intl.formatMessage({
           id: 'pages.system.user.form.phone.placeholder',
         })}
-        colProps={{ span: 12 }}
+        colProps={{ xs: 24, sm: 12 }}
         // disabled={!!props.id}
         rules={[
           {
             // 正则表达式：1开头，第二位是3-9，后面跟着9位数字
             pattern: /^1[3-9]\d{9}$/,
-            message: '手机号格式不正确！',
+            message: msg('common.invalidPhone'),
           },
         ]}
       />
@@ -236,7 +238,7 @@ const UserModal: React.FC<UserModalProps> = (props: UserModalProps) => {
             id: 'pages.system.user.form.status.freezed',
           }),
         }}
-        colProps={{ span: 12 }}
+        colProps={{ xs: 24, sm: 12 }}
       />
     </ModalForm>
   );

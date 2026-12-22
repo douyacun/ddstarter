@@ -1,9 +1,9 @@
-import {PageContainer} from '@ant-design/pro-components';
+import { MobileActions, useMobileTable, mobilePagination } from '../MobileTable';
 import React, {useRef, useReducer} from 'react';
 import {useIntl} from '@umijs/max';
 import type {ProColumns, ActionType} from '@ant-design/pro-components';
-import {ProTable} from '@ant-design/pro-components';
-import {Space, Tag, message} from 'antd';
+import {PageContainer, type PageContainerProps, ProTable} from '@ant-design/pro-components';
+import { Grid, Space, Tag, message} from 'antd';
 import {fetchUser, delUser} from '@/services/system/user';
 import UserModal from './components/SaveForm';
 import {AddButton, EditIconButton, DelIconButton} from '@/components/Button';
@@ -21,12 +21,11 @@ interface Action {
 
 interface State {
   visible: boolean;
-  title: string;
   id?: number;
 }
 
 /** 展示账号分页列表与角色，提交成功后刷新列表。 */
-const User: React.FC = () => {
+const User: React.FC<{ page: PageContainerProps }> = ({ page }) => {
   const intl = useIntl();
   const actionRef = useRef<ActionType>(null);
   const addTitle = intl.formatMessage({id: 'pages.system.user.add'});
@@ -39,37 +38,48 @@ const User: React.FC = () => {
         case ActionTypeEnum.ADD:
           return {
             visible: true,
-            title: addTitle,
           };
         case ActionTypeEnum.EDIT:
           return {
             visible: true,
-            title: editTitle,
             id: action.payload?.id,
           };
         case ActionTypeEnum.CANCEL:
           return {
             visible: false,
-            title: '',
             id: undefined,
           };
         default:
           return pre;
       }
     },
-    {visible: false, title: ''},
+    {visible: false},
   );
 
+  const compact = Grid.useBreakpoint().md === false;
+  const mobile = useMobileTable<API.User>('user', (row) => ({
+    username: row.username, name: row.name,
+    roles: row.roles?.map((role) => role.role_name).join('、'),
+  }));
+  const remove = async (record: API.User) => {
+    const res = await delUser(record.id!);
+    if (res.success) {
+      message.success(intl.formatMessage({ id: 'component.message.success.delete' }));
+      actionRef.current?.reload();
+    }
+  };
   const columns: ProColumns<API.User>[] = [
     {
       title: intl.formatMessage({id: 'pages.system.user.form.username'}),
       dataIndex: 'username',
-      width: 160,
+      ellipsis: compact,
+      width: compact ? undefined : 160,
       key: 'username', // Query field name
     },
     {
       title: intl.formatMessage({id: 'pages.system.user.form.name'}),
       dataIndex: 'name',
+      hideInTable: compact,
       ellipsis: true,
       width: 160,
       key: 'name', // Query field name
@@ -77,6 +87,7 @@ const User: React.FC = () => {
     {
       title: intl.formatMessage({id: 'pages.system.user.form.roles'}),
       dataIndex: 'roles',
+      hideInTable: compact,
       width: 200,
       search: false,
       render: (_, record) => {
@@ -96,7 +107,7 @@ const User: React.FC = () => {
     {
       title: intl.formatMessage({id: 'pages.system.user.form.status'}),
       dataIndex: 'status',
-      width: 130,
+      width: compact ? (intl.locale === 'en-US' ? 88 : 76) : 130,
       key: 'status', // Query field name
       valueType: 'select',
       valueEnum: {
@@ -110,6 +121,7 @@ const User: React.FC = () => {
         },
       },
       render: (_, record) => {
+        if (compact) return mobile.status(record);
         const status = record.status;
         return (
           <Tag color={status === 1 ? 'success' : 'error'}>
@@ -123,6 +135,7 @@ const User: React.FC = () => {
     {
       title: intl.formatMessage({id: 'pages.system.user.form.created_at'}),
       dataIndex: 'created_at',
+      hideInTable: compact,
       valueType: 'dateTime',
       search: false,
       width: 180,
@@ -130,6 +143,7 @@ const User: React.FC = () => {
     {
       title: intl.formatMessage({id: 'pages.system.user.form.updated_at'}),
       dataIndex: 'updated_at',
+      hideInTable: compact,
       valueType: 'dateTime',
       search: false,
       width: 180,
@@ -138,9 +152,16 @@ const User: React.FC = () => {
       title: intl.formatMessage({id: 'pages.table.column.operation'}),
       valueType: 'option',
       key: 'option',
-      width: 130,
-      fixed: 'right', // 固定在右侧
-      render: (_, record) => (
+      width: compact ? (intl.locale === 'en-US' ? 68 : 56) : 130,
+      fixed: compact ? undefined : 'right', // 固定在右侧
+      render: (_, record) => compact ? (
+        <MobileActions
+          view={() => mobile.show(record)}
+          edit={() => dispatch({ type: ActionTypeEnum.EDIT, payload: record })}
+          remove={() => remove(record)}
+          delTip={delTip}
+        />
+      ) : (
         <Space size={2}>
           <EditIconButton
             key="edit"
@@ -153,52 +174,46 @@ const User: React.FC = () => {
             key="delete"
             code="delete"
             title={delTip}
-            onConfirm={async () => {
-              const res = await delUser(record.id!);
-              if (res.success) {
-                message.success(intl.formatMessage({id: 'component.message.success.delete'}));
-                actionRef.current?.reload();
-              }
-            }}
+            onConfirm={() => remove(record)}
           />
         </Space>
       ),
     },
   ];
 
+  const add = (
+    <AddButton key="add" code="add" onClick={() => dispatch({ type: ActionTypeEnum.ADD })} />
+  );
   return (
-    <PageContainer>
+    <PageContainer
+      {...page}
+      extra={compact && !page.tabList ? add : undefined}
+      tabBarExtraContent={compact && page.tabList ? add : undefined}
+    >
+      {compact && mobile.content}
       <ProTable<API.User, API.PaginationParam>
         columns={columns}
         actionRef={actionRef}
         request={fetchUser}
         rowKey="id"
         cardBordered
-        search={{
-          labelWidth: 'auto',
-        }}
-        scroll={{x: 'max-content'}}
-        pagination={{pageSize: 10, showSizeChanger: true}}
-        options={{
+        search={compact ? false : { labelWidth: 'auto' }}
+        params={compact ? mobile.params : undefined}
+        onRow={compact ? mobile.onRow : undefined}
+        scroll={compact ? undefined : { x: 'max-content' }}
+        pagination={compact ? { pageSize: 10, ...mobilePagination } : { pageSize: 10, showSizeChanger: true }}
+        options={compact ? false : {
           density: true,
           fullScreen: true,
           reload: true,
         }}
         dateFormatter="string"
-        toolBarRender={() => [
-          <AddButton
-            key="add"
-            code="add"
-            onClick={() => {
-              dispatch({type: ActionTypeEnum.ADD});
-            }}
-          />,
-        ]}
+        toolBarRender={compact ? false : () => [add]}
       />
 
       <UserModal
         visible={state.visible}
-        title={state.title}
+        title={state.id ? editTitle : addTitle}
         id={state.id}
         onCancel={() => {
           dispatch({type: ActionTypeEnum.CANCEL});

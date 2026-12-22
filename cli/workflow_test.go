@@ -42,6 +42,27 @@ func TestProjectWorkflow(t *testing.T) {
 				t.Fatal("MCP 契约应只随 API 分发")
 			}
 			links := string(b)
+			admin := slices.Contains(selected, "admin")
+			api := slices.Contains(selected, "api")
+			const langSkill = ".agents/skills/i18n/SKILL.md"
+			if strings.Contains(links, "("+langSkill+")") != (api || admin) || strings.Contains(links, "## API 中英文") != api || strings.Contains(links, "## 后台中英文") != admin {
+				t.Fatal("按端分发中英文开发约定")
+			}
+			for path, want := range map[string]bool{langSkill: api || admin, ".agents/skills/i18n/agents/openai.yaml": api || admin, "admin_react/tests/check-i18n.cjs": admin, "api_go/internal/i18n/locales/en-US.json": api, "api_go/internal/i18n/locales/zh-CN.json": api} {
+				if _, err := os.Stat(path); want && err != nil || !want && !os.IsNotExist(err) {
+					t.Fatalf("中英文检查分发错误 %s %v", path, err)
+				}
+			}
+			ui := slices.Contains(selected, "admin") || slices.Contains(selected, "web")
+			skill := ".agents/skills/responsive-ui/SKILL.md"
+			if strings.Contains(links, "("+skill+")") != ui {
+				t.Fatal("大屏与手机开发约定应与界面应用一起分发")
+			}
+			for _, path := range []string{skill, ".agents/skills/responsive-ui/agents/openai.yaml"} {
+				if _, err := os.Stat(path); (ui && err != nil) || (!ui && !os.IsNotExist(err)) {
+					t.Fatalf("界面 Skill 选择错误 %s %v", path, err)
+				}
+			}
 			if !strings.Contains(links, "test -f ../.agents/skills/ddstarter-feedback/SKILL.md") || strings.Contains(links, "/Users/") {
 				t.Fatal("项目指南应通过相对路径指向可选的工作区反哺流程")
 			}

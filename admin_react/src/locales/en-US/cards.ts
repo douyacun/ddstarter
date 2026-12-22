@@ -1,0 +1,20 @@
+export default {
+  "cards.empty": "None",
+  "cards.more": "{count} more",
+  "cards.summary": "{name} · Assigned menus: {count}",
+  "cards.role": "{name} · Role #{id}",
+  "cards.granted": "Assigned: {count}",
+  "cards.adjust": "Adjust menu access",
+  "cards.none": "No editable menus.",
+  "cards.add": "Draft additions",
+  "cards.create": "Draft changes",
+  "cards.limit": "Select up to 200 items",
+  "cards.reload": "Look up again",
+  "cards.diff": "Menu draft · Added: {added}, removed: {removed}",
+  "cards.draft": "Draft menu changes",
+  "cards.review": "Review changes",
+  "cards.error": "Could not display the card. See the chat text.",
+  "cards.chat": "Go to chat",
+  "cards.workspace": "Go to workspace",
+  "cards.open": "Open in workspace"
+};

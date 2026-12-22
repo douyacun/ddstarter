@@ -38,3 +38,9 @@ export function removeToken() {
   sessionStorage.removeItem(tokenTypeKey);
   sessionStorage.removeItem(expiresAtKey);
 }
+
+/** 未登录或登录过期时保留站内目标，主动退出和根路径使用默认首页。 */
+export function loginURL({ pathname, search, hash }: Pick<Location, 'pathname' | 'search' | 'hash'>) {
+  if (pathname === '/' || pathname.replace(/\/$/, '') === '/user/login') return '/user/login';
+  return '/user/login?' + new URLSearchParams({ redirect: pathname + search + hash });
+}

@@ -1,3 +1,4 @@
+import { msg } from '@/i18n';
 import type { Menu } from '@/gen/system/v1/system_pb';
 import { id, menus, numberOf, result } from './rpc';
 
@@ -26,7 +27,7 @@ export async function fetchMenu(p: API.PaginationParam) {
 /** 按编号读取菜单。 */
 export async function getMenu(key: number) {
   const { item } = await menus.getMenu({ id: id(key) });
-  if (!item) throw new Error('未找到菜单');
+  if (!item) throw new Error(msg('errors.menu'));
   return result(menuView(item));
 }
 

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 
 	pb "ddstarter/agent_go/gen/agent/v1"
 	"ddstarter/agent_go/internal/adkruntime"
@@ -18,13 +19,13 @@ func (s *Engine) generate(ctx context.Context, u string, r *pb.Run) error {
 	if !a.Visible(u) {
 		return contract.Invalid
 	}
-	prompt := r.Prompt
-	for _, f := range r.Files {
-		_, b, e := s.Read(ctx, u, r.SessionId, f.Id)
-		if e != nil {
-			return e
-		}
-		prompt += "\n附件数据：" + string(b)
+	runtimeID, e := s.runtimeSession(ctx, u, a.Name, r)
+	if e != nil {
+		return e
+	}
+	prompt, e := s.withFiles(ctx, u, r)
+	if e != nil {
+		return e
 	}
 	update := func(delta string, fn func(*pb.Run), ui ...*pb.UIMessage) error {
 		_, err := s.change(ctx, u, r.RunId, delta, func(x *pb.Run, _ string) (bool, error) {
@@ -38,7 +39,7 @@ func (s *Engine) generate(ctx context.Context, u string, r *pb.Run) error {
 		}, ui...)
 		return err
 	}
-	if e = adkruntime.Run(ctx, &s.cfg, s.Sessions, s.modelTransport, u, r, a, prompt, update); e != nil {
+	if e = adkruntime.Run(ctx, &s.cfg, s.Sessions, s.modelTransport, u, runtimeID, r, a, prompt, update); e != nil {
 		return e
 	}
 	x, _, e := s.Load(ctx, u, r.RunId, nil)
@@ -51,12 +52,63 @@ func (s *Engine) generate(ctx context.Context, u string, r *pb.Run) error {
 	if x.Text == "" {
 		return contract.Busy
 	}
-	if len(x.Text) <= 32768 {
-		f, e := s.Upload(ctx, u, r.SessionId, "回复.txt", []byte(x.Text))
-		if e != nil {
-			return e
-		}
-		return update("", func(x *pb.Run) { x.Files = append(x.Files, f) })
-	}
 	return nil
+}
+
+func (s *Engine) withFiles(ctx context.Context, u string, r *pb.Run) (string, error) {
+	prompt := r.Prompt
+	for _, f := range r.Files {
+		_, b, e := s.Read(ctx, u, r.SessionId, f.Id)
+		if e != nil {
+			return "", e
+		}
+		prompt += "\n附件数据：" + string(b)
+	}
+	return prompt, nil
+}
+
+// 分支首次运行只继承分叉点之前的上下文。后续追问沿用对应 ADK 会话，不触碰其他版本。
+func (s *Engine) runtimeSession(ctx context.Context, u, app string, r *pb.Run) (string, error) {
+	tree, e := readTree(ctx, s.DB, u, r.SessionId)
+	if e != nil {
+		return "", e
+	}
+	n := tree.nodes[r.RunId]
+	if n == nil {
+		return "", contract.Denied
+	}
+	if n.runtime != n.id {
+		return n.runtime, nil
+	}
+	var prefix []*pb.Run
+	for p := n.parent; p != &tree.root && len(prefix) < s.cfg.Runtime.ContextTurns-1; p = p.parent {
+		prior, _, e := s.Load(ctx, u, p.id, nil)
+		if e != nil {
+			return "", e
+		}
+		if prior.State != "completed" || prior.DirectAction || prior.Text == "" {
+			continue
+		}
+		if len(prior.Files) > 0 {
+			original, e := firstSnapshot(ctx, s.DB, p.id)
+			if e != nil {
+				return "", e
+			}
+			if original.State == "running" {
+				continue
+			}
+			prior.Prompt, e = s.withFiles(ctx, u, original)
+			if e != nil {
+				return "", e
+			}
+		}
+		prefix = append(prefix, prior)
+	}
+	slices.Reverse(prefix)
+	if len(prefix) > 0 {
+		if e = adkruntime.Seed(ctx, s.Sessions, app, u, n.runtime, prefix); e != nil {
+			return "", e
+		}
+	}
+	return n.runtime, nil
 }

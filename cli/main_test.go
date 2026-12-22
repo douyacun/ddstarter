@@ -113,7 +113,8 @@ func TestConfigAndModelPreview(t *testing.T) {
 	if len(r.Changes) != 16 {
 		t.Fatal(r)
 	}
-	must(t, os.WriteFile("api_go/main.go", []byte("package main\nimport _ \"ddstarter/api_go/config\""), 0600))
+	must(t, os.Rename("api_go/main.go", "api_go/renamed.go"))
+	must(t, os.WriteFile("api_go/renamed.go", []byte("package main\nimport _ \"ddstarter/api_go/config\""), 0600))
 	expectCode(t, run([]string{"check"}, &r), 2)
 }
 func TestInvalidInputs(t *testing.T) {

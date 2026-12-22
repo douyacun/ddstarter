@@ -3,18 +3,17 @@ package middleware
 
 import (
 	"context"
-	"errors"
 	"os"
 	"sort"
 	"strings"
 
+	"connectrpc.com/connect"
 	"ddstarter/api_go/config"
 	"ddstarter/api_go/internal/access"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
+	"ddstarter/api_go/internal/i18n"
 	"ddstarter/api_go/internal/model"
-
-	"connectrpc.com/connect"
 	"github.com/golang-jwt/jwt/v4"
 	"gorm.io/gorm"
 )
@@ -43,7 +42,7 @@ func Allowed(db *gorm.DB, uid int64, permission string, lock bool) (bool, error)
 // Identity 仅接受经现有签名算法和有效期校验的 Bearer 身份。账号状态在授权时查库。
 func Identity(ctx context.Context, header string) (context.Context, error) {
 	parts := strings.Fields(header)
-	invalid := connect.NewError(connect.CodeUnauthenticated, errors.New("请重新登录"))
+	invalid := connect.NewError(connect.CodeUnauthenticated, i18n.LoginRequired)
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
 		return ctx, invalid
 	}
@@ -66,10 +65,10 @@ func SessionDigest(ctx context.Context) string { v, _ := ctx.Value(sessionKey{})
 type actionKey struct{}
 
 func denied() error {
-	return connect.NewError(connect.CodePermissionDenied, errors.New("无操作权限"))
+	return connect.NewError(connect.CodePermissionDenied, i18n.PermissionDenied)
 }
 func unavailable() error {
-	return connect.NewError(connect.CodeUnavailable, errors.New("无法核对权限"))
+	return connect.NewError(connect.CodeUnavailable, i18n.PermissionUnavailable)
 }
 
 // Authorize 在业务调用前及敏感写事务内复用同一判定，事务中的锁定读防止撤权与授权交错。
@@ -83,7 +82,7 @@ func Authorize(ctx context.Context, procedure string, db *gorm.DB, lock bool) (c
 	}
 	actor, _ := ctx.Value(actorKey{}).(*model.AdminUser)
 	if actor == nil {
-		return ctx, connect.NewError(connect.CodeUnauthenticated, errors.New("请重新登录"))
+		return ctx, connect.NewError(connect.CodeUnauthenticated, i18n.LoginRequired)
 	}
 	var user model.AdminUser
 	statement := "SELECT id,status,is_admin FROM admin_user WHERE id=?"
@@ -94,7 +93,7 @@ func Authorize(ctx context.Context, procedure string, db *gorm.DB, lock bool) (c
 		return ctx, unavailable()
 	}
 	if user.Status != 1 {
-		return ctx, connect.NewError(connect.CodeUnauthenticated, errors.New("账号不可用"))
+		return ctx, connect.NewError(connect.CodeUnauthenticated, i18n.AccountUnavailable)
 	}
 	if digest := SessionDigest(ctx); digest != "" {
 		query := "SELECT id FROM admin_session WHERE digest=? AND user_id=? AND expires_at>UNIX_TIMESTAMP()"
@@ -106,7 +105,7 @@ func Authorize(ctx context.Context, procedure string, db *gorm.DB, lock bool) (c
 			return ctx, unavailable()
 		}
 		if sid == 0 {
-			return ctx, connect.NewError(connect.CodeUnauthenticated, errors.New("会话已失效，请重新登录"))
+			return ctx, connect.NewError(connect.CodeUnauthenticated, i18n.SessionExpired)
 		}
 	}
 	ctx = context.WithValue(context.WithValue(ctx, actorKey{}, &user), actionKey{}, procedure)
@@ -163,6 +162,9 @@ func EffectivePermissions(ctx context.Context) ([]string, error) {
 	}
 	if AllowAgent(ctx, cli.Session(ctx), false) {
 		out = append(out, "agent.assistant.use")
+	} else if CtxIsAdmin(ctx) && os.Getenv("DDSTARTER_AGENT_SETUP") == "1" {
+		// 本地未配置模型时只开放说明页，不注册助手接口或授予调用权限。
+		out = append(out, "agent.assistant.setup")
 	}
 	sort.Strings(out)
 	return out, nil

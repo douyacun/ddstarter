@@ -120,7 +120,8 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
       theme: {
         cssVar: true,
         token: {
-          fontFamily: 'AlibabaSans, sans-serif',
+          fontFamily: "system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif",
+          borderRadius: 8,
         },
       },
     },

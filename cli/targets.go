@@ -76,6 +76,11 @@ func include(c config, p string) bool {
 	}
 	member := has(c, "member")
 	switch dir {
+	case ".agents":
+		if strings.HasPrefix(rest, "skills/i18n/") {
+			return has(c, "admin") || has(c, "api")
+		}
+		return strings.HasPrefix(rest, "skills/responsive-ui/") && (has(c, "admin") || has(c, "web"))
 	case "AGENTS.md":
 		return true
 	case "api_go":
@@ -112,6 +117,9 @@ func include(c config, p string) bool {
 		}
 		return has(c, "api") && has(c, "agent")
 	case "admin_react":
+		if strings.HasPrefix(rest, "src/locales/") && (strings.HasSuffix(rest, "/chat.ts") || strings.HasSuffix(rest, "/cards.ts")) {
+			return has(c, "admin") && has(c, "agent")
+		}
 		// 已发布模板按原清单复现。维护版未选助手时不交付工作台、渲染器和卡片测试。
 		return has(c, "admin") && (c.Archive == legacySHA || has(c, "agent") || !strings.HasPrefix(rest, "src/pages/Assistant/"))
 	case "web_nextjs":

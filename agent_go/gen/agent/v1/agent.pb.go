@@ -28,7 +28,9 @@ type Assistant struct {
 	// 项目内唯一名称。
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// 公开说明。
-	Description   string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	// 当前入口与用户可用的技能操作标识，空列表表示无快捷操作。执行时仍须鉴权。
+	SkillActions  []string `protobuf:"bytes,3,rep,name=skill_actions,json=skillActions,proto3" json:"skill_actions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -75,6 +77,13 @@ func (x *Assistant) GetDescription() string {
 		return x.Description
 	}
 	return ""
+}
+
+func (x *Assistant) GetSkillActions() []string {
+	if x != nil {
+		return x.SkillActions
+	}
+	return nil
 }
 
 // 会话索引。
@@ -303,7 +312,7 @@ type ToolStatus struct {
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// 工具名。
 	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// started、completed 或 failed。
+	// running、completed、failed 或 interrupted。
 	State string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
 	// 调用耗时，毫秒。
 	ElapsedMs     int64 `protobuf:"varint,4,opt,name=elapsed_ms,json=elapsedMs,proto3" json:"elapsed_ms,omitempty"`
@@ -478,10 +487,14 @@ type Run struct {
 	Usage []*Usage `protobuf:"bytes,11,rep,name=usage,proto3" json:"usage,omitempty"`
 	// 已核验的文件引用。
 	Files []*FileRef `protobuf:"bytes,12,rep,name=files,proto3" json:"files,omitempty"`
-	// 提交时刻，Unix 毫秒。
+	// 当前提问版本的发送时刻，Unix 毫秒。重新生成回答保留原提问时刻。
 	CreatedAt int64 `protobuf:"varint,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// 已协商的界面能力，缺省沿用文本。
-	Ui            *UICapability `protobuf:"bytes,14,opt,name=ui,proto3" json:"ui,omitempty"`
+	Ui *UICapability `protobuf:"bytes,14,opt,name=ui,proto3" json:"ui,omitempty"`
+	// 本轮最后一次进入确认或结束状态的时间，Unix 毫秒，旧记录缺省。
+	RepliedAt int64 `protobuf:"varint,15,opt,name=replied_at,json=repliedAt,proto3" json:"replied_at,omitempty"`
+	// 由工作台直接发起的业务操作，禁止当作普通提问重发。
+	DirectAction  bool `protobuf:"varint,16,opt,name=direct_action,json=directAction,proto3" json:"direct_action,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -612,6 +625,20 @@ func (x *Run) GetUi() *UICapability {
 		return x.Ui
 	}
 	return nil
+}
+
+func (x *Run) GetRepliedAt() int64 {
+	if x != nil {
+		return x.RepliedAt
+	}
+	return 0
+}
+
+func (x *Run) GetDirectAction() bool {
+	if x != nil {
+		return x.DirectAction
+	}
+	return false
 }
 
 // 重放和实时订阅共用事件格式。
@@ -1014,11 +1041,141 @@ func (x *CreateSessionResponse) GetBaseResp() *v1.BaseResp {
 	return nil
 }
 
+// UpdateSession 修改本人会话，标题与删除标记二选一。
+type UpdateSessionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 本人会话编号。
+	SessionId string `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// 新标题，最多 128 个字符。
+	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// 软删除，保留历史审计数据。
+	Deleted bool `protobuf:"varint,3,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	// 操作时看到的原标题，标题已变更时返回冲突，需刷新后重试。
+	ExpectedTitle string `protobuf:"bytes,4,opt,name=expected_title,json=expectedTitle,proto3" json:"expected_title,omitempty"`
+	// 可选请求关联信息。
+	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateSessionRequest) Reset() {
+	*x = UpdateSessionRequest{}
+	mi := &file_agent_v1_agent_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSessionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSessionRequest) ProtoMessage() {}
+
+func (x *UpdateSessionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_v1_agent_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSessionRequest.ProtoReflect.Descriptor instead.
+func (*UpdateSessionRequest) Descriptor() ([]byte, []int) {
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *UpdateSessionRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *UpdateSessionRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *UpdateSessionRequest) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
+	}
+	return false
+}
+
+func (x *UpdateSessionRequest) GetExpectedTitle() string {
+	if x != nil {
+		return x.ExpectedTitle
+	}
+	return ""
+}
+
+func (x *UpdateSessionRequest) GetBaseParam() *v1.BaseParam {
+	if x != nil {
+		return x.BaseParam
+	}
+	return nil
+}
+
+// UpdateSession 结果。
+type UpdateSessionResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 通用响应。
+	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateSessionResponse) Reset() {
+	*x = UpdateSessionResponse{}
+	mi := &file_agent_v1_agent_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSessionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSessionResponse) ProtoMessage() {}
+
+func (x *UpdateSessionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_v1_agent_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSessionResponse.ProtoReflect.Descriptor instead.
+func (*UpdateSessionResponse) Descriptor() ([]byte, []int) {
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *UpdateSessionResponse) GetBaseResp() *v1.BaseResp {
+	if x != nil {
+		return x.BaseResp
+	}
+	return nil
+}
+
 // ListSessions 入参。
 type ListSessionsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 上一页返回的游标，首屏为零。
 	Before int64 `protobuf:"varint,1,opt,name=before,proto3" json:"before,omitempty"`
+	// 会话标题包含的文本。
+	Keyword string `protobuf:"bytes,2,opt,name=keyword,proto3" json:"keyword,omitempty"`
 	// 可选请求关联信息。
 	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1027,7 +1184,7 @@ type ListSessionsRequest struct {
 
 func (x *ListSessionsRequest) Reset() {
 	*x = ListSessionsRequest{}
-	mi := &file_agent_v1_agent_proto_msgTypes[12]
+	mi := &file_agent_v1_agent_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1039,7 +1196,7 @@ func (x *ListSessionsRequest) String() string {
 func (*ListSessionsRequest) ProtoMessage() {}
 
 func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[12]
+	mi := &file_agent_v1_agent_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1052,7 +1209,7 @@ func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{12}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListSessionsRequest) GetBefore() int64 {
@@ -1060,6 +1217,13 @@ func (x *ListSessionsRequest) GetBefore() int64 {
 		return x.Before
 	}
 	return 0
+}
+
+func (x *ListSessionsRequest) GetKeyword() string {
+	if x != nil {
+		return x.Keyword
+	}
+	return ""
 }
 
 func (x *ListSessionsRequest) GetBaseParam() *v1.BaseParam {
@@ -1084,7 +1248,7 @@ type ListSessionsResponse struct {
 
 func (x *ListSessionsResponse) Reset() {
 	*x = ListSessionsResponse{}
-	mi := &file_agent_v1_agent_proto_msgTypes[13]
+	mi := &file_agent_v1_agent_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1096,7 +1260,7 @@ func (x *ListSessionsResponse) String() string {
 func (*ListSessionsResponse) ProtoMessage() {}
 
 func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[13]
+	mi := &file_agent_v1_agent_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1109,7 +1273,7 @@ func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{13}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListSessionsResponse) GetItems() []*Conversation {
@@ -1140,6 +1304,8 @@ type GetSessionRequest struct {
 	SessionId string `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	// 上一页游标，零读取最新一页。
 	Before int64 `protobuf:"varint,2,opt,name=before,proto3" json:"before,omitempty"`
+	// 指定运行所在的分支，默认返回最近提交的分支。
+	BranchRunId string `protobuf:"bytes,3,opt,name=branch_run_id,json=branchRunId,proto3" json:"branch_run_id,omitempty"`
 	// 可选请求关联信息。
 	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1148,7 +1314,7 @@ type GetSessionRequest struct {
 
 func (x *GetSessionRequest) Reset() {
 	*x = GetSessionRequest{}
-	mi := &file_agent_v1_agent_proto_msgTypes[14]
+	mi := &file_agent_v1_agent_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1160,7 +1326,7 @@ func (x *GetSessionRequest) String() string {
 func (*GetSessionRequest) ProtoMessage() {}
 
 func (x *GetSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[14]
+	mi := &file_agent_v1_agent_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1173,7 +1339,7 @@ func (x *GetSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionRequest.ProtoReflect.Descriptor instead.
 func (*GetSessionRequest) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{14}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetSessionRequest) GetSessionId() string {
@@ -1190,9 +1356,80 @@ func (x *GetSessionRequest) GetBefore() int64 {
 	return 0
 }
 
+func (x *GetSessionRequest) GetBranchRunId() string {
+	if x != nil {
+		return x.BranchRunId
+	}
+	return ""
+}
+
 func (x *GetSessionRequest) GetBaseParam() *v1.BaseParam {
 	if x != nil {
 		return x.BaseParam
+	}
+	return nil
+}
+
+// 同一节点的可选版本，仅返回本人会话内的运行编号，按创建顺序排列。
+type TurnVersions struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 当前消息对应的运行。
+	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// 同一父回复下的提问版本，当前版本使用当前运行编号。
+	Questions []string `protobuf:"bytes,2,rep,name=questions,proto3" json:"questions,omitempty"`
+	// 同一提问对应的回答版本。
+	Answers       []string `protobuf:"bytes,3,rep,name=answers,proto3" json:"answers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TurnVersions) Reset() {
+	*x = TurnVersions{}
+	mi := &file_agent_v1_agent_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TurnVersions) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TurnVersions) ProtoMessage() {}
+
+func (x *TurnVersions) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_v1_agent_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TurnVersions.ProtoReflect.Descriptor instead.
+func (*TurnVersions) Descriptor() ([]byte, []int) {
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *TurnVersions) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *TurnVersions) GetQuestions() []string {
+	if x != nil {
+		return x.Questions
+	}
+	return nil
+}
+
+func (x *TurnVersions) GetAnswers() []string {
+	if x != nil {
+		return x.Answers
 	}
 	return nil
 }
@@ -1202,10 +1439,12 @@ type GetSessionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 会话信息。
 	Item *Conversation `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
-	// 本页运行，按提交时间正序排列。
+	// 当前分支本页运行，按提交时间倒序排列。
 	Runs []*Run `protobuf:"bytes,2,rep,name=runs,proto3" json:"runs,omitempty"`
 	// 更早一页的游标，零表示结束。
 	Next int64 `protobuf:"varint,3,opt,name=next,proto3" json:"next,omitempty"`
+	// 本页存在多个版本的轮次。
+	Versions []*TurnVersions `protobuf:"bytes,4,rep,name=versions,proto3" json:"versions,omitempty"`
 	// 公共业务结果及请求关联信息。
 	BaseResp      *v1.BaseResp `protobuf:"bytes,255,opt,name=base_resp,json=baseResp,proto3" json:"base_resp,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1214,7 +1453,7 @@ type GetSessionResponse struct {
 
 func (x *GetSessionResponse) Reset() {
 	*x = GetSessionResponse{}
-	mi := &file_agent_v1_agent_proto_msgTypes[15]
+	mi := &file_agent_v1_agent_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1226,7 +1465,7 @@ func (x *GetSessionResponse) String() string {
 func (*GetSessionResponse) ProtoMessage() {}
 
 func (x *GetSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[15]
+	mi := &file_agent_v1_agent_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1239,7 +1478,7 @@ func (x *GetSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionResponse.ProtoReflect.Descriptor instead.
 func (*GetSessionResponse) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{15}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetSessionResponse) GetItem() *Conversation {
@@ -1263,6 +1502,13 @@ func (x *GetSessionResponse) GetNext() int64 {
 	return 0
 }
 
+func (x *GetSessionResponse) GetVersions() []*TurnVersions {
+	if x != nil {
+		return x.Versions
+	}
+	return nil
+}
+
 func (x *GetSessionResponse) GetBaseResp() *v1.BaseResp {
 	if x != nil {
 		return x.BaseResp
@@ -1283,6 +1529,12 @@ type CreateRunRequest struct {
 	FileIds []string `protobuf:"bytes,4,rep,name=file_ids,json=fileIds,proto3" json:"file_ids,omitempty"`
 	// 客户端声明的可选能力，不授予业务权限。
 	Ui *UICapability `protobuf:"bytes,5,opt,name=ui,proto3" json:"ui,omitempty"`
+	// 沿当前分支继续时的末轮编号。缺省沿最新分支继续。
+	ParentRunId string `protobuf:"bytes,6,opt,name=parent_run_id,json=parentRunId,proto3" json:"parent_run_id,omitempty"`
+	// 编辑提问或重新生成的原运行编号，与 parent_run_id 互斥。
+	ReplaceRunId string `protobuf:"bytes,7,opt,name=replace_run_id,json=replaceRunId,proto3" json:"replace_run_id,omitempty"`
+	// 重新生成时必须保持原提问不变，编辑时为 false。
+	Regenerate bool `protobuf:"varint,8,opt,name=regenerate,proto3" json:"regenerate,omitempty"`
 	// 可选请求关联信息。
 	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1291,7 +1543,7 @@ type CreateRunRequest struct {
 
 func (x *CreateRunRequest) Reset() {
 	*x = CreateRunRequest{}
-	mi := &file_agent_v1_agent_proto_msgTypes[16]
+	mi := &file_agent_v1_agent_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1303,7 +1555,7 @@ func (x *CreateRunRequest) String() string {
 func (*CreateRunRequest) ProtoMessage() {}
 
 func (x *CreateRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[16]
+	mi := &file_agent_v1_agent_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1316,7 +1568,7 @@ func (x *CreateRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRunRequest.ProtoReflect.Descriptor instead.
 func (*CreateRunRequest) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{16}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CreateRunRequest) GetSessionId() string {
@@ -1354,6 +1606,27 @@ func (x *CreateRunRequest) GetUi() *UICapability {
 	return nil
 }
 
+func (x *CreateRunRequest) GetParentRunId() string {
+	if x != nil {
+		return x.ParentRunId
+	}
+	return ""
+}
+
+func (x *CreateRunRequest) GetReplaceRunId() string {
+	if x != nil {
+		return x.ReplaceRunId
+	}
+	return ""
+}
+
+func (x *CreateRunRequest) GetRegenerate() bool {
+	if x != nil {
+		return x.Regenerate
+	}
+	return false
+}
+
 func (x *CreateRunRequest) GetBaseParam() *v1.BaseParam {
 	if x != nil {
 		return x.BaseParam
@@ -1374,7 +1647,7 @@ type CreateRunResponse struct {
 
 func (x *CreateRunResponse) Reset() {
 	*x = CreateRunResponse{}
-	mi := &file_agent_v1_agent_proto_msgTypes[17]
+	mi := &file_agent_v1_agent_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1386,7 +1659,7 @@ func (x *CreateRunResponse) String() string {
 func (*CreateRunResponse) ProtoMessage() {}
 
 func (x *CreateRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[17]
+	mi := &file_agent_v1_agent_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1399,7 +1672,7 @@ func (x *CreateRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRunResponse.ProtoReflect.Descriptor instead.
 func (*CreateRunResponse) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{17}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CreateRunResponse) GetRun() *Run {
@@ -1429,7 +1702,7 @@ type GetRunRequest struct {
 
 func (x *GetRunRequest) Reset() {
 	*x = GetRunRequest{}
-	mi := &file_agent_v1_agent_proto_msgTypes[18]
+	mi := &file_agent_v1_agent_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1441,7 +1714,7 @@ func (x *GetRunRequest) String() string {
 func (*GetRunRequest) ProtoMessage() {}
 
 func (x *GetRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[18]
+	mi := &file_agent_v1_agent_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1454,7 +1727,7 @@ func (x *GetRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunRequest.ProtoReflect.Descriptor instead.
 func (*GetRunRequest) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{18}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetRunRequest) GetRunId() string {
@@ -1484,7 +1757,7 @@ type GetRunResponse struct {
 
 func (x *GetRunResponse) Reset() {
 	*x = GetRunResponse{}
-	mi := &file_agent_v1_agent_proto_msgTypes[19]
+	mi := &file_agent_v1_agent_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1496,7 +1769,7 @@ func (x *GetRunResponse) String() string {
 func (*GetRunResponse) ProtoMessage() {}
 
 func (x *GetRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[19]
+	mi := &file_agent_v1_agent_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1509,7 +1782,7 @@ func (x *GetRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunResponse.ProtoReflect.Descriptor instead.
 func (*GetRunResponse) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{19}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetRunResponse) GetRun() *Run {
@@ -1541,7 +1814,7 @@ type StreamEventsRequest struct {
 
 func (x *StreamEventsRequest) Reset() {
 	*x = StreamEventsRequest{}
-	mi := &file_agent_v1_agent_proto_msgTypes[20]
+	mi := &file_agent_v1_agent_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1553,7 +1826,7 @@ func (x *StreamEventsRequest) String() string {
 func (*StreamEventsRequest) ProtoMessage() {}
 
 func (x *StreamEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[20]
+	mi := &file_agent_v1_agent_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1566,7 +1839,7 @@ func (x *StreamEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamEventsRequest.ProtoReflect.Descriptor instead.
 func (*StreamEventsRequest) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{20}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *StreamEventsRequest) GetRunId() string {
@@ -1603,7 +1876,7 @@ type StreamEventsResponse struct {
 
 func (x *StreamEventsResponse) Reset() {
 	*x = StreamEventsResponse{}
-	mi := &file_agent_v1_agent_proto_msgTypes[21]
+	mi := &file_agent_v1_agent_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1615,7 +1888,7 @@ func (x *StreamEventsResponse) String() string {
 func (*StreamEventsResponse) ProtoMessage() {}
 
 func (x *StreamEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[21]
+	mi := &file_agent_v1_agent_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1628,7 +1901,7 @@ func (x *StreamEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamEventsResponse.ProtoReflect.Descriptor instead.
 func (*StreamEventsResponse) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{21}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *StreamEventsResponse) GetEvent() *RunEvent {
@@ -1658,7 +1931,7 @@ type CancelRunRequest struct {
 
 func (x *CancelRunRequest) Reset() {
 	*x = CancelRunRequest{}
-	mi := &file_agent_v1_agent_proto_msgTypes[22]
+	mi := &file_agent_v1_agent_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1670,7 +1943,7 @@ func (x *CancelRunRequest) String() string {
 func (*CancelRunRequest) ProtoMessage() {}
 
 func (x *CancelRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[22]
+	mi := &file_agent_v1_agent_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1683,7 +1956,7 @@ func (x *CancelRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRunRequest.ProtoReflect.Descriptor instead.
 func (*CancelRunRequest) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{22}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CancelRunRequest) GetRunId() string {
@@ -1713,7 +1986,7 @@ type CancelRunResponse struct {
 
 func (x *CancelRunResponse) Reset() {
 	*x = CancelRunResponse{}
-	mi := &file_agent_v1_agent_proto_msgTypes[23]
+	mi := &file_agent_v1_agent_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1725,7 +1998,7 @@ func (x *CancelRunResponse) String() string {
 func (*CancelRunResponse) ProtoMessage() {}
 
 func (x *CancelRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[23]
+	mi := &file_agent_v1_agent_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1738,7 +2011,7 @@ func (x *CancelRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRunResponse.ProtoReflect.Descriptor instead.
 func (*CancelRunResponse) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{23}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *CancelRunResponse) GetRun() *Run {
@@ -1774,7 +2047,7 @@ type ConfirmRunRequest struct {
 
 func (x *ConfirmRunRequest) Reset() {
 	*x = ConfirmRunRequest{}
-	mi := &file_agent_v1_agent_proto_msgTypes[24]
+	mi := &file_agent_v1_agent_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1786,7 +2059,7 @@ func (x *ConfirmRunRequest) String() string {
 func (*ConfirmRunRequest) ProtoMessage() {}
 
 func (x *ConfirmRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[24]
+	mi := &file_agent_v1_agent_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1799,7 +2072,7 @@ func (x *ConfirmRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmRunRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmRunRequest) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{24}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ConfirmRunRequest) GetRunId() string {
@@ -1850,7 +2123,7 @@ type ConfirmRunResponse struct {
 
 func (x *ConfirmRunResponse) Reset() {
 	*x = ConfirmRunResponse{}
-	mi := &file_agent_v1_agent_proto_msgTypes[25]
+	mi := &file_agent_v1_agent_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1862,7 +2135,7 @@ func (x *ConfirmRunResponse) String() string {
 func (*ConfirmRunResponse) ProtoMessage() {}
 
 func (x *ConfirmRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[25]
+	mi := &file_agent_v1_agent_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1875,7 +2148,7 @@ func (x *ConfirmRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmRunResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmRunResponse) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{25}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ConfirmRunResponse) GetRun() *Run {
@@ -1909,7 +2182,7 @@ type UploadFileRequest struct {
 
 func (x *UploadFileRequest) Reset() {
 	*x = UploadFileRequest{}
-	mi := &file_agent_v1_agent_proto_msgTypes[26]
+	mi := &file_agent_v1_agent_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1921,7 +2194,7 @@ func (x *UploadFileRequest) String() string {
 func (*UploadFileRequest) ProtoMessage() {}
 
 func (x *UploadFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[26]
+	mi := &file_agent_v1_agent_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1934,7 +2207,7 @@ func (x *UploadFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadFileRequest.ProtoReflect.Descriptor instead.
 func (*UploadFileRequest) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{26}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *UploadFileRequest) GetSessionId() string {
@@ -1978,7 +2251,7 @@ type UploadFileResponse struct {
 
 func (x *UploadFileResponse) Reset() {
 	*x = UploadFileResponse{}
-	mi := &file_agent_v1_agent_proto_msgTypes[27]
+	mi := &file_agent_v1_agent_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1990,7 +2263,7 @@ func (x *UploadFileResponse) String() string {
 func (*UploadFileResponse) ProtoMessage() {}
 
 func (x *UploadFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[27]
+	mi := &file_agent_v1_agent_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2003,7 +2276,7 @@ func (x *UploadFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadFileResponse.ProtoReflect.Descriptor instead.
 func (*UploadFileResponse) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{27}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *UploadFileResponse) GetFile() *FileRef {
@@ -2035,7 +2308,7 @@ type DownloadFileRequest struct {
 
 func (x *DownloadFileRequest) Reset() {
 	*x = DownloadFileRequest{}
-	mi := &file_agent_v1_agent_proto_msgTypes[28]
+	mi := &file_agent_v1_agent_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2047,7 +2320,7 @@ func (x *DownloadFileRequest) String() string {
 func (*DownloadFileRequest) ProtoMessage() {}
 
 func (x *DownloadFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[28]
+	mi := &file_agent_v1_agent_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2060,7 +2333,7 @@ func (x *DownloadFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadFileRequest.ProtoReflect.Descriptor instead.
 func (*DownloadFileRequest) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{28}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *DownloadFileRequest) GetSessionId() string {
@@ -2099,7 +2372,7 @@ type DownloadFileResponse struct {
 
 func (x *DownloadFileResponse) Reset() {
 	*x = DownloadFileResponse{}
-	mi := &file_agent_v1_agent_proto_msgTypes[29]
+	mi := &file_agent_v1_agent_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2111,7 +2384,7 @@ func (x *DownloadFileResponse) String() string {
 func (*DownloadFileResponse) ProtoMessage() {}
 
 func (x *DownloadFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[29]
+	mi := &file_agent_v1_agent_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2124,7 +2397,7 @@ func (x *DownloadFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadFileResponse.ProtoReflect.Descriptor instead.
 func (*DownloadFileResponse) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{29}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *DownloadFileResponse) GetFile() *FileRef {
@@ -2163,7 +2436,7 @@ type ListEventsRequest struct {
 
 func (x *ListEventsRequest) Reset() {
 	*x = ListEventsRequest{}
-	mi := &file_agent_v1_agent_proto_msgTypes[30]
+	mi := &file_agent_v1_agent_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2175,7 +2448,7 @@ func (x *ListEventsRequest) String() string {
 func (*ListEventsRequest) ProtoMessage() {}
 
 func (x *ListEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[30]
+	mi := &file_agent_v1_agent_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2188,7 +2461,7 @@ func (x *ListEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListEventsRequest) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{30}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListEventsRequest) GetRunId() string {
@@ -2225,7 +2498,7 @@ type ListEventsResponse struct {
 
 func (x *ListEventsResponse) Reset() {
 	*x = ListEventsResponse{}
-	mi := &file_agent_v1_agent_proto_msgTypes[31]
+	mi := &file_agent_v1_agent_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2237,7 +2510,7 @@ func (x *ListEventsResponse) String() string {
 func (*ListEventsResponse) ProtoMessage() {}
 
 func (x *ListEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[31]
+	mi := &file_agent_v1_agent_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2250,7 +2523,7 @@ func (x *ListEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListEventsResponse) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{31}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ListEventsResponse) GetEvents() []*RunEvent {
@@ -2280,7 +2553,7 @@ type UICapability struct {
 
 func (x *UICapability) Reset() {
 	*x = UICapability{}
-	mi := &file_agent_v1_agent_proto_msgTypes[32]
+	mi := &file_agent_v1_agent_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2292,7 +2565,7 @@ func (x *UICapability) String() string {
 func (*UICapability) ProtoMessage() {}
 
 func (x *UICapability) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[32]
+	mi := &file_agent_v1_agent_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2305,7 +2578,7 @@ func (x *UICapability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UICapability.ProtoReflect.Descriptor instead.
 func (*UICapability) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{32}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *UICapability) GetVersion() string {
@@ -2337,7 +2610,7 @@ type UIMessage struct {
 
 func (x *UIMessage) Reset() {
 	*x = UIMessage{}
-	mi := &file_agent_v1_agent_proto_msgTypes[33]
+	mi := &file_agent_v1_agent_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2349,7 +2622,7 @@ func (x *UIMessage) String() string {
 func (*UIMessage) ProtoMessage() {}
 
 func (x *UIMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[33]
+	mi := &file_agent_v1_agent_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2362,7 +2635,7 @@ func (x *UIMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UIMessage.ProtoReflect.Descriptor instead.
 func (*UIMessage) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{33}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *UIMessage) GetPayload() []byte {
@@ -2405,7 +2678,7 @@ type UIAction struct {
 
 func (x *UIAction) Reset() {
 	*x = UIAction{}
-	mi := &file_agent_v1_agent_proto_msgTypes[34]
+	mi := &file_agent_v1_agent_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2417,7 +2690,7 @@ func (x *UIAction) String() string {
 func (*UIAction) ProtoMessage() {}
 
 func (x *UIAction) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[34]
+	mi := &file_agent_v1_agent_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2430,7 +2703,7 @@ func (x *UIAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UIAction.ProtoReflect.Descriptor instead.
 func (*UIAction) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{34}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *UIAction) GetName() string {
@@ -2479,7 +2752,7 @@ type UIContext struct {
 
 func (x *UIContext) Reset() {
 	*x = UIContext{}
-	mi := &file_agent_v1_agent_proto_msgTypes[35]
+	mi := &file_agent_v1_agent_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2491,7 +2764,7 @@ func (x *UIContext) String() string {
 func (*UIContext) ProtoMessage() {}
 
 func (x *UIContext) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[35]
+	mi := &file_agent_v1_agent_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2504,7 +2777,7 @@ func (x *UIContext) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UIContext.ProtoReflect.Descriptor instead.
 func (*UIContext) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{35}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *UIContext) GetMenus() []int64 {
@@ -2525,6 +2798,8 @@ type SubmitUIActionRequest struct {
 	RequestId string `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	// 已解析的交互事件。
 	Action *UIAction `protobuf:"bytes,4,opt,name=action,proto3" json:"action,omitempty"`
+	// 当前分支末轮，非空时来源卡片必须在该分支上。
+	ParentRunId string `protobuf:"bytes,5,opt,name=parent_run_id,json=parentRunId,proto3" json:"parent_run_id,omitempty"`
 	// 可选请求关联信息。
 	BaseParam     *v1.BaseParam `protobuf:"bytes,255,opt,name=base_param,json=baseParam,proto3" json:"base_param,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2533,7 +2808,7 @@ type SubmitUIActionRequest struct {
 
 func (x *SubmitUIActionRequest) Reset() {
 	*x = SubmitUIActionRequest{}
-	mi := &file_agent_v1_agent_proto_msgTypes[36]
+	mi := &file_agent_v1_agent_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2545,7 +2820,7 @@ func (x *SubmitUIActionRequest) String() string {
 func (*SubmitUIActionRequest) ProtoMessage() {}
 
 func (x *SubmitUIActionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[36]
+	mi := &file_agent_v1_agent_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2558,7 +2833,7 @@ func (x *SubmitUIActionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitUIActionRequest.ProtoReflect.Descriptor instead.
 func (*SubmitUIActionRequest) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{36}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *SubmitUIActionRequest) GetRunId() string {
@@ -2589,6 +2864,13 @@ func (x *SubmitUIActionRequest) GetAction() *UIAction {
 	return nil
 }
 
+func (x *SubmitUIActionRequest) GetParentRunId() string {
+	if x != nil {
+		return x.ParentRunId
+	}
+	return ""
+}
+
 func (x *SubmitUIActionRequest) GetBaseParam() *v1.BaseParam {
 	if x != nil {
 		return x.BaseParam
@@ -2609,7 +2891,7 @@ type SubmitUIActionResponse struct {
 
 func (x *SubmitUIActionResponse) Reset() {
 	*x = SubmitUIActionResponse{}
-	mi := &file_agent_v1_agent_proto_msgTypes[37]
+	mi := &file_agent_v1_agent_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2621,7 +2903,7 @@ func (x *SubmitUIActionResponse) String() string {
 func (*SubmitUIActionResponse) ProtoMessage() {}
 
 func (x *SubmitUIActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_v1_agent_proto_msgTypes[37]
+	mi := &file_agent_v1_agent_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2634,7 +2916,7 @@ func (x *SubmitUIActionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitUIActionResponse.ProtoReflect.Descriptor instead.
 func (*SubmitUIActionResponse) Descriptor() ([]byte, []int) {
-	return file_agent_v1_agent_proto_rawDescGZIP(), []int{37}
+	return file_agent_v1_agent_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *SubmitUIActionResponse) GetRun() *Run {
@@ -2655,10 +2937,11 @@ var File_agent_v1_agent_proto protoreflect.FileDescriptor
 
 const file_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x14agent/v1/agent.proto\x12\bagent.v1\x1a\x14common/v1/base.proto\"A\n" +
+	"\x14agent/v1/agent.proto\x12\bagent.v1\x1a\x14common/v1/base.proto\"f\n" +
 	"\tAssistant\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
-	"\vdescription\x18\x02 \x01(\tR\vdescription\"x\n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12#\n" +
+	"\rskill_actions\x18\x03 \x03(\tR\fskillActions\"x\n" +
 	"\fConversation\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x14\n" +
@@ -2692,7 +2975,7 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"elapsed_ms\x18\x05 \x01(\x03R\telapsedMsB\x0f\n" +
 	"\r_input_tokensB\x10\n" +
-	"\x0e_output_tokens\"\xc3\x03\n" +
+	"\x0e_output_tokens\"\x87\x04\n" +
 	"\x03Run\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
 	"\n" +
@@ -2711,7 +2994,10 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x05files\x18\f \x03(\v2\x11.agent.v1.FileRefR\x05files\x12\x1d\n" +
 	"\n" +
 	"created_at\x18\r \x01(\x03R\tcreatedAt\x12&\n" +
-	"\x02ui\x18\x0e \x01(\v2\x16.agent.v1.UICapabilityR\x02ui\"\xca\x02\n" +
+	"\x02ui\x18\x0e \x01(\v2\x16.agent.v1.UICapabilityR\x02ui\x12\x1d\n" +
+	"\n" +
+	"replied_at\x18\x0f \x01(\x03R\trepliedAt\x12#\n" +
+	"\rdirect_action\x18\x10 \x01(\bR\fdirectAction\"\xca\x02\n" +
 	"\bRunEvent\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1a\n" +
 	"\bsequence\x18\x02 \x01(\x03R\bsequence\x12\x0e\n" +
@@ -2737,26 +3023,43 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"v\n" +
 	"\x15CreateSessionResponse\x12*\n" +
 	"\x04item\x18\x01 \x01(\v2\x16.agent.v1.ConversationR\x04item\x121\n" +
-	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"c\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\xc2\x01\n" +
+	"\x14UpdateSessionRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
+	"\adeleted\x18\x03 \x01(\bR\adeleted\x12%\n" +
+	"\x0eexpected_title\x18\x04 \x01(\tR\rexpectedTitle\x124\n" +
+	"\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"J\n" +
+	"\x15UpdateSessionResponse\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"}\n" +
 	"\x13ListSessionsRequest\x12\x16\n" +
-	"\x06before\x18\x01 \x01(\x03R\x06before\x124\n" +
+	"\x06before\x18\x01 \x01(\x03R\x06before\x12\x18\n" +
+	"\akeyword\x18\x02 \x01(\tR\akeyword\x124\n" +
 	"\n" +
 	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\x8b\x01\n" +
 	"\x14ListSessionsResponse\x12,\n" +
 	"\x05items\x18\x01 \x03(\v2\x16.agent.v1.ConversationR\x05items\x12\x12\n" +
 	"\x04next\x18\x02 \x01(\x03R\x04next\x121\n" +
-	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\x80\x01\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\xa4\x01\n" +
 	"\x11GetSessionRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x16\n" +
-	"\x06before\x18\x02 \x01(\x03R\x06before\x124\n" +
+	"\x06before\x18\x02 \x01(\x03R\x06before\x12\"\n" +
+	"\rbranch_run_id\x18\x03 \x01(\tR\vbranchRunId\x124\n" +
 	"\n" +
-	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"\xaa\x01\n" +
+	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"]\n" +
+	"\fTurnVersions\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1c\n" +
+	"\tquestions\x18\x02 \x03(\tR\tquestions\x12\x18\n" +
+	"\aanswers\x18\x03 \x03(\tR\aanswers\"\xde\x01\n" +
 	"\x12GetSessionResponse\x12*\n" +
 	"\x04item\x18\x01 \x01(\v2\x16.agent.v1.ConversationR\x04item\x12!\n" +
 	"\x04runs\x18\x02 \x03(\v2\r.agent.v1.RunR\x04runs\x12\x12\n" +
-	"\x04next\x18\x03 \x01(\x03R\x04next\x121\n" +
-	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\xe1\x01\n" +
+	"\x04next\x18\x03 \x01(\x03R\x04next\x122\n" +
+	"\bversions\x18\x04 \x03(\v2\x16.agent.v1.TurnVersionsR\bversions\x121\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp\"\xcb\x02\n" +
 	"\x10CreateRunRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
@@ -2764,7 +3067,12 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"request_id\x18\x02 \x01(\tR\trequestId\x12\x16\n" +
 	"\x06prompt\x18\x03 \x01(\tR\x06prompt\x12\x19\n" +
 	"\bfile_ids\x18\x04 \x03(\tR\afileIds\x12&\n" +
-	"\x02ui\x18\x05 \x01(\v2\x16.agent.v1.UICapabilityR\x02ui\x124\n" +
+	"\x02ui\x18\x05 \x01(\v2\x16.agent.v1.UICapabilityR\x02ui\x12\"\n" +
+	"\rparent_run_id\x18\x06 \x01(\tR\vparentRunId\x12$\n" +
+	"\x0ereplace_run_id\x18\a \x01(\tR\freplaceRunId\x12\x1e\n" +
+	"\n" +
+	"regenerate\x18\b \x01(\bR\n" +
+	"regenerate\x124\n" +
 	"\n" +
 	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"g\n" +
 	"\x11CreateRunResponse\x12\x1f\n" +
@@ -2849,24 +3157,26 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\ttimestamp\x18\x04 \x01(\tR\ttimestamp\x12-\n" +
 	"\acontext\x18\x05 \x01(\v2\x13.agent.v1.UIContextR\acontext\"!\n" +
 	"\tUIContext\x12\x14\n" +
-	"\x05menus\x18\x01 \x03(\x03R\x05menus\"\xcb\x01\n" +
+	"\x05menus\x18\x01 \x03(\x03R\x05menus\"\xef\x01\n" +
 	"\x15SubmitUIActionRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x03R\brevision\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x03 \x01(\tR\trequestId\x12*\n" +
-	"\x06action\x18\x04 \x01(\v2\x12.agent.v1.UIActionR\x06action\x124\n" +
+	"\x06action\x18\x04 \x01(\v2\x12.agent.v1.UIActionR\x06action\x12\"\n" +
+	"\rparent_run_id\x18\x05 \x01(\tR\vparentRunId\x124\n" +
 	"\n" +
 	"base_param\x18\xff\x01 \x01(\v2\x14.common.v1.BaseParamR\tbaseParam\"l\n" +
 	"\x16SubmitUIActionResponse\x12\x1f\n" +
 	"\x03run\x18\x01 \x01(\v2\r.agent.v1.RunR\x03run\x121\n" +
-	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp2\xda\a\n" +
+	"\tbase_resp\x18\xff\x01 \x01(\v2\x13.common.v1.BaseRespR\bbaseResp2\xac\b\n" +
 	"\fAgentService\x12G\n" +
 	"\n" +
 	"ListEvents\x12\x1b.agent.v1.ListEventsRequest\x1a\x1c.agent.v1.ListEventsResponse\x12G\n" +
 	"\n" +
 	"ListAgents\x12\x1b.agent.v1.ListAgentsRequest\x1a\x1c.agent.v1.ListAgentsResponse\x12P\n" +
-	"\rCreateSession\x12\x1e.agent.v1.CreateSessionRequest\x1a\x1f.agent.v1.CreateSessionResponse\x12M\n" +
+	"\rCreateSession\x12\x1e.agent.v1.CreateSessionRequest\x1a\x1f.agent.v1.CreateSessionResponse\x12P\n" +
+	"\rUpdateSession\x12\x1e.agent.v1.UpdateSessionRequest\x1a\x1f.agent.v1.UpdateSessionResponse\x12M\n" +
 	"\fListSessions\x12\x1d.agent.v1.ListSessionsRequest\x1a\x1e.agent.v1.ListSessionsResponse\x12G\n" +
 	"\n" +
 	"GetSession\x12\x1b.agent.v1.GetSessionRequest\x1a\x1c.agent.v1.GetSessionResponse\x12D\n" +
@@ -2893,7 +3203,7 @@ func file_agent_v1_agent_proto_rawDescGZIP() []byte {
 	return file_agent_v1_agent_proto_rawDescData
 }
 
-var file_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
+var file_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_agent_v1_agent_proto_goTypes = []any{
 	(*Assistant)(nil),              // 0: agent.v1.Assistant
 	(*Conversation)(nil),           // 1: agent.v1.Conversation
@@ -2907,120 +3217,128 @@ var file_agent_v1_agent_proto_goTypes = []any{
 	(*ListAgentsResponse)(nil),     // 9: agent.v1.ListAgentsResponse
 	(*CreateSessionRequest)(nil),   // 10: agent.v1.CreateSessionRequest
 	(*CreateSessionResponse)(nil),  // 11: agent.v1.CreateSessionResponse
-	(*ListSessionsRequest)(nil),    // 12: agent.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),   // 13: agent.v1.ListSessionsResponse
-	(*GetSessionRequest)(nil),      // 14: agent.v1.GetSessionRequest
-	(*GetSessionResponse)(nil),     // 15: agent.v1.GetSessionResponse
-	(*CreateRunRequest)(nil),       // 16: agent.v1.CreateRunRequest
-	(*CreateRunResponse)(nil),      // 17: agent.v1.CreateRunResponse
-	(*GetRunRequest)(nil),          // 18: agent.v1.GetRunRequest
-	(*GetRunResponse)(nil),         // 19: agent.v1.GetRunResponse
-	(*StreamEventsRequest)(nil),    // 20: agent.v1.StreamEventsRequest
-	(*StreamEventsResponse)(nil),   // 21: agent.v1.StreamEventsResponse
-	(*CancelRunRequest)(nil),       // 22: agent.v1.CancelRunRequest
-	(*CancelRunResponse)(nil),      // 23: agent.v1.CancelRunResponse
-	(*ConfirmRunRequest)(nil),      // 24: agent.v1.ConfirmRunRequest
-	(*ConfirmRunResponse)(nil),     // 25: agent.v1.ConfirmRunResponse
-	(*UploadFileRequest)(nil),      // 26: agent.v1.UploadFileRequest
-	(*UploadFileResponse)(nil),     // 27: agent.v1.UploadFileResponse
-	(*DownloadFileRequest)(nil),    // 28: agent.v1.DownloadFileRequest
-	(*DownloadFileResponse)(nil),   // 29: agent.v1.DownloadFileResponse
-	(*ListEventsRequest)(nil),      // 30: agent.v1.ListEventsRequest
-	(*ListEventsResponse)(nil),     // 31: agent.v1.ListEventsResponse
-	(*UICapability)(nil),           // 32: agent.v1.UICapability
-	(*UIMessage)(nil),              // 33: agent.v1.UIMessage
-	(*UIAction)(nil),               // 34: agent.v1.UIAction
-	(*UIContext)(nil),              // 35: agent.v1.UIContext
-	(*SubmitUIActionRequest)(nil),  // 36: agent.v1.SubmitUIActionRequest
-	(*SubmitUIActionResponse)(nil), // 37: agent.v1.SubmitUIActionResponse
-	(*v1.BaseParam)(nil),           // 38: common.v1.BaseParam
-	(*v1.BaseResp)(nil),            // 39: common.v1.BaseResp
+	(*UpdateSessionRequest)(nil),   // 12: agent.v1.UpdateSessionRequest
+	(*UpdateSessionResponse)(nil),  // 13: agent.v1.UpdateSessionResponse
+	(*ListSessionsRequest)(nil),    // 14: agent.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),   // 15: agent.v1.ListSessionsResponse
+	(*GetSessionRequest)(nil),      // 16: agent.v1.GetSessionRequest
+	(*TurnVersions)(nil),           // 17: agent.v1.TurnVersions
+	(*GetSessionResponse)(nil),     // 18: agent.v1.GetSessionResponse
+	(*CreateRunRequest)(nil),       // 19: agent.v1.CreateRunRequest
+	(*CreateRunResponse)(nil),      // 20: agent.v1.CreateRunResponse
+	(*GetRunRequest)(nil),          // 21: agent.v1.GetRunRequest
+	(*GetRunResponse)(nil),         // 22: agent.v1.GetRunResponse
+	(*StreamEventsRequest)(nil),    // 23: agent.v1.StreamEventsRequest
+	(*StreamEventsResponse)(nil),   // 24: agent.v1.StreamEventsResponse
+	(*CancelRunRequest)(nil),       // 25: agent.v1.CancelRunRequest
+	(*CancelRunResponse)(nil),      // 26: agent.v1.CancelRunResponse
+	(*ConfirmRunRequest)(nil),      // 27: agent.v1.ConfirmRunRequest
+	(*ConfirmRunResponse)(nil),     // 28: agent.v1.ConfirmRunResponse
+	(*UploadFileRequest)(nil),      // 29: agent.v1.UploadFileRequest
+	(*UploadFileResponse)(nil),     // 30: agent.v1.UploadFileResponse
+	(*DownloadFileRequest)(nil),    // 31: agent.v1.DownloadFileRequest
+	(*DownloadFileResponse)(nil),   // 32: agent.v1.DownloadFileResponse
+	(*ListEventsRequest)(nil),      // 33: agent.v1.ListEventsRequest
+	(*ListEventsResponse)(nil),     // 34: agent.v1.ListEventsResponse
+	(*UICapability)(nil),           // 35: agent.v1.UICapability
+	(*UIMessage)(nil),              // 36: agent.v1.UIMessage
+	(*UIAction)(nil),               // 37: agent.v1.UIAction
+	(*UIContext)(nil),              // 38: agent.v1.UIContext
+	(*SubmitUIActionRequest)(nil),  // 39: agent.v1.SubmitUIActionRequest
+	(*SubmitUIActionResponse)(nil), // 40: agent.v1.SubmitUIActionResponse
+	(*v1.BaseParam)(nil),           // 41: common.v1.BaseParam
+	(*v1.BaseResp)(nil),            // 42: common.v1.BaseResp
 }
 var file_agent_v1_agent_proto_depIdxs = []int32{
 	3,  // 0: agent.v1.Run.approval:type_name -> agent.v1.Approval
 	4,  // 1: agent.v1.Run.tools:type_name -> agent.v1.ToolStatus
 	5,  // 2: agent.v1.Run.usage:type_name -> agent.v1.Usage
 	2,  // 3: agent.v1.Run.files:type_name -> agent.v1.FileRef
-	32, // 4: agent.v1.Run.ui:type_name -> agent.v1.UICapability
+	35, // 4: agent.v1.Run.ui:type_name -> agent.v1.UICapability
 	6,  // 5: agent.v1.RunEvent.snapshot:type_name -> agent.v1.Run
 	4,  // 6: agent.v1.RunEvent.tool:type_name -> agent.v1.ToolStatus
 	5,  // 7: agent.v1.RunEvent.usage:type_name -> agent.v1.Usage
 	2,  // 8: agent.v1.RunEvent.artifact:type_name -> agent.v1.FileRef
-	33, // 9: agent.v1.RunEvent.ui:type_name -> agent.v1.UIMessage
-	38, // 10: agent.v1.ListAgentsRequest.base_param:type_name -> common.v1.BaseParam
+	36, // 9: agent.v1.RunEvent.ui:type_name -> agent.v1.UIMessage
+	41, // 10: agent.v1.ListAgentsRequest.base_param:type_name -> common.v1.BaseParam
 	0,  // 11: agent.v1.ListAgentsResponse.items:type_name -> agent.v1.Assistant
-	39, // 12: agent.v1.ListAgentsResponse.base_resp:type_name -> common.v1.BaseResp
-	38, // 13: agent.v1.CreateSessionRequest.base_param:type_name -> common.v1.BaseParam
+	42, // 12: agent.v1.ListAgentsResponse.base_resp:type_name -> common.v1.BaseResp
+	41, // 13: agent.v1.CreateSessionRequest.base_param:type_name -> common.v1.BaseParam
 	1,  // 14: agent.v1.CreateSessionResponse.item:type_name -> agent.v1.Conversation
-	39, // 15: agent.v1.CreateSessionResponse.base_resp:type_name -> common.v1.BaseResp
-	38, // 16: agent.v1.ListSessionsRequest.base_param:type_name -> common.v1.BaseParam
-	1,  // 17: agent.v1.ListSessionsResponse.items:type_name -> agent.v1.Conversation
-	39, // 18: agent.v1.ListSessionsResponse.base_resp:type_name -> common.v1.BaseResp
-	38, // 19: agent.v1.GetSessionRequest.base_param:type_name -> common.v1.BaseParam
-	1,  // 20: agent.v1.GetSessionResponse.item:type_name -> agent.v1.Conversation
-	6,  // 21: agent.v1.GetSessionResponse.runs:type_name -> agent.v1.Run
-	39, // 22: agent.v1.GetSessionResponse.base_resp:type_name -> common.v1.BaseResp
-	32, // 23: agent.v1.CreateRunRequest.ui:type_name -> agent.v1.UICapability
-	38, // 24: agent.v1.CreateRunRequest.base_param:type_name -> common.v1.BaseParam
-	6,  // 25: agent.v1.CreateRunResponse.run:type_name -> agent.v1.Run
-	39, // 26: agent.v1.CreateRunResponse.base_resp:type_name -> common.v1.BaseResp
-	38, // 27: agent.v1.GetRunRequest.base_param:type_name -> common.v1.BaseParam
-	6,  // 28: agent.v1.GetRunResponse.run:type_name -> agent.v1.Run
-	39, // 29: agent.v1.GetRunResponse.base_resp:type_name -> common.v1.BaseResp
-	38, // 30: agent.v1.StreamEventsRequest.base_param:type_name -> common.v1.BaseParam
-	7,  // 31: agent.v1.StreamEventsResponse.event:type_name -> agent.v1.RunEvent
-	39, // 32: agent.v1.StreamEventsResponse.base_resp:type_name -> common.v1.BaseResp
-	38, // 33: agent.v1.CancelRunRequest.base_param:type_name -> common.v1.BaseParam
-	6,  // 34: agent.v1.CancelRunResponse.run:type_name -> agent.v1.Run
-	39, // 35: agent.v1.CancelRunResponse.base_resp:type_name -> common.v1.BaseResp
-	38, // 36: agent.v1.ConfirmRunRequest.base_param:type_name -> common.v1.BaseParam
-	6,  // 37: agent.v1.ConfirmRunResponse.run:type_name -> agent.v1.Run
-	39, // 38: agent.v1.ConfirmRunResponse.base_resp:type_name -> common.v1.BaseResp
-	38, // 39: agent.v1.UploadFileRequest.base_param:type_name -> common.v1.BaseParam
-	2,  // 40: agent.v1.UploadFileResponse.file:type_name -> agent.v1.FileRef
-	39, // 41: agent.v1.UploadFileResponse.base_resp:type_name -> common.v1.BaseResp
-	38, // 42: agent.v1.DownloadFileRequest.base_param:type_name -> common.v1.BaseParam
-	2,  // 43: agent.v1.DownloadFileResponse.file:type_name -> agent.v1.FileRef
-	39, // 44: agent.v1.DownloadFileResponse.base_resp:type_name -> common.v1.BaseResp
-	38, // 45: agent.v1.ListEventsRequest.base_param:type_name -> common.v1.BaseParam
-	7,  // 46: agent.v1.ListEventsResponse.events:type_name -> agent.v1.RunEvent
-	39, // 47: agent.v1.ListEventsResponse.base_resp:type_name -> common.v1.BaseResp
-	35, // 48: agent.v1.UIAction.context:type_name -> agent.v1.UIContext
-	34, // 49: agent.v1.SubmitUIActionRequest.action:type_name -> agent.v1.UIAction
-	38, // 50: agent.v1.SubmitUIActionRequest.base_param:type_name -> common.v1.BaseParam
-	6,  // 51: agent.v1.SubmitUIActionResponse.run:type_name -> agent.v1.Run
-	39, // 52: agent.v1.SubmitUIActionResponse.base_resp:type_name -> common.v1.BaseResp
-	30, // 53: agent.v1.AgentService.ListEvents:input_type -> agent.v1.ListEventsRequest
-	8,  // 54: agent.v1.AgentService.ListAgents:input_type -> agent.v1.ListAgentsRequest
-	10, // 55: agent.v1.AgentService.CreateSession:input_type -> agent.v1.CreateSessionRequest
-	12, // 56: agent.v1.AgentService.ListSessions:input_type -> agent.v1.ListSessionsRequest
-	14, // 57: agent.v1.AgentService.GetSession:input_type -> agent.v1.GetSessionRequest
-	16, // 58: agent.v1.AgentService.CreateRun:input_type -> agent.v1.CreateRunRequest
-	36, // 59: agent.v1.AgentService.SubmitUIAction:input_type -> agent.v1.SubmitUIActionRequest
-	18, // 60: agent.v1.AgentService.GetRun:input_type -> agent.v1.GetRunRequest
-	20, // 61: agent.v1.AgentService.StreamEvents:input_type -> agent.v1.StreamEventsRequest
-	22, // 62: agent.v1.AgentService.CancelRun:input_type -> agent.v1.CancelRunRequest
-	24, // 63: agent.v1.AgentService.ConfirmRun:input_type -> agent.v1.ConfirmRunRequest
-	26, // 64: agent.v1.AgentService.UploadFile:input_type -> agent.v1.UploadFileRequest
-	28, // 65: agent.v1.AgentService.DownloadFile:input_type -> agent.v1.DownloadFileRequest
-	31, // 66: agent.v1.AgentService.ListEvents:output_type -> agent.v1.ListEventsResponse
-	9,  // 67: agent.v1.AgentService.ListAgents:output_type -> agent.v1.ListAgentsResponse
-	11, // 68: agent.v1.AgentService.CreateSession:output_type -> agent.v1.CreateSessionResponse
-	13, // 69: agent.v1.AgentService.ListSessions:output_type -> agent.v1.ListSessionsResponse
-	15, // 70: agent.v1.AgentService.GetSession:output_type -> agent.v1.GetSessionResponse
-	17, // 71: agent.v1.AgentService.CreateRun:output_type -> agent.v1.CreateRunResponse
-	37, // 72: agent.v1.AgentService.SubmitUIAction:output_type -> agent.v1.SubmitUIActionResponse
-	19, // 73: agent.v1.AgentService.GetRun:output_type -> agent.v1.GetRunResponse
-	21, // 74: agent.v1.AgentService.StreamEvents:output_type -> agent.v1.StreamEventsResponse
-	23, // 75: agent.v1.AgentService.CancelRun:output_type -> agent.v1.CancelRunResponse
-	25, // 76: agent.v1.AgentService.ConfirmRun:output_type -> agent.v1.ConfirmRunResponse
-	27, // 77: agent.v1.AgentService.UploadFile:output_type -> agent.v1.UploadFileResponse
-	29, // 78: agent.v1.AgentService.DownloadFile:output_type -> agent.v1.DownloadFileResponse
-	66, // [66:79] is the sub-list for method output_type
-	53, // [53:66] is the sub-list for method input_type
-	53, // [53:53] is the sub-list for extension type_name
-	53, // [53:53] is the sub-list for extension extendee
-	0,  // [0:53] is the sub-list for field type_name
+	42, // 15: agent.v1.CreateSessionResponse.base_resp:type_name -> common.v1.BaseResp
+	41, // 16: agent.v1.UpdateSessionRequest.base_param:type_name -> common.v1.BaseParam
+	42, // 17: agent.v1.UpdateSessionResponse.base_resp:type_name -> common.v1.BaseResp
+	41, // 18: agent.v1.ListSessionsRequest.base_param:type_name -> common.v1.BaseParam
+	1,  // 19: agent.v1.ListSessionsResponse.items:type_name -> agent.v1.Conversation
+	42, // 20: agent.v1.ListSessionsResponse.base_resp:type_name -> common.v1.BaseResp
+	41, // 21: agent.v1.GetSessionRequest.base_param:type_name -> common.v1.BaseParam
+	1,  // 22: agent.v1.GetSessionResponse.item:type_name -> agent.v1.Conversation
+	6,  // 23: agent.v1.GetSessionResponse.runs:type_name -> agent.v1.Run
+	17, // 24: agent.v1.GetSessionResponse.versions:type_name -> agent.v1.TurnVersions
+	42, // 25: agent.v1.GetSessionResponse.base_resp:type_name -> common.v1.BaseResp
+	35, // 26: agent.v1.CreateRunRequest.ui:type_name -> agent.v1.UICapability
+	41, // 27: agent.v1.CreateRunRequest.base_param:type_name -> common.v1.BaseParam
+	6,  // 28: agent.v1.CreateRunResponse.run:type_name -> agent.v1.Run
+	42, // 29: agent.v1.CreateRunResponse.base_resp:type_name -> common.v1.BaseResp
+	41, // 30: agent.v1.GetRunRequest.base_param:type_name -> common.v1.BaseParam
+	6,  // 31: agent.v1.GetRunResponse.run:type_name -> agent.v1.Run
+	42, // 32: agent.v1.GetRunResponse.base_resp:type_name -> common.v1.BaseResp
+	41, // 33: agent.v1.StreamEventsRequest.base_param:type_name -> common.v1.BaseParam
+	7,  // 34: agent.v1.StreamEventsResponse.event:type_name -> agent.v1.RunEvent
+	42, // 35: agent.v1.StreamEventsResponse.base_resp:type_name -> common.v1.BaseResp
+	41, // 36: agent.v1.CancelRunRequest.base_param:type_name -> common.v1.BaseParam
+	6,  // 37: agent.v1.CancelRunResponse.run:type_name -> agent.v1.Run
+	42, // 38: agent.v1.CancelRunResponse.base_resp:type_name -> common.v1.BaseResp
+	41, // 39: agent.v1.ConfirmRunRequest.base_param:type_name -> common.v1.BaseParam
+	6,  // 40: agent.v1.ConfirmRunResponse.run:type_name -> agent.v1.Run
+	42, // 41: agent.v1.ConfirmRunResponse.base_resp:type_name -> common.v1.BaseResp
+	41, // 42: agent.v1.UploadFileRequest.base_param:type_name -> common.v1.BaseParam
+	2,  // 43: agent.v1.UploadFileResponse.file:type_name -> agent.v1.FileRef
+	42, // 44: agent.v1.UploadFileResponse.base_resp:type_name -> common.v1.BaseResp
+	41, // 45: agent.v1.DownloadFileRequest.base_param:type_name -> common.v1.BaseParam
+	2,  // 46: agent.v1.DownloadFileResponse.file:type_name -> agent.v1.FileRef
+	42, // 47: agent.v1.DownloadFileResponse.base_resp:type_name -> common.v1.BaseResp
+	41, // 48: agent.v1.ListEventsRequest.base_param:type_name -> common.v1.BaseParam
+	7,  // 49: agent.v1.ListEventsResponse.events:type_name -> agent.v1.RunEvent
+	42, // 50: agent.v1.ListEventsResponse.base_resp:type_name -> common.v1.BaseResp
+	38, // 51: agent.v1.UIAction.context:type_name -> agent.v1.UIContext
+	37, // 52: agent.v1.SubmitUIActionRequest.action:type_name -> agent.v1.UIAction
+	41, // 53: agent.v1.SubmitUIActionRequest.base_param:type_name -> common.v1.BaseParam
+	6,  // 54: agent.v1.SubmitUIActionResponse.run:type_name -> agent.v1.Run
+	42, // 55: agent.v1.SubmitUIActionResponse.base_resp:type_name -> common.v1.BaseResp
+	33, // 56: agent.v1.AgentService.ListEvents:input_type -> agent.v1.ListEventsRequest
+	8,  // 57: agent.v1.AgentService.ListAgents:input_type -> agent.v1.ListAgentsRequest
+	10, // 58: agent.v1.AgentService.CreateSession:input_type -> agent.v1.CreateSessionRequest
+	12, // 59: agent.v1.AgentService.UpdateSession:input_type -> agent.v1.UpdateSessionRequest
+	14, // 60: agent.v1.AgentService.ListSessions:input_type -> agent.v1.ListSessionsRequest
+	16, // 61: agent.v1.AgentService.GetSession:input_type -> agent.v1.GetSessionRequest
+	19, // 62: agent.v1.AgentService.CreateRun:input_type -> agent.v1.CreateRunRequest
+	39, // 63: agent.v1.AgentService.SubmitUIAction:input_type -> agent.v1.SubmitUIActionRequest
+	21, // 64: agent.v1.AgentService.GetRun:input_type -> agent.v1.GetRunRequest
+	23, // 65: agent.v1.AgentService.StreamEvents:input_type -> agent.v1.StreamEventsRequest
+	25, // 66: agent.v1.AgentService.CancelRun:input_type -> agent.v1.CancelRunRequest
+	27, // 67: agent.v1.AgentService.ConfirmRun:input_type -> agent.v1.ConfirmRunRequest
+	29, // 68: agent.v1.AgentService.UploadFile:input_type -> agent.v1.UploadFileRequest
+	31, // 69: agent.v1.AgentService.DownloadFile:input_type -> agent.v1.DownloadFileRequest
+	34, // 70: agent.v1.AgentService.ListEvents:output_type -> agent.v1.ListEventsResponse
+	9,  // 71: agent.v1.AgentService.ListAgents:output_type -> agent.v1.ListAgentsResponse
+	11, // 72: agent.v1.AgentService.CreateSession:output_type -> agent.v1.CreateSessionResponse
+	13, // 73: agent.v1.AgentService.UpdateSession:output_type -> agent.v1.UpdateSessionResponse
+	15, // 74: agent.v1.AgentService.ListSessions:output_type -> agent.v1.ListSessionsResponse
+	18, // 75: agent.v1.AgentService.GetSession:output_type -> agent.v1.GetSessionResponse
+	20, // 76: agent.v1.AgentService.CreateRun:output_type -> agent.v1.CreateRunResponse
+	40, // 77: agent.v1.AgentService.SubmitUIAction:output_type -> agent.v1.SubmitUIActionResponse
+	22, // 78: agent.v1.AgentService.GetRun:output_type -> agent.v1.GetRunResponse
+	24, // 79: agent.v1.AgentService.StreamEvents:output_type -> agent.v1.StreamEventsResponse
+	26, // 80: agent.v1.AgentService.CancelRun:output_type -> agent.v1.CancelRunResponse
+	28, // 81: agent.v1.AgentService.ConfirmRun:output_type -> agent.v1.ConfirmRunResponse
+	30, // 82: agent.v1.AgentService.UploadFile:output_type -> agent.v1.UploadFileResponse
+	32, // 83: agent.v1.AgentService.DownloadFile:output_type -> agent.v1.DownloadFileResponse
+	70, // [70:84] is the sub-list for method output_type
+	56, // [56:70] is the sub-list for method input_type
+	56, // [56:56] is the sub-list for extension type_name
+	56, // [56:56] is the sub-list for extension extendee
+	0,  // [0:56] is the sub-list for field type_name
 }
 
 func init() { file_agent_v1_agent_proto_init() }
@@ -3037,14 +3355,14 @@ func file_agent_v1_agent_proto_init() {
 		(*RunEvent_Artifact)(nil),
 		(*RunEvent_Ui)(nil),
 	}
-	file_agent_v1_agent_proto_msgTypes[24].OneofWrappers = []any{}
+	file_agent_v1_agent_proto_msgTypes[27].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agent_v1_agent_proto_rawDesc), len(file_agent_v1_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   38,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -47,7 +47,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rpc
     return reject(404, '服务未启用');
   const ct = req.headers.get('content-type') || '';
   if (!/^application\/(connect\+)?json(;|$)/.test(ct)) return reject(415, '请求格式不支持');
-  const h = new Headers({ 'Content-Type': ct, 'Connect-Protocol-Version': '1' });
+  const h = new Headers({
+    'Accept-Language': req.headers.get('accept-language') || 'zh-CN',
+    'Content-Type': ct,
+    'Connect-Protocol-Version': '1',
+  });
   const token = req.cookies.get('member')?.value;
   const login = !ai && ['Login', 'Register'].includes(method);
   if (token && !login) h.set('Authorization', 'Bearer ' + token);
@@ -108,6 +112,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ rpc
       'X-Accel-Buffering': 'no',
     },
   });
+  for (const name of ['X-Error-Code', 'X-Trace-Id']) {
+    const value = response.headers.get(name);
+    if (value) res.headers.set(name, value);
+  }
   if (!ai && method === 'Logout' && response.ok)
     res.cookies.set('member', '', { ...opts, maxAge: 0 });
   return res;

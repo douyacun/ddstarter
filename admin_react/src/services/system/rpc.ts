@@ -1,3 +1,5 @@
+import { getLocale } from '@umijs/max';
+import { msg } from '@/i18n';
 import {
   Code,
   ConnectError,
@@ -15,10 +17,11 @@ import {
   RoleService,
   UserService,
 } from "@/gen/system/v1/system_pb";
-import { getToken, removeToken } from "@/utils/auth";
+import { getToken, loginURL, removeToken } from "@/utils/auth";
 
 // 使用同源代理。拒绝或冲突只反馈一次，尤其不能自动重试已发生的写入。
 const session: Interceptor = (next) => async (req) => {
+  req.header.set('Accept-Language', getLocale());
   const token = getToken();
   if (token) req.header.set("Authorization", "Bearer " + token);
   const requestId = Array.from(
@@ -42,12 +45,12 @@ const session: Interceptor = (next) => async (req) => {
     const response = await next(req);
     const check = (item: object) => {
       const base = (item as { baseResp?: BaseResp }).baseResp;
-      if (!base) throw new ConnectError("响应缺少公共结果", Code.DataLoss);
+      if (!base) throw new ConnectError(msg('errors.missing'), Code.DataLoss);
       if (base.requestId && base.requestId !== requestId)
-        throw new ConnectError("响应关联编号不一致", Code.DataLoss);
+        throw new ConnectError(msg('errors.mismatch'), Code.DataLoss);
       if (base.code !== BigInt(200)) {
         const error = new ConnectError(
-          base.message || "操作未成功",
+          base.message || msg('errors.failed'),
           Code.FailedPrecondition
         );
         if (base.errorName) error.metadata.set("X-Error-Code", base.errorName);
@@ -87,7 +90,7 @@ const session: Interceptor = (next) => async (req) => {
     if (error.code === Code.Unauthenticated && token && token === getToken()) {
       removeToken();
       if (window.location.pathname !== "/user/login")
-        window.location.assign("/user/login");
+        window.location.replace(loginURL(window.location));
     }
     // 刷新本身失败时不再次触发刷新。
     if (
@@ -105,11 +108,11 @@ const session: Interceptor = (next) => async (req) => {
     const trace = error.metadata.get("X-Trace-Id") || requestId;
     const text =
       error.code === Code.Unavailable
-        ? "服务暂时不可用，请稍后再试"
+        ? msg('errors.unavailable')
         : error.rawMessage;
     message.error(
       [Code.Internal, Code.Unknown, Code.Unavailable].includes(error.code)
-        ? text + "（追踪号 " + trace + "）"
+        ? msg('errors.trace', { text, trace })
         : text
     );
     throw error;
@@ -128,14 +131,14 @@ export const roles = createClient(RoleService, transport);
 // ProTable 表单仍使用 number。拒绝不安全的转换，防止将一条记录的操作提交给另一条。
 export function numberOf(value: bigint): number {
   const n = Number(value);
-  if (!Number.isSafeInteger(n)) throw new Error("编号超出页面可表示范围");
+  if (!Number.isSafeInteger(n)) throw new Error(msg('errors.range'));
   return n;
 }
 
 /** 转为协议的 int64，缺省按零处理，拒绝已经丢失精度的数字。 */
 export function id(value: string | number | undefined): bigint {
   if (typeof value === "number" && !Number.isSafeInteger(value))
-    throw new Error("无效编号");
+    throw new Error(msg('errors.invalid'));
   return BigInt(value ?? 0);
 }
 

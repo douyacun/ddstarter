@@ -5,21 +5,21 @@ import (
 	"errors"
 	"sort"
 
+	"connectrpc.com/connect"
 	pb "ddstarter/api_go/gen/system/v1"
 	"ddstarter/api_go/internal/access"
+	"ddstarter/api_go/internal/i18n"
 	"ddstarter/api_go/internal/middleware"
-
-	"connectrpc.com/connect"
 	"github.com/go-sql-driver/mysql"
 	"gorm.io/gorm"
 )
 
-func bad() error { return connect.NewError(connect.CodeInvalidArgument, errors.New("参数异常")) }
+func bad() error { return connect.NewError(connect.CodeInvalidArgument, i18n.InvalidArgument) }
 func internalError() error {
-	return connect.NewError(connect.CodeInternal, errors.New("服务出错了"))
+	return connect.NewError(connect.CodeInternal, i18n.InternalError)
 }
 func forbidden() error {
-	return connect.NewError(connect.CodePermissionDenied, errors.New("超出可管理范围"))
+	return connect.NewError(connect.CodePermissionDenied, i18n.OutsideScope)
 }
 
 // tree 按权重降序组装菜单，筛选后找不到父级的节点提升到根层。
@@ -127,28 +127,19 @@ func guardMenu(ctx context.Context, tx *gorm.DB, id int64, resources []*pb.MenuR
 
 // 写入冲突通过 RPC 元数据携带机器码。每次请求新建错误以隔离响应头。
 type writeConflict struct {
-	code    string
-	message string
-	status  connect.Code
+	code   i18n.Code
+	status connect.Code
 }
 
 var (
-	roleChanged    = &writeConflict{"ROLE_VERSION_CONFLICT", "角色已变更或失效，请重新加载后再编辑", connect.CodeAborted}
-	roleCodeExists = &writeConflict{"ROLE_CODE_EXISTS", "角色编码已存在，请核对角色列表或更换编码", connect.CodeAlreadyExists}
-	usernameExists = &writeConflict{"USER_USERNAME_EXISTS", "登录名已被占用，请更换登录名", connect.CodeAlreadyExists}
+	roleChanged    = &writeConflict{i18n.RoleVersionConflict, connect.CodeAborted}
+	roleCodeExists = &writeConflict{i18n.RoleCodeExists, connect.CodeAlreadyExists}
+	usernameExists = &writeConflict{i18n.UserUsernameExists, connect.CodeAlreadyExists}
 )
 
-// Error 保留已发布的角色机器码，账号冲突通过元数据另传机器码。
-func (c *writeConflict) Error() string {
-	if c == roleChanged || c == roleCodeExists {
-		return c.code
-	}
-	return c.message
-}
-
 func (c *writeConflict) rpc() *connect.Error {
-	e := connect.NewError(c.status, c)
-	e.Meta().Set("X-Error-Code", c.code)
+	e := connect.NewError(c.status, c.code)
+	e.Meta().Set("X-Error-Code", string(c.code))
 	return e
 }
 

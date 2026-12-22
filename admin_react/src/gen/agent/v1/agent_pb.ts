@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agent/v1/agent.proto.
  */
 export const file_agent_v1_agent: GenFile = /*@__PURE__*/
-  fileDesc("ChRhZ2VudC92MS9hZ2VudC5wcm90bxIIYWdlbnQudjEiLgoJQXNzaXN0YW50EgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkiVAoMQ29udmVyc2F0aW9uEhIKCnNlc3Npb25faWQYASABKAkSDQoFYWdlbnQYAiABKAkSDQoFdGl0bGUYAyABKAkSEgoKY3JlYXRlZF9hdBgEIAEoAyJBCgdGaWxlUmVmEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEc2l6ZRgDIAEoAxIOCgZzaGEyNTYYBCABKAkiSwoIQXBwcm92YWwSCgoCaWQYASABKAkSDwoHc3VtbWFyeRgCIAEoCRISCgpleHBpcmVzX2F0GAMgASgDEg4KBmRpZ2VzdBgEIAEoCSJJCgpUb29sU3RhdHVzEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFc3RhdGUYAyABKAkSEgoKZWxhcHNlZF9tcxgEIAEoAyKQAQoFVXNhZ2USCgoCaWQYASABKAkSDQoFbW9kZWwYAiABKAkSGQoMaW5wdXRfdG9rZW5zGAMgASgFSACIAQESGgoNb3V0cHV0X3Rva2VucxgEIAEoBUgBiAEBEhIKCmVsYXBzZWRfbXMYBSABKANCDwoNX2lucHV0X3Rva2Vuc0IQCg5fb3V0cHV0X3Rva2VucyLRAgoDUnVuEg4KBnJ1bl9pZBgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJEhIKCnJlcXVlc3RfaWQYAyABKAkSDgoGcHJvbXB0GAQgASgJEg0KBXN0YXRlGAUgASgJEgwKBHRleHQYBiABKAkSEAoIc2VxdWVuY2UYByABKAMSJAoIYXBwcm92YWwYCCABKAsyEi5hZ2VudC52MS5BcHByb3ZhbBIOCgZyZWFzb24YCSABKAkSIwoFdG9vbHMYCiADKAsyFC5hZ2VudC52MS5Ub29sU3RhdHVzEh4KBXVzYWdlGAsgAygLMg8uYWdlbnQudjEuVXNhZ2USIAoFZmlsZXMYDCADKAsyES5hZ2VudC52MS5GaWxlUmVmEhIKCmNyZWF0ZWRfYXQYDSABKAMSIgoCdWkYDiABKAsyFi5hZ2VudC52MS5VSUNhcGFiaWxpdHkiiQIKCFJ1bkV2ZW50Eg4KBnJ1bl9pZBgBIAEoCRIQCghzZXF1ZW5jZRgCIAEoAxIKCgJhdBgDIAEoAxIhCghzbmFwc2hvdBgEIAEoCzINLmFnZW50LnYxLlJ1bkgAEg8KBWRlbHRhGAUgASgJSAASJAoEdG9vbBgGIAEoCzIULmFnZW50LnYxLlRvb2xTdGF0dXNIABIgCgV1c2FnZRgHIAEoCzIPLmFnZW50LnYxLlVzYWdlSAASJQoIYXJ0aWZhY3QYCCABKAsyES5hZ2VudC52MS5GaWxlUmVmSAASIQoCdWkYCSABKAsyEy5hZ2VudC52MS5VSU1lc3NhZ2VIAEIJCgdwYXlsb2FkIj4KEUxpc3RBZ2VudHNSZXF1ZXN0EikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbSJhChJMaXN0QWdlbnRzUmVzcG9uc2USIgoFaXRlbXMYASADKAsyEy5hZ2VudC52MS5Bc3Npc3RhbnQSJwoJYmFzZV9yZXNwGP8BIAEoCzITLmNvbW1vbi52MS5CYXNlUmVzcCJkChRDcmVhdGVTZXNzaW9uUmVxdWVzdBINCgVhZ2VudBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJEikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbSJmChVDcmVhdGVTZXNzaW9uUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLmFnZW50LnYxLkNvbnZlcnNhdGlvbhInCgliYXNlX3Jlc3AY/wEgASgLMhMuY29tbW9uLnYxLkJhc2VSZXNwIlAKE0xpc3RTZXNzaW9uc1JlcXVlc3QSDgoGYmVmb3JlGAEgASgDEikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbSJ0ChRMaXN0U2Vzc2lvbnNSZXNwb25zZRIlCgVpdGVtcxgBIAMoCzIWLmFnZW50LnYxLkNvbnZlcnNhdGlvbhIMCgRuZXh0GAIgASgDEicKCWJhc2VfcmVzcBj/ASABKAsyEy5jb21tb24udjEuQmFzZVJlc3AiYgoRR2V0U2Vzc2lvblJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIOCgZiZWZvcmUYAiABKAMSKQoKYmFzZV9wYXJhbRj/ASABKAsyFC5jb21tb24udjEuQmFzZVBhcmFtIo4BChJHZXRTZXNzaW9uUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLmFnZW50LnYxLkNvbnZlcnNhdGlvbhIbCgRydW5zGAIgAygLMg0uYWdlbnQudjEuUnVuEgwKBG5leHQYAyABKAMSJwoJYmFzZV9yZXNwGP8BIAEoCzITLmNvbW1vbi52MS5CYXNlUmVzcCKrAQoQQ3JlYXRlUnVuUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEhIKCnJlcXVlc3RfaWQYAiABKAkSDgoGcHJvbXB0GAMgASgJEhAKCGZpbGVfaWRzGAQgAygJEiIKAnVpGAUgASgLMhYuYWdlbnQudjEuVUlDYXBhYmlsaXR5EikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbSJYChFDcmVhdGVSdW5SZXNwb25zZRIaCgNydW4YASABKAsyDS5hZ2VudC52MS5SdW4SJwoJYmFzZV9yZXNwGP8BIAEoCzITLmNvbW1vbi52MS5CYXNlUmVzcCJKCg1HZXRSdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIpCgpiYXNlX3BhcmFtGP8BIAEoCzIULmNvbW1vbi52MS5CYXNlUGFyYW0iVQoOR2V0UnVuUmVzcG9uc2USGgoDcnVuGAEgASgLMg0uYWdlbnQudjEuUnVuEicKCWJhc2VfcmVzcBj/ASABKAsyEy5jb21tb24udjEuQmFzZVJlc3AiaAoTU3RyZWFtRXZlbnRzUmVxdWVzdBIOCgZydW5faWQYASABKAkSFgoOYWZ0ZXJfc2VxdWVuY2UYAiABKAMSKQoKYmFzZV9wYXJhbRj/ASABKAsyFC5jb21tb24udjEuQmFzZVBhcmFtImIKFFN0cmVhbUV2ZW50c1Jlc3BvbnNlEiEKBWV2ZW50GAEgASgLMhIuYWdlbnQudjEuUnVuRXZlbnQSJwoJYmFzZV9yZXNwGP8BIAEoCzITLmNvbW1vbi52MS5CYXNlUmVzcCJNChBDYW5jZWxSdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIpCgpiYXNlX3BhcmFtGP8BIAEoCzIULmNvbW1vbi52MS5CYXNlUGFyYW0iWAoRQ2FuY2VsUnVuUmVzcG9uc2USGgoDcnVuGAEgASgLMg0uYWdlbnQudjEuUnVuEicKCWJhc2VfcmVzcBj/ASABKAsyEy5jb21tb24udjEuQmFzZVJlc3AilQEKEUNvbmZpcm1SdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRITCgthcHByb3ZhbF9pZBgCIAEoCRIOCgZkaWdlc3QYAyABKAkSFAoHYXBwcm92ZRgEIAEoCEgAiAEBEikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbUIKCghfYXBwcm92ZSJZChJDb25maXJtUnVuUmVzcG9uc2USGgoDcnVuGAEgASgLMg0uYWdlbnQudjEuUnVuEicKCWJhc2VfcmVzcBj/ASABKAsyEy5jb21tb24udjEuQmFzZVJlc3AicQoRVXBsb2FkRmlsZVJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg8KB2NvbnRlbnQYAyABKAwSKQoKYmFzZV9wYXJhbRj/ASABKAsyFC5jb21tb24udjEuQmFzZVBhcmFtIl4KElVwbG9hZEZpbGVSZXNwb25zZRIfCgRmaWxlGAEgASgLMhEuYWdlbnQudjEuRmlsZVJlZhInCgliYXNlX3Jlc3AY/wEgASgLMhMuY29tbW9uLnYxLkJhc2VSZXNwImUKE0Rvd25sb2FkRmlsZVJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIPCgdmaWxlX2lkGAIgASgJEikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbSJxChREb3dubG9hZEZpbGVSZXNwb25zZRIfCgRmaWxlGAEgASgLMhEuYWdlbnQudjEuRmlsZVJlZhIPCgdjb250ZW50GAIgASgMEicKCWJhc2VfcmVzcBj/ASABKAsyEy5jb21tb24udjEuQmFzZVJlc3AiZgoRTGlzdEV2ZW50c1JlcXVlc3QSDgoGcnVuX2lkGAEgASgJEhYKDmFmdGVyX3NlcXVlbmNlGAIgASgDEikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbSJhChJMaXN0RXZlbnRzUmVzcG9uc2USIgoGZXZlbnRzGAEgAygLMhIuYWdlbnQudjEuUnVuRXZlbnQSJwoJYmFzZV9yZXNwGP8BIAEoCzITLmNvbW1vbi52MS5CYXNlUmVzcCIzCgxVSUNhcGFiaWxpdHkSDwoHdmVyc2lvbhgBIAEoCRISCgpjYXRhbG9nX2lkGAIgASgJIkEKCVVJTWVzc2FnZRIPCgdwYXlsb2FkGAEgASgMEhAKCGZhbGxiYWNrGAIgASgJEhEKCXRvb2xfbmFtZRgDIAEoCSKCAQoIVUlBY3Rpb24SDAoEbmFtZRgBIAEoCRISCgpzdXJmYWNlX2lkGAIgASgJEhsKE3NvdXJjZV9jb21wb25lbnRfaWQYAyABKAkSEQoJdGltZXN0YW1wGAQgASgJEiQKB2NvbnRleHQYBSABKAsyEy5hZ2VudC52MS5VSUNvbnRleHQiGgoJVUlDb250ZXh0Eg0KBW1lbnVzGAEgAygDIpwBChVTdWJtaXRVSUFjdGlvblJlcXVlc3QSDgoGcnVuX2lkGAEgASgJEhAKCHJldmlzaW9uGAIgASgDEhIKCnJlcXVlc3RfaWQYAyABKAkSIgoGYWN0aW9uGAQgASgLMhIuYWdlbnQudjEuVUlBY3Rpb24SKQoKYmFzZV9wYXJhbRj/ASABKAsyFC5jb21tb24udjEuQmFzZVBhcmFtIl0KFlN1Ym1pdFVJQWN0aW9uUmVzcG9uc2USGgoDcnVuGAEgASgLMg0uYWdlbnQudjEuUnVuEicKCWJhc2VfcmVzcBj/ASABKAsyEy5jb21tb24udjEuQmFzZVJlc3Ay2gcKDEFnZW50U2VydmljZRJHCgpMaXN0RXZlbnRzEhsuYWdlbnQudjEuTGlzdEV2ZW50c1JlcXVlc3QaHC5hZ2VudC52MS5MaXN0RXZlbnRzUmVzcG9uc2USRwoKTGlzdEFnZW50cxIbLmFnZW50LnYxLkxpc3RBZ2VudHNSZXF1ZXN0GhwuYWdlbnQudjEuTGlzdEFnZW50c1Jlc3BvbnNlElAKDUNyZWF0ZVNlc3Npb24SHi5hZ2VudC52MS5DcmVhdGVTZXNzaW9uUmVxdWVzdBofLmFnZW50LnYxLkNyZWF0ZVNlc3Npb25SZXNwb25zZRJNCgxMaXN0U2Vzc2lvbnMSHS5hZ2VudC52MS5MaXN0U2Vzc2lvbnNSZXF1ZXN0Gh4uYWdlbnQudjEuTGlzdFNlc3Npb25zUmVzcG9uc2USRwoKR2V0U2Vzc2lvbhIbLmFnZW50LnYxLkdldFNlc3Npb25SZXF1ZXN0GhwuYWdlbnQudjEuR2V0U2Vzc2lvblJlc3BvbnNlEkQKCUNyZWF0ZVJ1bhIaLmFnZW50LnYxLkNyZWF0ZVJ1blJlcXVlc3QaGy5hZ2VudC52MS5DcmVhdGVSdW5SZXNwb25zZRJTCg5TdWJtaXRVSUFjdGlvbhIfLmFnZW50LnYxLlN1Ym1pdFVJQWN0aW9uUmVxdWVzdBogLmFnZW50LnYxLlN1Ym1pdFVJQWN0aW9uUmVzcG9uc2USOwoGR2V0UnVuEhcuYWdlbnQudjEuR2V0UnVuUmVxdWVzdBoYLmFnZW50LnYxLkdldFJ1blJlc3BvbnNlEk8KDFN0cmVhbUV2ZW50cxIdLmFnZW50LnYxLlN0cmVhbUV2ZW50c1JlcXVlc3QaHi5hZ2VudC52MS5TdHJlYW1FdmVudHNSZXNwb25zZTABEkQKCUNhbmNlbFJ1bhIaLmFnZW50LnYxLkNhbmNlbFJ1blJlcXVlc3QaGy5hZ2VudC52MS5DYW5jZWxSdW5SZXNwb25zZRJHCgpDb25maXJtUnVuEhsuYWdlbnQudjEuQ29uZmlybVJ1blJlcXVlc3QaHC5hZ2VudC52MS5Db25maXJtUnVuUmVzcG9uc2USRwoKVXBsb2FkRmlsZRIbLmFnZW50LnYxLlVwbG9hZEZpbGVSZXF1ZXN0GhwuYWdlbnQudjEuVXBsb2FkRmlsZVJlc3BvbnNlEk0KDERvd25sb2FkRmlsZRIdLmFnZW50LnYxLkRvd25sb2FkRmlsZVJlcXVlc3QaHi5hZ2VudC52MS5Eb3dubG9hZEZpbGVSZXNwb25zZWIGcHJvdG8z", [file_common_v1_base]);
+  fileDesc("ChRhZ2VudC92MS9hZ2VudC5wcm90bxIIYWdlbnQudjEiRQoJQXNzaXN0YW50EgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSFQoNc2tpbGxfYWN0aW9ucxgDIAMoCSJUCgxDb252ZXJzYXRpb24SEgoKc2Vzc2lvbl9pZBgBIAEoCRINCgVhZ2VudBgCIAEoCRINCgV0aXRsZRgDIAEoCRISCgpjcmVhdGVkX2F0GAQgASgDIkEKB0ZpbGVSZWYSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRzaXplGAMgASgDEg4KBnNoYTI1NhgEIAEoCSJLCghBcHByb3ZhbBIKCgJpZBgBIAEoCRIPCgdzdW1tYXJ5GAIgASgJEhIKCmV4cGlyZXNfYXQYAyABKAMSDgoGZGlnZXN0GAQgASgJIkkKClRvb2xTdGF0dXMSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVzdGF0ZRgDIAEoCRISCgplbGFwc2VkX21zGAQgASgDIpABCgVVc2FnZRIKCgJpZBgBIAEoCRINCgVtb2RlbBgCIAEoCRIZCgxpbnB1dF90b2tlbnMYAyABKAVIAIgBARIaCg1vdXRwdXRfdG9rZW5zGAQgASgFSAGIAQESEgoKZWxhcHNlZF9tcxgFIAEoA0IPCg1faW5wdXRfdG9rZW5zQhAKDl9vdXRwdXRfdG9rZW5zIvwCCgNSdW4SDgoGcnVuX2lkGAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkSEgoKcmVxdWVzdF9pZBgDIAEoCRIOCgZwcm9tcHQYBCABKAkSDQoFc3RhdGUYBSABKAkSDAoEdGV4dBgGIAEoCRIQCghzZXF1ZW5jZRgHIAEoAxIkCghhcHByb3ZhbBgIIAEoCzISLmFnZW50LnYxLkFwcHJvdmFsEg4KBnJlYXNvbhgJIAEoCRIjCgV0b29scxgKIAMoCzIULmFnZW50LnYxLlRvb2xTdGF0dXMSHgoFdXNhZ2UYCyADKAsyDy5hZ2VudC52MS5Vc2FnZRIgCgVmaWxlcxgMIAMoCzIRLmFnZW50LnYxLkZpbGVSZWYSEgoKY3JlYXRlZF9hdBgNIAEoAxIiCgJ1aRgOIAEoCzIWLmFnZW50LnYxLlVJQ2FwYWJpbGl0eRISCgpyZXBsaWVkX2F0GA8gASgDEhUKDWRpcmVjdF9hY3Rpb24YECABKAgiiQIKCFJ1bkV2ZW50Eg4KBnJ1bl9pZBgBIAEoCRIQCghzZXF1ZW5jZRgCIAEoAxIKCgJhdBgDIAEoAxIhCghzbmFwc2hvdBgEIAEoCzINLmFnZW50LnYxLlJ1bkgAEg8KBWRlbHRhGAUgASgJSAASJAoEdG9vbBgGIAEoCzIULmFnZW50LnYxLlRvb2xTdGF0dXNIABIgCgV1c2FnZRgHIAEoCzIPLmFnZW50LnYxLlVzYWdlSAASJQoIYXJ0aWZhY3QYCCABKAsyES5hZ2VudC52MS5GaWxlUmVmSAASIQoCdWkYCSABKAsyEy5hZ2VudC52MS5VSU1lc3NhZ2VIAEIJCgdwYXlsb2FkIj4KEUxpc3RBZ2VudHNSZXF1ZXN0EikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbSJhChJMaXN0QWdlbnRzUmVzcG9uc2USIgoFaXRlbXMYASADKAsyEy5hZ2VudC52MS5Bc3Npc3RhbnQSJwoJYmFzZV9yZXNwGP8BIAEoCzITLmNvbW1vbi52MS5CYXNlUmVzcCJkChRDcmVhdGVTZXNzaW9uUmVxdWVzdBINCgVhZ2VudBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJEikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbSJmChVDcmVhdGVTZXNzaW9uUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLmFnZW50LnYxLkNvbnZlcnNhdGlvbhInCgliYXNlX3Jlc3AY/wEgASgLMhMuY29tbW9uLnYxLkJhc2VSZXNwIo0BChRVcGRhdGVTZXNzaW9uUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEg0KBXRpdGxlGAIgASgJEg8KB2RlbGV0ZWQYAyABKAgSFgoOZXhwZWN0ZWRfdGl0bGUYBCABKAkSKQoKYmFzZV9wYXJhbRj/ASABKAsyFC5jb21tb24udjEuQmFzZVBhcmFtIkAKFVVwZGF0ZVNlc3Npb25SZXNwb25zZRInCgliYXNlX3Jlc3AY/wEgASgLMhMuY29tbW9uLnYxLkJhc2VSZXNwImEKE0xpc3RTZXNzaW9uc1JlcXVlc3QSDgoGYmVmb3JlGAEgASgDEg8KB2tleXdvcmQYAiABKAkSKQoKYmFzZV9wYXJhbRj/ASABKAsyFC5jb21tb24udjEuQmFzZVBhcmFtInQKFExpc3RTZXNzaW9uc1Jlc3BvbnNlEiUKBWl0ZW1zGAEgAygLMhYuYWdlbnQudjEuQ29udmVyc2F0aW9uEgwKBG5leHQYAiABKAMSJwoJYmFzZV9yZXNwGP8BIAEoCzITLmNvbW1vbi52MS5CYXNlUmVzcCJ5ChFHZXRTZXNzaW9uUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEg4KBmJlZm9yZRgCIAEoAxIVCg1icmFuY2hfcnVuX2lkGAMgASgJEikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbSJCCgxUdXJuVmVyc2lvbnMSDgoGcnVuX2lkGAEgASgJEhEKCXF1ZXN0aW9ucxgCIAMoCRIPCgdhbnN3ZXJzGAMgAygJIrgBChJHZXRTZXNzaW9uUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLmFnZW50LnYxLkNvbnZlcnNhdGlvbhIbCgRydW5zGAIgAygLMg0uYWdlbnQudjEuUnVuEgwKBG5leHQYAyABKAMSKAoIdmVyc2lvbnMYBCADKAsyFi5hZ2VudC52MS5UdXJuVmVyc2lvbnMSJwoJYmFzZV9yZXNwGP8BIAEoCzITLmNvbW1vbi52MS5CYXNlUmVzcCLuAQoQQ3JlYXRlUnVuUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEhIKCnJlcXVlc3RfaWQYAiABKAkSDgoGcHJvbXB0GAMgASgJEhAKCGZpbGVfaWRzGAQgAygJEiIKAnVpGAUgASgLMhYuYWdlbnQudjEuVUlDYXBhYmlsaXR5EhUKDXBhcmVudF9ydW5faWQYBiABKAkSFgoOcmVwbGFjZV9ydW5faWQYByABKAkSEgoKcmVnZW5lcmF0ZRgIIAEoCBIpCgpiYXNlX3BhcmFtGP8BIAEoCzIULmNvbW1vbi52MS5CYXNlUGFyYW0iWAoRQ3JlYXRlUnVuUmVzcG9uc2USGgoDcnVuGAEgASgLMg0uYWdlbnQudjEuUnVuEicKCWJhc2VfcmVzcBj/ASABKAsyEy5jb21tb24udjEuQmFzZVJlc3AiSgoNR2V0UnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkSKQoKYmFzZV9wYXJhbRj/ASABKAsyFC5jb21tb24udjEuQmFzZVBhcmFtIlUKDkdldFJ1blJlc3BvbnNlEhoKA3J1bhgBIAEoCzINLmFnZW50LnYxLlJ1bhInCgliYXNlX3Jlc3AY/wEgASgLMhMuY29tbW9uLnYxLkJhc2VSZXNwImgKE1N0cmVhbUV2ZW50c1JlcXVlc3QSDgoGcnVuX2lkGAEgASgJEhYKDmFmdGVyX3NlcXVlbmNlGAIgASgDEikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbSJiChRTdHJlYW1FdmVudHNSZXNwb25zZRIhCgVldmVudBgBIAEoCzISLmFnZW50LnYxLlJ1bkV2ZW50EicKCWJhc2VfcmVzcBj/ASABKAsyEy5jb21tb24udjEuQmFzZVJlc3AiTQoQQ2FuY2VsUnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkSKQoKYmFzZV9wYXJhbRj/ASABKAsyFC5jb21tb24udjEuQmFzZVBhcmFtIlgKEUNhbmNlbFJ1blJlc3BvbnNlEhoKA3J1bhgBIAEoCzINLmFnZW50LnYxLlJ1bhInCgliYXNlX3Jlc3AY/wEgASgLMhMuY29tbW9uLnYxLkJhc2VSZXNwIpUBChFDb25maXJtUnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkSEwoLYXBwcm92YWxfaWQYAiABKAkSDgoGZGlnZXN0GAMgASgJEhQKB2FwcHJvdmUYBCABKAhIAIgBARIpCgpiYXNlX3BhcmFtGP8BIAEoCzIULmNvbW1vbi52MS5CYXNlUGFyYW1CCgoIX2FwcHJvdmUiWQoSQ29uZmlybVJ1blJlc3BvbnNlEhoKA3J1bhgBIAEoCzINLmFnZW50LnYxLlJ1bhInCgliYXNlX3Jlc3AY/wEgASgLMhMuY29tbW9uLnYxLkJhc2VSZXNwInEKEVVwbG9hZEZpbGVSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdjb250ZW50GAMgASgMEikKCmJhc2VfcGFyYW0Y/wEgASgLMhQuY29tbW9uLnYxLkJhc2VQYXJhbSJeChJVcGxvYWRGaWxlUmVzcG9uc2USHwoEZmlsZRgBIAEoCzIRLmFnZW50LnYxLkZpbGVSZWYSJwoJYmFzZV9yZXNwGP8BIAEoCzITLmNvbW1vbi52MS5CYXNlUmVzcCJlChNEb3dubG9hZEZpbGVSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSDwoHZmlsZV9pZBgCIAEoCRIpCgpiYXNlX3BhcmFtGP8BIAEoCzIULmNvbW1vbi52MS5CYXNlUGFyYW0icQoURG93bmxvYWRGaWxlUmVzcG9uc2USHwoEZmlsZRgBIAEoCzIRLmFnZW50LnYxLkZpbGVSZWYSDwoHY29udGVudBgCIAEoDBInCgliYXNlX3Jlc3AY/wEgASgLMhMuY29tbW9uLnYxLkJhc2VSZXNwImYKEUxpc3RFdmVudHNSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIWCg5hZnRlcl9zZXF1ZW5jZRgCIAEoAxIpCgpiYXNlX3BhcmFtGP8BIAEoCzIULmNvbW1vbi52MS5CYXNlUGFyYW0iYQoSTGlzdEV2ZW50c1Jlc3BvbnNlEiIKBmV2ZW50cxgBIAMoCzISLmFnZW50LnYxLlJ1bkV2ZW50EicKCWJhc2VfcmVzcBj/ASABKAsyEy5jb21tb24udjEuQmFzZVJlc3AiMwoMVUlDYXBhYmlsaXR5Eg8KB3ZlcnNpb24YASABKAkSEgoKY2F0YWxvZ19pZBgCIAEoCSJBCglVSU1lc3NhZ2USDwoHcGF5bG9hZBgBIAEoDBIQCghmYWxsYmFjaxgCIAEoCRIRCgl0b29sX25hbWUYAyABKAkiggEKCFVJQWN0aW9uEgwKBG5hbWUYASABKAkSEgoKc3VyZmFjZV9pZBgCIAEoCRIbChNzb3VyY2VfY29tcG9uZW50X2lkGAMgASgJEhEKCXRpbWVzdGFtcBgEIAEoCRIkCgdjb250ZXh0GAUgASgLMhMuYWdlbnQudjEuVUlDb250ZXh0IhoKCVVJQ29udGV4dBINCgVtZW51cxgBIAMoAyKzAQoVU3VibWl0VUlBY3Rpb25SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoAxISCgpyZXF1ZXN0X2lkGAMgASgJEiIKBmFjdGlvbhgEIAEoCzISLmFnZW50LnYxLlVJQWN0aW9uEhUKDXBhcmVudF9ydW5faWQYBSABKAkSKQoKYmFzZV9wYXJhbRj/ASABKAsyFC5jb21tb24udjEuQmFzZVBhcmFtIl0KFlN1Ym1pdFVJQWN0aW9uUmVzcG9uc2USGgoDcnVuGAEgASgLMg0uYWdlbnQudjEuUnVuEicKCWJhc2VfcmVzcBj/ASABKAsyEy5jb21tb24udjEuQmFzZVJlc3AyrAgKDEFnZW50U2VydmljZRJHCgpMaXN0RXZlbnRzEhsuYWdlbnQudjEuTGlzdEV2ZW50c1JlcXVlc3QaHC5hZ2VudC52MS5MaXN0RXZlbnRzUmVzcG9uc2USRwoKTGlzdEFnZW50cxIbLmFnZW50LnYxLkxpc3RBZ2VudHNSZXF1ZXN0GhwuYWdlbnQudjEuTGlzdEFnZW50c1Jlc3BvbnNlElAKDUNyZWF0ZVNlc3Npb24SHi5hZ2VudC52MS5DcmVhdGVTZXNzaW9uUmVxdWVzdBofLmFnZW50LnYxLkNyZWF0ZVNlc3Npb25SZXNwb25zZRJQCg1VcGRhdGVTZXNzaW9uEh4uYWdlbnQudjEuVXBkYXRlU2Vzc2lvblJlcXVlc3QaHy5hZ2VudC52MS5VcGRhdGVTZXNzaW9uUmVzcG9uc2USTQoMTGlzdFNlc3Npb25zEh0uYWdlbnQudjEuTGlzdFNlc3Npb25zUmVxdWVzdBoeLmFnZW50LnYxLkxpc3RTZXNzaW9uc1Jlc3BvbnNlEkcKCkdldFNlc3Npb24SGy5hZ2VudC52MS5HZXRTZXNzaW9uUmVxdWVzdBocLmFnZW50LnYxLkdldFNlc3Npb25SZXNwb25zZRJECglDcmVhdGVSdW4SGi5hZ2VudC52MS5DcmVhdGVSdW5SZXF1ZXN0GhsuYWdlbnQudjEuQ3JlYXRlUnVuUmVzcG9uc2USUwoOU3VibWl0VUlBY3Rpb24SHy5hZ2VudC52MS5TdWJtaXRVSUFjdGlvblJlcXVlc3QaIC5hZ2VudC52MS5TdWJtaXRVSUFjdGlvblJlc3BvbnNlEjsKBkdldFJ1bhIXLmFnZW50LnYxLkdldFJ1blJlcXVlc3QaGC5hZ2VudC52MS5HZXRSdW5SZXNwb25zZRJPCgxTdHJlYW1FdmVudHMSHS5hZ2VudC52MS5TdHJlYW1FdmVudHNSZXF1ZXN0Gh4uYWdlbnQudjEuU3RyZWFtRXZlbnRzUmVzcG9uc2UwARJECglDYW5jZWxSdW4SGi5hZ2VudC52MS5DYW5jZWxSdW5SZXF1ZXN0GhsuYWdlbnQudjEuQ2FuY2VsUnVuUmVzcG9uc2USRwoKQ29uZmlybVJ1bhIbLmFnZW50LnYxLkNvbmZpcm1SdW5SZXF1ZXN0GhwuYWdlbnQudjEuQ29uZmlybVJ1blJlc3BvbnNlEkcKClVwbG9hZEZpbGUSGy5hZ2VudC52MS5VcGxvYWRGaWxlUmVxdWVzdBocLmFnZW50LnYxLlVwbG9hZEZpbGVSZXNwb25zZRJNCgxEb3dubG9hZEZpbGUSHS5hZ2VudC52MS5Eb3dubG9hZEZpbGVSZXF1ZXN0Gh4uYWdlbnQudjEuRG93bmxvYWRGaWxlUmVzcG9uc2ViBnByb3RvMw", [file_common_v1_base]);
 
 /**
  * 可选助手。
@@ -33,6 +33,13 @@ export type Assistant = Message<"agent.v1.Assistant"> & {
    * @generated from field: string description = 2;
    */
   description: string;
+
+  /**
+   * 当前入口与用户可用的技能操作标识，空列表表示无快捷操作。执行时仍须鉴权。
+   *
+   * @generated from field: repeated string skill_actions = 3;
+   */
+  skillActions: string[];
 };
 
 /**
@@ -189,7 +196,7 @@ export type ToolStatus = Message<"agent.v1.ToolStatus"> & {
   name: string;
 
   /**
-   * started、completed 或 failed。
+   * running、completed、failed 或 interrupted。
    *
    * @generated from field: string state = 3;
    */
@@ -350,7 +357,7 @@ export type Run = Message<"agent.v1.Run"> & {
   files: FileRef[];
 
   /**
-   * 提交时刻，Unix 毫秒。
+   * 当前提问版本的发送时刻，Unix 毫秒。重新生成回答保留原提问时刻。
    *
    * @generated from field: int64 created_at = 13;
    */
@@ -362,6 +369,20 @@ export type Run = Message<"agent.v1.Run"> & {
    * @generated from field: agent.v1.UICapability ui = 14;
    */
   ui?: UICapability;
+
+  /**
+   * 本轮最后一次进入确认或结束状态的时间，Unix 毫秒，旧记录缺省。
+   *
+   * @generated from field: int64 replied_at = 15;
+   */
+  repliedAt: bigint;
+
+  /**
+   * 由工作台直接发起的业务操作，禁止当作普通提问重发。
+   *
+   * @generated from field: bool direct_action = 16;
+   */
+  directAction: boolean;
 };
 
 /**
@@ -572,6 +593,76 @@ export const CreateSessionResponseSchema: GenMessage<CreateSessionResponse> = /*
   messageDesc(file_agent_v1_agent, 11);
 
 /**
+ * UpdateSession 修改本人会话，标题与删除标记二选一。
+ *
+ * @generated from message agent.v1.UpdateSessionRequest
+ */
+export type UpdateSessionRequest = Message<"agent.v1.UpdateSessionRequest"> & {
+  /**
+   * 本人会话编号。
+   *
+   * @generated from field: string session_id = 1;
+   */
+  sessionId: string;
+
+  /**
+   * 新标题，最多 128 个字符。
+   *
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * 软删除，保留历史审计数据。
+   *
+   * @generated from field: bool deleted = 3;
+   */
+  deleted: boolean;
+
+  /**
+   * 操作时看到的原标题，标题已变更时返回冲突，需刷新后重试。
+   *
+   * @generated from field: string expected_title = 4;
+   */
+  expectedTitle: string;
+
+  /**
+   * 可选请求关联信息。
+   *
+   * @generated from field: common.v1.BaseParam base_param = 255;
+   */
+  baseParam?: BaseParam;
+};
+
+/**
+ * Describes the message agent.v1.UpdateSessionRequest.
+ * Use `create(UpdateSessionRequestSchema)` to create a new message.
+ */
+export const UpdateSessionRequestSchema: GenMessage<UpdateSessionRequest> = /*@__PURE__*/
+  messageDesc(file_agent_v1_agent, 12);
+
+/**
+ * UpdateSession 结果。
+ *
+ * @generated from message agent.v1.UpdateSessionResponse
+ */
+export type UpdateSessionResponse = Message<"agent.v1.UpdateSessionResponse"> & {
+  /**
+   * 通用响应。
+   *
+   * @generated from field: common.v1.BaseResp base_resp = 255;
+   */
+  baseResp?: BaseResp;
+};
+
+/**
+ * Describes the message agent.v1.UpdateSessionResponse.
+ * Use `create(UpdateSessionResponseSchema)` to create a new message.
+ */
+export const UpdateSessionResponseSchema: GenMessage<UpdateSessionResponse> = /*@__PURE__*/
+  messageDesc(file_agent_v1_agent, 13);
+
+/**
  * ListSessions 入参。
  *
  * @generated from message agent.v1.ListSessionsRequest
@@ -583,6 +674,13 @@ export type ListSessionsRequest = Message<"agent.v1.ListSessionsRequest"> & {
    * @generated from field: int64 before = 1;
    */
   before: bigint;
+
+  /**
+   * 会话标题包含的文本。
+   *
+   * @generated from field: string keyword = 2;
+   */
+  keyword: string;
 
   /**
    * 可选请求关联信息。
@@ -597,7 +695,7 @@ export type ListSessionsRequest = Message<"agent.v1.ListSessionsRequest"> & {
  * Use `create(ListSessionsRequestSchema)` to create a new message.
  */
 export const ListSessionsRequestSchema: GenMessage<ListSessionsRequest> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 12);
+  messageDesc(file_agent_v1_agent, 14);
 
 /**
  * ListSessions 结果。
@@ -632,7 +730,7 @@ export type ListSessionsResponse = Message<"agent.v1.ListSessionsResponse"> & {
  * Use `create(ListSessionsResponseSchema)` to create a new message.
  */
 export const ListSessionsResponseSchema: GenMessage<ListSessionsResponse> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 13);
+  messageDesc(file_agent_v1_agent, 15);
 
 /**
  * GetSession 入参。
@@ -655,6 +753,13 @@ export type GetSessionRequest = Message<"agent.v1.GetSessionRequest"> & {
   before: bigint;
 
   /**
+   * 指定运行所在的分支，默认返回最近提交的分支。
+   *
+   * @generated from field: string branch_run_id = 3;
+   */
+  branchRunId: string;
+
+  /**
    * 可选请求关联信息。
    *
    * @generated from field: common.v1.BaseParam base_param = 255;
@@ -667,7 +772,42 @@ export type GetSessionRequest = Message<"agent.v1.GetSessionRequest"> & {
  * Use `create(GetSessionRequestSchema)` to create a new message.
  */
 export const GetSessionRequestSchema: GenMessage<GetSessionRequest> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 14);
+  messageDesc(file_agent_v1_agent, 16);
+
+/**
+ * 同一节点的可选版本，仅返回本人会话内的运行编号，按创建顺序排列。
+ *
+ * @generated from message agent.v1.TurnVersions
+ */
+export type TurnVersions = Message<"agent.v1.TurnVersions"> & {
+  /**
+   * 当前消息对应的运行。
+   *
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+
+  /**
+   * 同一父回复下的提问版本，当前版本使用当前运行编号。
+   *
+   * @generated from field: repeated string questions = 2;
+   */
+  questions: string[];
+
+  /**
+   * 同一提问对应的回答版本。
+   *
+   * @generated from field: repeated string answers = 3;
+   */
+  answers: string[];
+};
+
+/**
+ * Describes the message agent.v1.TurnVersions.
+ * Use `create(TurnVersionsSchema)` to create a new message.
+ */
+export const TurnVersionsSchema: GenMessage<TurnVersions> = /*@__PURE__*/
+  messageDesc(file_agent_v1_agent, 17);
 
 /**
  * GetSession 结果。
@@ -683,7 +823,7 @@ export type GetSessionResponse = Message<"agent.v1.GetSessionResponse"> & {
   item?: Conversation;
 
   /**
-   * 本页运行，按提交时间正序排列。
+   * 当前分支本页运行，按提交时间倒序排列。
    *
    * @generated from field: repeated agent.v1.Run runs = 2;
    */
@@ -695,6 +835,13 @@ export type GetSessionResponse = Message<"agent.v1.GetSessionResponse"> & {
    * @generated from field: int64 next = 3;
    */
   next: bigint;
+
+  /**
+   * 本页存在多个版本的轮次。
+   *
+   * @generated from field: repeated agent.v1.TurnVersions versions = 4;
+   */
+  versions: TurnVersions[];
 
   /**
    * 公共业务结果及请求关联信息。
@@ -709,7 +856,7 @@ export type GetSessionResponse = Message<"agent.v1.GetSessionResponse"> & {
  * Use `create(GetSessionResponseSchema)` to create a new message.
  */
 export const GetSessionResponseSchema: GenMessage<GetSessionResponse> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 15);
+  messageDesc(file_agent_v1_agent, 18);
 
 /**
  * CreateRun 入参。
@@ -753,6 +900,27 @@ export type CreateRunRequest = Message<"agent.v1.CreateRunRequest"> & {
   ui?: UICapability;
 
   /**
+   * 沿当前分支继续时的末轮编号。缺省沿最新分支继续。
+   *
+   * @generated from field: string parent_run_id = 6;
+   */
+  parentRunId: string;
+
+  /**
+   * 编辑提问或重新生成的原运行编号，与 parent_run_id 互斥。
+   *
+   * @generated from field: string replace_run_id = 7;
+   */
+  replaceRunId: string;
+
+  /**
+   * 重新生成时必须保持原提问不变，编辑时为 false。
+   *
+   * @generated from field: bool regenerate = 8;
+   */
+  regenerate: boolean;
+
+  /**
    * 可选请求关联信息。
    *
    * @generated from field: common.v1.BaseParam base_param = 255;
@@ -765,7 +933,7 @@ export type CreateRunRequest = Message<"agent.v1.CreateRunRequest"> & {
  * Use `create(CreateRunRequestSchema)` to create a new message.
  */
 export const CreateRunRequestSchema: GenMessage<CreateRunRequest> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 16);
+  messageDesc(file_agent_v1_agent, 19);
 
 /**
  * CreateRun 结果。
@@ -793,7 +961,7 @@ export type CreateRunResponse = Message<"agent.v1.CreateRunResponse"> & {
  * Use `create(CreateRunResponseSchema)` to create a new message.
  */
 export const CreateRunResponseSchema: GenMessage<CreateRunResponse> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 17);
+  messageDesc(file_agent_v1_agent, 20);
 
 /**
  * GetRun 入参。
@@ -821,7 +989,7 @@ export type GetRunRequest = Message<"agent.v1.GetRunRequest"> & {
  * Use `create(GetRunRequestSchema)` to create a new message.
  */
 export const GetRunRequestSchema: GenMessage<GetRunRequest> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 18);
+  messageDesc(file_agent_v1_agent, 21);
 
 /**
  * GetRun 结果。
@@ -849,7 +1017,7 @@ export type GetRunResponse = Message<"agent.v1.GetRunResponse"> & {
  * Use `create(GetRunResponseSchema)` to create a new message.
  */
 export const GetRunResponseSchema: GenMessage<GetRunResponse> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 19);
+  messageDesc(file_agent_v1_agent, 22);
 
 /**
  * StreamEvents 入参。
@@ -884,7 +1052,7 @@ export type StreamEventsRequest = Message<"agent.v1.StreamEventsRequest"> & {
  * Use `create(StreamEventsRequestSchema)` to create a new message.
  */
 export const StreamEventsRequestSchema: GenMessage<StreamEventsRequest> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 20);
+  messageDesc(file_agent_v1_agent, 23);
 
 /**
  * StreamEvents 结果。
@@ -912,7 +1080,7 @@ export type StreamEventsResponse = Message<"agent.v1.StreamEventsResponse"> & {
  * Use `create(StreamEventsResponseSchema)` to create a new message.
  */
 export const StreamEventsResponseSchema: GenMessage<StreamEventsResponse> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 21);
+  messageDesc(file_agent_v1_agent, 24);
 
 /**
  * CancelRun 入参。
@@ -940,7 +1108,7 @@ export type CancelRunRequest = Message<"agent.v1.CancelRunRequest"> & {
  * Use `create(CancelRunRequestSchema)` to create a new message.
  */
 export const CancelRunRequestSchema: GenMessage<CancelRunRequest> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 22);
+  messageDesc(file_agent_v1_agent, 25);
 
 /**
  * CancelRun 结果。
@@ -968,7 +1136,7 @@ export type CancelRunResponse = Message<"agent.v1.CancelRunResponse"> & {
  * Use `create(CancelRunResponseSchema)` to create a new message.
  */
 export const CancelRunResponseSchema: GenMessage<CancelRunResponse> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 23);
+  messageDesc(file_agent_v1_agent, 26);
 
 /**
  * ConfirmRun 入参。
@@ -1017,7 +1185,7 @@ export type ConfirmRunRequest = Message<"agent.v1.ConfirmRunRequest"> & {
  * Use `create(ConfirmRunRequestSchema)` to create a new message.
  */
 export const ConfirmRunRequestSchema: GenMessage<ConfirmRunRequest> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 24);
+  messageDesc(file_agent_v1_agent, 27);
 
 /**
  * ConfirmRun 结果。
@@ -1045,7 +1213,7 @@ export type ConfirmRunResponse = Message<"agent.v1.ConfirmRunResponse"> & {
  * Use `create(ConfirmRunResponseSchema)` to create a new message.
  */
 export const ConfirmRunResponseSchema: GenMessage<ConfirmRunResponse> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 25);
+  messageDesc(file_agent_v1_agent, 28);
 
 /**
  * UploadFile 入参。
@@ -1087,7 +1255,7 @@ export type UploadFileRequest = Message<"agent.v1.UploadFileRequest"> & {
  * Use `create(UploadFileRequestSchema)` to create a new message.
  */
 export const UploadFileRequestSchema: GenMessage<UploadFileRequest> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 26);
+  messageDesc(file_agent_v1_agent, 29);
 
 /**
  * UploadFile 结果。
@@ -1115,7 +1283,7 @@ export type UploadFileResponse = Message<"agent.v1.UploadFileResponse"> & {
  * Use `create(UploadFileResponseSchema)` to create a new message.
  */
 export const UploadFileResponseSchema: GenMessage<UploadFileResponse> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 27);
+  messageDesc(file_agent_v1_agent, 30);
 
 /**
  * DownloadFile 入参。
@@ -1150,7 +1318,7 @@ export type DownloadFileRequest = Message<"agent.v1.DownloadFileRequest"> & {
  * Use `create(DownloadFileRequestSchema)` to create a new message.
  */
 export const DownloadFileRequestSchema: GenMessage<DownloadFileRequest> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 28);
+  messageDesc(file_agent_v1_agent, 31);
 
 /**
  * DownloadFile 结果。
@@ -1185,7 +1353,7 @@ export type DownloadFileResponse = Message<"agent.v1.DownloadFileResponse"> & {
  * Use `create(DownloadFileResponseSchema)` to create a new message.
  */
 export const DownloadFileResponseSchema: GenMessage<DownloadFileResponse> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 29);
+  messageDesc(file_agent_v1_agent, 32);
 
 /**
  * ListEventsRequest 无流式传输的客户端按本地连续游标读取一页事件。
@@ -1220,7 +1388,7 @@ export type ListEventsRequest = Message<"agent.v1.ListEventsRequest"> & {
  * Use `create(ListEventsRequestSchema)` to create a new message.
  */
 export const ListEventsRequestSchema: GenMessage<ListEventsRequest> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 30);
+  messageDesc(file_agent_v1_agent, 33);
 
 /**
  * ListEventsResponse 仅包含完整持久化的事件。
@@ -1248,7 +1416,7 @@ export type ListEventsResponse = Message<"agent.v1.ListEventsResponse"> & {
  * Use `create(ListEventsResponseSchema)` to create a new message.
  */
 export const ListEventsResponseSchema: GenMessage<ListEventsResponse> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 31);
+  messageDesc(file_agent_v1_agent, 34);
 
 /**
  * UICapability 为当前入口选择一份受控组件目录。
@@ -1276,7 +1444,7 @@ export type UICapability = Message<"agent.v1.UICapability"> & {
  * Use `create(UICapabilitySchema)` to create a new message.
  */
 export const UICapabilitySchema: GenMessage<UICapability> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 32);
+  messageDesc(file_agent_v1_agent, 35);
 
 /**
  * UIMessage 只包含一条指令，按运行事件序号依次应用。
@@ -1311,7 +1479,7 @@ export type UIMessage = Message<"agent.v1.UIMessage"> & {
  * Use `create(UIMessageSchema)` to create a new message.
  */
 export const UIMessageSchema: GenMessage<UIMessage> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 33);
+  messageDesc(file_agent_v1_agent, 36);
 
 /**
  * UIAction 是 v0.9 action 在本目录下的强类型投影。
@@ -1360,7 +1528,7 @@ export type UIAction = Message<"agent.v1.UIAction"> & {
  * Use `create(UIActionSchema)` to create a new message.
  */
 export const UIActionSchema: GenMessage<UIAction> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 34);
+  messageDesc(file_agent_v1_agent, 37);
 
 /**
  * UIContext 显式空列表表示清空菜单，与未提供上下文区分。
@@ -1381,7 +1549,7 @@ export type UIContext = Message<"agent.v1.UIContext"> & {
  * Use `create(UIContextSchema)` to create a new message.
  */
 export const UIContextSchema: GenMessage<UIContext> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 35);
+  messageDesc(file_agent_v1_agent, 38);
 
 /**
  * SubmitUIActionRequest 绑定来源运行、界面修订与幂等键。
@@ -1418,6 +1586,13 @@ export type SubmitUIActionRequest = Message<"agent.v1.SubmitUIActionRequest"> & 
   action?: UIAction;
 
   /**
+   * 当前分支末轮，非空时来源卡片必须在该分支上。
+   *
+   * @generated from field: string parent_run_id = 5;
+   */
+  parentRunId: string;
+
+  /**
    * 可选请求关联信息。
    *
    * @generated from field: common.v1.BaseParam base_param = 255;
@@ -1430,7 +1605,7 @@ export type SubmitUIActionRequest = Message<"agent.v1.SubmitUIActionRequest"> & 
  * Use `create(SubmitUIActionRequestSchema)` to create a new message.
  */
 export const SubmitUIActionRequestSchema: GenMessage<SubmitUIActionRequest> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 36);
+  messageDesc(file_agent_v1_agent, 39);
 
 /**
  * SubmitUIActionResponse 返回新运行或同一次提交的既有运行。
@@ -1458,7 +1633,7 @@ export type SubmitUIActionResponse = Message<"agent.v1.SubmitUIActionResponse"> 
  * Use `create(SubmitUIActionResponseSchema)` to create a new message.
  */
 export const SubmitUIActionResponseSchema: GenMessage<SubmitUIActionResponse> = /*@__PURE__*/
-  messageDesc(file_agent_v1_agent, 37);
+  messageDesc(file_agent_v1_agent, 40);
 
 /**
  * 仅开放给通过 API 身份和助手权限校验的账号，内部调用另需项目签名。
@@ -1495,6 +1670,16 @@ export const AgentService: GenService<{
     methodKind: "unary";
     input: typeof CreateSessionRequestSchema;
     output: typeof CreateSessionResponseSchema;
+  },
+  /**
+   * UpdateSession 仅允许本人重命名或软删除会话，尚有未结束任务时禁止删除。
+   *
+   * @generated from rpc agent.v1.AgentService.UpdateSession
+   */
+  updateSession: {
+    methodKind: "unary";
+    input: typeof UpdateSessionRequestSchema;
+    output: typeof UpdateSessionResponseSchema;
   },
   /**
    * ListSessions 分页读取本人会话。

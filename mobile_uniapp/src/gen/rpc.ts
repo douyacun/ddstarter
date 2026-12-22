@@ -11,6 +11,7 @@ export type CommonBaseResp = {
 export type AgentAssistant = {
   name?: string;
   description?: string;
+  skillActions?: string[];
 };
 export type AgentConversation = {
   sessionId?: string;
@@ -58,6 +59,8 @@ export type AgentRun = {
   files?: AgentFileRef[];
   createdAt?: string;
   ui?: AgentUICapability;
+  repliedAt?: string;
+  directAction?: boolean;
 };
 export type AgentRunEvent = {
   runId?: string;
@@ -86,8 +89,19 @@ export type AgentCreateSessionResponse = {
   item?: AgentConversation;
   baseResp?: CommonBaseResp;
 };
+export type AgentUpdateSessionRequest = {
+  sessionId?: string;
+  title?: string;
+  deleted?: boolean;
+  expectedTitle?: string;
+  baseParam?: CommonBaseParam;
+};
+export type AgentUpdateSessionResponse = {
+  baseResp?: CommonBaseResp;
+};
 export type AgentListSessionsRequest = {
   before?: string;
+  keyword?: string;
   baseParam?: CommonBaseParam;
 };
 export type AgentListSessionsResponse = {
@@ -98,12 +112,19 @@ export type AgentListSessionsResponse = {
 export type AgentGetSessionRequest = {
   sessionId?: string;
   before?: string;
+  branchRunId?: string;
   baseParam?: CommonBaseParam;
+};
+export type AgentTurnVersions = {
+  runId?: string;
+  questions?: string[];
+  answers?: string[];
 };
 export type AgentGetSessionResponse = {
   item?: AgentConversation;
   runs?: AgentRun[];
   next?: string;
+  versions?: AgentTurnVersions[];
   baseResp?: CommonBaseResp;
 };
 export type AgentCreateRunRequest = {
@@ -112,6 +133,9 @@ export type AgentCreateRunRequest = {
   prompt?: string;
   fileIds?: string[];
   ui?: AgentUICapability;
+  parentRunId?: string;
+  replaceRunId?: string;
+  regenerate?: boolean;
   baseParam?: CommonBaseParam;
 };
 export type AgentCreateRunResponse = {
@@ -207,6 +231,7 @@ export type AgentSubmitUIActionRequest = {
   revision?: string;
   requestId?: string;
   action?: AgentUIAction;
+  parentRunId?: string;
   baseParam?: CommonBaseParam;
 };
 export type AgentSubmitUIActionResponse = {
@@ -320,6 +345,7 @@ export interface Calls {
   'agent.v1.AgentService/ListEvents': [AgentListEventsRequest, AgentListEventsResponse];
   'agent.v1.AgentService/ListAgents': [AgentListAgentsRequest, AgentListAgentsResponse];
   'agent.v1.AgentService/CreateSession': [AgentCreateSessionRequest, AgentCreateSessionResponse];
+  'agent.v1.AgentService/UpdateSession': [AgentUpdateSessionRequest, AgentUpdateSessionResponse];
   'agent.v1.AgentService/ListSessions': [AgentListSessionsRequest, AgentListSessionsResponse];
   'agent.v1.AgentService/GetSession': [AgentGetSessionRequest, AgentGetSessionResponse];
   'agent.v1.AgentService/CreateRun': [AgentCreateRunRequest, AgentCreateRunResponse];

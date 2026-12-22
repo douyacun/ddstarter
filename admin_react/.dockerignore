@@ -8,6 +8,7 @@ src/.umi*/
 **/.env*
 **/.npmrc
 !config/
+!tests/check-i18n.cjs
 !public/
 !types/
 !nginx.conf

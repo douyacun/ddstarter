@@ -1,0 +1,20 @@
+export default {
+  "cards.empty": "无",
+  "cards.more": "另有 {count} 项",
+  "cards.summary": "{name} · 已授权 {count} 项菜单",
+  "cards.role": "{name} · 角色 #{id}",
+  "cards.granted": "已授权 {count} 项",
+  "cards.adjust": "调整菜单范围",
+  "cards.none": "暂无可编辑的菜单。",
+  "cards.add": "草稿新增",
+  "cards.create": "生成变更草案",
+  "cards.limit": "最多选择 200 项",
+  "cards.reload": "重新查询",
+  "cards.diff": "菜单变更草案 · 新增 {added} 项，移除 {removed} 项",
+  "cards.draft": "菜单变更草案",
+  "cards.review": "核对变更",
+  "cards.error": "卡片无法显示，请查看对话文本",
+  "cards.chat": "定位到对话",
+  "cards.workspace": "定位到工作台",
+  "cards.open": "在工作台打开"
+};

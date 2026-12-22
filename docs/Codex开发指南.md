@@ -11,6 +11,18 @@ B20 由 CLI 生成与所选端匹配的开发指南，业务代码由 Codex 根�
 
 本地创建用 `--source` 指向更新后的模板目录。已有项目不会自动改写指南，旧项目可手动补充反哺入口。独立工作区没有该 Skill 时，项目自身的开发和验证照常进行。
 
+## 大屏与手机界面
+
+下列 Skill 由 DDStarter 模板维护，CLI 按所选应用复制到项目根目录的 `.agents/skills/`。生成后由各项目独立维护，无需在上级工作区重复安装。
+
+选择 API 或管理后台时，CLI 同步交付 [i18n](../.agents/skills/i18n/SKILL.md)。API 的公开错误由 `api_go/internal/i18n` 维护，运行 `go test ./internal/...` 校验。客户端通过 `Accept-Language` 指定偏好，默认简体中文。调用方根据 Connect 状态和 `X-Error-Code` 处理错误，提示仅用于展示。菜单按完整编码显示译名，编辑和保存使用原始名称。
+
+修改界面时同时维护简体中文和英文，在 admin_react 运行 `pnpm i18n:check`。测试和构建也会自动检查词条、占位符、路由引用与中文硬编码。动态文案、输入保留和长英文布局需在大屏及手机手动验证。聊天与卡片词条随 Agent 分发。
+
+选择管理后台或网站时，CLI 随项目交付 [responsive-ui](../.agents/skills/responsive-ui/SKILL.md)。项目根和对应模块的 AGENTS.md 要求界面开发前读取该 Skill。它约束 Codex 开发流程，不参与业务助手运行。纯 API 项目不带此 Skill。
+
+例如让 Codex「按 $responsive-ui 改造用户列表，验证大屏和手机上的筛选、行详情及删除取消」。后台复用 `src/pages/system/MobileTable.tsx` 的搜索、操作和详情，桌面保留原表格。后台默认在 768px 切换布局，验证 767px 和 768px 两侧。已有项目需同步 Skill 与指南，界面代码按差异合并。
+
 ## 使用本地分层模板
 
 [CLI 和模板 1.5.0](releases/1.5.0/README.md) 默认提供分层指南。已发布的 [1.4.1](releases/1.4.1/README.md) 仍生成单文件指南。以下命令从 DDStarter 仓库根运行，仅改变当前终端的搜索路径。

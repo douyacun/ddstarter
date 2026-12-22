@@ -57,3 +57,9 @@ if (typeof window !== 'undefined') {
     },
   });
 }
+
+// Node 单测只加载语言包，避免加载后台布局和浏览器插件。
+if (typeof window === 'undefined') {
+  const messages = jest.requireActual('../src/locales/zh-CN').default;
+  jest.setMock('@/i18n', { msg: (id) => messages[id] });
+}

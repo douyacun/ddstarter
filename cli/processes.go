@@ -26,6 +26,10 @@ func (t tagged) Write(p []byte) (int, error) {
 
 // tasks 开发时避免多个 App 编译器同时写同一路径。正式构建按平台串行保存产物。
 func tasks(cmd string, c config, o options) ([]task, error) {
+	start := cmd == "start"
+	if start {
+		cmd = "dev"
+	}
 	chosen := c.Targets
 	ps := c.Platforms
 	if o.targets != "" {
@@ -56,8 +60,8 @@ func tasks(cmd string, c config, o options) ([]task, error) {
 				continue
 			}
 			if cmd == "dev" {
-				// 保持无参数开发不依赖模型凭据，显式选择时才启动助手。
-				if o.targets != "" {
+				// start 联启本地 API 和助手，dev 保留显式指定方式。
+				if o.targets != "" || start && has(c, "api") {
 					put(t, "go run .")
 				}
 			} else {
@@ -143,11 +147,8 @@ func processes(cmd string, o options, r *result) error {
 		return e
 	}
 	start := cmd == "start"
-	if start {
-		cmd = "dev"
-		if o.platforms == "" && len(c.Platforms) > 1 && (o.targets == "" || slices.Contains(strings.Split(o.targets, ","), "mobile")) {
-			o.platforms = c.Platforms[0]
-		}
+	if start && o.platforms == "" && len(c.Platforms) > 1 && (o.targets == "" || slices.Contains(strings.Split(o.targets, ","), "mobile")) {
+		o.platforms = c.Platforms[0]
 	}
 	jobs, e := tasks(cmd, c, o)
 	if e != nil {
@@ -156,6 +157,23 @@ func processes(cmd string, o options, r *result) error {
 	if start && slices.ContainsFunc(jobs, func(j task) bool { return j.label == "api" }) {
 		if e = prepareLocalAPI(c, o, r); e != nil {
 			return e
+		}
+	}
+	var agent *localAgent
+	if start && has(c, "api") && slices.ContainsFunc(jobs, func(j task) bool { return j.label == "agent" }) {
+		env, err := prepareAgent(c, o.dry, r)
+		if err != nil {
+			return err
+		}
+		agent = &env
+		if env.engine == nil {
+			jobs = slices.DeleteFunc(jobs, func(j task) bool { return j.label == "agent" })
+			if len(jobs) == 0 {
+				return invalid("请先设置 DEEPSEEK_API_KEY")
+			}
+			if !o.dry && !o.machine {
+				fmt.Fprintln(os.Stderr, r.Changes[len(r.Changes)-1])
+			}
 		}
 	}
 	for _, j := range jobs {
@@ -167,8 +185,8 @@ func processes(cmd string, o options, r *result) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if cmd == "dev" {
-		err := supervise(ctx, jobs)
+	if cmd == "dev" || start {
+		err := superviseWithAgent(ctx, jobs, agent)
 		if ctx.Err() != nil {
 			r.Message = "已停止本次开发进程"
 			return nil
@@ -194,6 +212,10 @@ func processes(cmd string, o options, r *result) error {
 
 // supervise 任一端退出或收到中断时只回收本次命令组。等待子进程收尾并限制管道等待时间。
 func supervise(ctx context.Context, jobs []task) error {
+	return superviseWithAgent(ctx, jobs, nil)
+}
+
+func superviseWithAgent(ctx context.Context, jobs []task, agent *localAgent) error {
 	done := make(chan error, len(jobs))
 	var started []*exec.Cmd
 	defer func() {
@@ -216,13 +238,26 @@ func supervise(ctx context.Context, jobs []task) error {
 	for _, j := range jobs {
 		p := exec.Command(j.args[0], j.args[1:]...)
 		p.Dir = j.dir
+		if agent != nil || j.args[0] == "pnpm" {
+			p.Env = localProcessEnv()
+		}
+		if agent != nil {
+			switch j.label {
+			case "api":
+				p.Env = append(p.Env, agent.api...)
+			case "agent":
+				p.Env = append(p.Env, agent.engine...)
+			}
+		}
 		if j.label == "api" && j.args[1] == "run" {
 			if err := injectSharedRedis(p); err != nil {
 				return err
 			}
 		}
 		if j.label == "agent" && j.args[1] == "run" {
-			p.Env = os.Environ()
+			if p.Env == nil {
+				p.Env = os.Environ()
+			}
 			if os.Getenv("AGENT_CONFIG") == "" {
 				p.Env = append(p.Env, "AGENT_CONFIG=config/config.yaml")
 			}

@@ -66,9 +66,15 @@ var rpcManifest string
 var rpcGuide string
 
 //go:embed snapshots/2.1.0/files.txt
-var currentManifest string
+var startManifest string
 
 //go:embed snapshots/2.1.0/project.md.tmpl
+var startSnapshotGuide string
+
+//go:embed snapshots/2.2.0/files.txt
+var currentManifest string
+
+//go:embed snapshots/2.2.0/project.md.tmpl
 var currentGuide string
 
 // templateInputs 仅对摘要匹配的正式归档选用发行清单，本地源码和开发包使用当前清单。
@@ -78,6 +84,9 @@ func templateInputs(sha string) (string, string) {
 	}
 	if sha == officialSHA {
 		return currentManifest, currentGuide
+	}
+	if sha == startSHA {
+		return startManifest, startSnapshotGuide
 	}
 	if sha == rpcSHA {
 		return rpcManifest, rpcGuide
@@ -224,6 +233,30 @@ func render(path string, b []byte, c config) ([]byte, error) {
 			head += "  # 独立的会员入口" + member
 		}
 		b = []byte(head)
+	case "admin_react/src/locales/en-US.ts", "admin_react/src/locales/zh-CN.ts":
+		// 只裁剪带助手语言包的模板，保留旧归档原有入口。
+		if !has(c, "agent") && bytes.Contains(b, []byte("...chat,")) {
+			lang := strings.TrimSuffix(filepath.Base(path), ".ts")
+			for _, group := range []string{"chat", "cards"} {
+				for _, line := range []string{"import " + group + " from './" + lang + "/" + group + "';\n", "  ..." + group + ",\n"} {
+					if err := replace(line, ""); err != nil {
+						return nil, err
+					}
+				}
+			}
+		}
+	case "admin_react/src/app.tsx":
+		// 旧版布局没有助手引用。未选助手时同步裁剪导入和布局调用。
+		if !has(c, "agent") && bytes.Contains(b, []byte("useAssistantLayout")) {
+			for _, line := range []string{
+				"import { useAssistantLayout } from './pages/Assistant/Navigation';\n",
+				"    ...useAssistantLayout(initialState?.currentUser),\n",
+			} {
+				if err := replace(line, ""); err != nil {
+					return nil, err
+				}
+			}
+		}
 	case "admin_react/config/routes.ts":
 		// 增补 Agent 时由 planAdd 核对原始路由，遇到业务修改先报告冲突。
 		if c.Archive != legacySHA && !has(c, "agent") {
@@ -233,6 +266,12 @@ func render(path string, b []byte, c config) ([]byte, error) {
 				return nil, invalid("助手路由缺失或重复 " + path)
 			}
 			b = route.ReplaceAll(b, nil)
+			// 未选助手时即使外部 API 授予了对话权限，首页也只能进入工作台。
+			if bytes.Contains(b, []byte("./Assistant/Home")) {
+				if err := replace("    layout: false,\n    hideInMenu: true,\n    component: './Assistant/Home',", "    redirect: '/welcome',"); err != nil {
+					return nil, err
+				}
+			}
 		}
 	case "admin_react/config/proxy.ts":
 		if c.APIURL != "" {
@@ -362,10 +401,22 @@ func prepare(root string, c *config) (files, error) {
 		}
 	}
 	if agentSource(*c) {
+		if has(*c, "api") {
+			guide += "\n本地开发在终端导出 DEEPSEEK_API_KEY 后执行 ddstarter start，API 和助手自动联启。未提供模型密钥时跳过助手进程。"
+			if c.Deploy != "none" {
+				guide += "默认启动独立 agent-db（127.0.0.1:13307），仅首次为空库建表。"
+			} else {
+				guide += "请先导入 agent_go/scripts/init.sql 并设置 AGENT_DSN。"
+			}
+			guide += "请勿提交 .env.agent、deploy/.env 或模型密钥。\n"
+		}
 		guide += "\n助手源码在 agent_go，使用 Go 1.26.10 或更高版本。按 [助手说明](agent_go/AGENTS.md) 配置后执行 ddstarter dev --targets agent。独立验证和构建使用 ddstarter verify --targets agent 与 ddstarter build --targets agent。\n"
 		if c.Deploy != "none" {
 			guide += "\n配置独立环境后执行 docker compose -f deploy/agent.compose.yml up -d --build。独立编排与整套部署二选一。\n"
 		}
+	}
+	if has(*c, "agent") && has(*c, "admin") && f["admin_react/src/pages/Assistant/Navigation.tsx"] != nil {
+		guide += "\n后台助手在 /assistant，业务菜单下方可新建、搜索、重命名和删除对话。悬停提问可编辑并重新发送，普通回复可重新生成。用左右箭头切换版本，后续消息跟随当前分支。工具和审批不会随切换重放。\n"
 	}
 	if has(*c, "member") && has(*c, "api") {
 		guide += "\n服务端设置 DDSTARTER_MEMBER_ENABLED=1 开启会员。会员助手另需 DDSTARTER_MEMBER_AI=1、配置独立引擎并授权账号。会员文本工作台另设 DDSTARTER_MEMBER_A2UI=1。\n"
@@ -408,7 +459,7 @@ func publish(c config, f files) error {
 			return e
 		}
 	}
-	if e = check(tmp, c); e != nil {
+	if e = checkGenerated(tmp, c); e != nil {
 		return e
 	}
 	if e = repositories(tmp, c); e != nil {
@@ -420,15 +471,80 @@ func publish(c config, f files) error {
 	return os.Rename(tmp, c.Project.ID)
 }
 
-// 只核对项目结构及受管理字段，允许业务源码在生成后独立演进。
+// checkGenerated 仅在创建时按模板清单验收文件和 Go 导入，成功后才发布项目目录。
+func checkGenerated(root string, c config) error {
+	for _, p := range selected(c) {
+		if _, err := read(root, p); err != nil {
+			return err
+		}
+	}
+	if err := check(root, c); err != nil {
+		return err
+	}
+	return checkGoImports(root, c)
+}
+
+// checkGoImports 仅在创建和显式 check 时扫描当前模块，改名或新增的 Go 文件也要检查。
+func checkGoImports(root string, c config) error {
+	for _, target := range c.Targets {
+		dir := appDir(c, target)
+		if dir != "api_go" && dir != "agent_go" {
+			continue
+		}
+		err := fs.WalkDir(os.DirFS(root), dir, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if entry.IsDir() {
+				if strings.HasPrefix(entry.Name(), ".") || entry.Name() == "vendor" || entry.Name() == "swagger-ui" {
+					return fs.SkipDir
+				}
+				return nil
+			}
+			if !strings.HasSuffix(path, ".go") {
+				return nil
+			}
+			data, err := read(root, path)
+			if err != nil {
+				return err
+			}
+			next, err := imports(path, data, c.Project.Module+"/"+dir)
+			if err != nil {
+				return err
+			}
+			if !bytes.Equal(data, next) {
+				return invalid("残留模板导入 " + path)
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// check 只检查已有项目的结构和受管配置，业务源码及资源可独立于模板演进。
 func check(root string, c config) error {
 	if _, err := hex.DecodeString(c.Template.Digest); err != nil || len(c.Template.Digest) != 64 {
 		return invalid("缺少模板摘要")
 	}
-	for _, p := range selected(c) {
-		if strings.HasPrefix(p, "api_go/swagger-ui/") {
-			continue
+	var required []string
+	for _, target := range c.Targets {
+		switch dir := appDir(c, target); dir {
+		case "api_go", "agent_go":
+			required = append(required, dir+"/go.mod")
+		case "admin_react":
+			required = append(required, dir+"/package.json")
+		case "web_nextjs":
+			required = append(required, dir+"/package.json", dir+"/project.json")
+		case "mobile_uniapp":
+			required = append(required, dir+"/package.json", dir+"/src/project.json")
+		case "desktop_tauri":
+			required = append(required, dir+"/package.json", dir+"/project.json", dir+"/src-tauri/Cargo.toml")
 		}
+	}
+	for _, p := range required {
 		b, e := read(root, p)
 		if e != nil {
 			return e
@@ -451,17 +567,6 @@ func check(root string, c config) error {
 			var pkg struct{ Name string }
 			if json.Unmarshal(b, &pkg) != nil || pkg.Name != c.Project.ID+"-admin" {
 				return invalid("后台包名不匹配")
-			}
-		default:
-			if strings.HasSuffix(p, ".go") {
-				dir, _, _ := strings.Cut(p, "/")
-				next, e := imports(p, b, c.Project.Module+"/"+dir)
-				if e != nil {
-					return e
-				}
-				if !bytes.Equal(b, next) {
-					return invalid("残留模板导入 " + p)
-				}
 			}
 		}
 	}

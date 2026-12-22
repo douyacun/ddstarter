@@ -25,6 +25,7 @@ export async function call<K extends keyof Calls>(
     header: {
       'content-type': 'application/json',
       'Connect-Protocol-Version': '1',
+      'Accept-Language': uni.getLocale(),
       ...(token ? { Authorization: 'Bearer ' + token } : {}),
     },
   });

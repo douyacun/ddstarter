@@ -1,4 +1,4 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { backend } from '@/lib/backend';
 import Desk from '@/components/desk';
 export const dynamic = 'force-dynamic';
@@ -9,7 +9,11 @@ export default async function Page() {
   const res = token
     ? await fetch(backend() + '/api/member.v1.MemberService/GetProfile', {
         method: 'POST',
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+          'Accept-Language': (await headers()).get('accept-language') || 'zh-CN',
+        },
         body: '{}',
         cache: 'no-store',
         redirect: 'error',

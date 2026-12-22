@@ -14,19 +14,21 @@ export default function access(state?: {
   const showMenus = visible("menu");
   const showRoles = visible("role");
   const showUsers = visible("user");
-  const showAssistant = !!state?.currentUser?.permissions?.includes(
-    "agent.assistant.use"
-  );
+  const permissions = state?.currentUser?.permissions;
+  const canUseAssistant = !!permissions?.includes("agent.assistant.use");
+  const showAssistant = canUseAssistant || !!permissions?.includes("agent.assistant.setup");
   const extra = {
     showLogins: visible("logins"),
     showAudits: visible("audits"),
     showSessions: visible("sessions"),
-    showMembers: visible("members"),
     showSettings: visible("settings"),
-    showDictionary: visible("dictionary"),
   };
   return {
     ...extra,
+    // 合并菜单只控制路由可见性，各标签仍按原权限独立加载。
+    showUserPage: showUsers || extra.showSessions,
+    showAuditPage: extra.showAudits || extra.showLogins,
+    canUseAssistant,
     showAssistant,
     showMenus,
     showRoles,

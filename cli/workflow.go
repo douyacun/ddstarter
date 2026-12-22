@@ -27,11 +27,15 @@ func projectGuide(source []byte, c config) ([]byte, error) {
 	for _, section := range strings.Split(common, "\n## ") {
 		title, _, _ := strings.Cut(section, "\n")
 		switch title {
-		case "管理端验证":
+		case "大屏与手机界面（强制）":
+			if !admin && !has(c, "web") {
+				continue
+			}
+		case "管理端验证", "后台中英文（强制）":
 			if !admin {
 				continue
 			}
-		case "数据库设计与迁移", "按改动范围验证":
+		case "数据库设计与迁移", "按改动范围验证", "API 中英文（强制）":
 			if !api {
 				continue
 			}

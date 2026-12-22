@@ -9,6 +9,8 @@ message Assistant {
   string name = 1;
   // 公开说明。
   string description = 2;
+  // 当前入口与用户可用的技能操作标识，空列表表示无快捷操作。执行时仍须鉴权。
+  repeated string skill_actions = 3;
 }
 
 // 会话索引。
@@ -53,7 +55,7 @@ message ToolStatus {
   string id = 1;
   // 工具名。
   string name = 2;
-  // started、completed 或 failed。
+  // running、completed、failed 或 interrupted。
   string state = 3;
   // 调用耗时，毫秒。
   int64 elapsed_ms = 4;
@@ -99,10 +101,14 @@ message Run {
   repeated Usage usage = 11;
   // 已核验的文件引用。
   repeated FileRef files = 12;
-  // 提交时刻，Unix 毫秒。
+  // 当前提问版本的发送时刻，Unix 毫秒。重新生成回答保留原提问时刻。
   int64 created_at = 13;
   // 已协商的界面能力，缺省沿用文本。
   UICapability ui = 14;
+  // 本轮最后一次进入确认或结束状态的时间，Unix 毫秒，旧记录缺省。
+  int64 replied_at = 15;
+  // 由工作台直接发起的业务操作，禁止当作普通提问重发。
+  bool direct_action = 16;
 }
 
 // 重放和实时订阅共用事件格式。
@@ -161,10 +167,32 @@ message CreateSessionResponse {
   common.v1.BaseResp base_resp = 255;
 }
 
+// UpdateSession 修改本人会话，标题与删除标记二选一。
+message UpdateSessionRequest {
+  // 本人会话编号。
+  string session_id = 1;
+  // 新标题，最多 128 个字符。
+  string title = 2;
+  // 软删除，保留历史审计数据。
+  bool deleted = 3;
+  // 操作时看到的原标题，标题已变更时返回冲突，需刷新后重试。
+  string expected_title = 4;
+  // 可选请求关联信息。
+  common.v1.BaseParam base_param = 255;
+}
+
+// UpdateSession 结果。
+message UpdateSessionResponse {
+  // 通用响应。
+  common.v1.BaseResp base_resp = 255;
+}
+
 // ListSessions 入参。
 message ListSessionsRequest {
   // 上一页返回的游标，首屏为零。
   int64 before = 1;
+  // 会话标题包含的文本。
+  string keyword = 2;
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -185,18 +213,32 @@ message GetSessionRequest {
   string session_id = 1;
   // 上一页游标，零读取最新一页。
   int64 before = 2;
+  // 指定运行所在的分支，默认返回最近提交的分支。
+  string branch_run_id = 3;
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
+}
+
+// 同一节点的可选版本，仅返回本人会话内的运行编号，按创建顺序排列。
+message TurnVersions {
+  // 当前消息对应的运行。
+  string run_id = 1;
+  // 同一父回复下的提问版本，当前版本使用当前运行编号。
+  repeated string questions = 2;
+  // 同一提问对应的回答版本。
+  repeated string answers = 3;
 }
 
 // GetSession 结果。
 message GetSessionResponse {
   // 会话信息。
   Conversation item = 1;
-  // 本页运行，按提交时间正序排列。
+  // 当前分支本页运行，按提交时间倒序排列。
   repeated Run runs = 2;
   // 更早一页的游标，零表示结束。
   int64 next = 3;
+  // 本页存在多个版本的轮次。
+  repeated TurnVersions versions = 4;
   // 公共业务结果及请求关联信息。
   common.v1.BaseResp base_resp = 255;
 }
@@ -213,6 +255,12 @@ message CreateRunRequest {
   repeated string file_ids = 4;
   // 客户端声明的可选能力，不授予业务权限。
   UICapability ui = 5;
+  // 沿当前分支继续时的末轮编号。缺省沿最新分支继续。
+  string parent_run_id = 6;
+  // 编辑提问或重新生成的原运行编号，与 parent_run_id 互斥。
+  string replace_run_id = 7;
+  // 重新生成时必须保持原提问不变，编辑时为 false。
+  bool regenerate = 8;
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -345,6 +393,8 @@ service AgentService {
   rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
   // CreateSession 按请求键创建本人会话。
   rpc CreateSession(CreateSessionRequest) returns (CreateSessionResponse);
+  // UpdateSession 仅允许本人重命名或软删除会话，尚有未结束任务时禁止删除。
+  rpc UpdateSession(UpdateSessionRequest) returns (UpdateSessionResponse);
   // ListSessions 分页读取本人会话。
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
   // GetSession 读取本人会话的运行历史。
@@ -433,6 +483,8 @@ message SubmitUIActionRequest {
   string request_id = 3;
   // 已解析的交互事件。
   UIAction action = 4;
+  // 当前分支末轮，非空时来源卡片必须在该分支上。
+  string parent_run_id = 5;
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }

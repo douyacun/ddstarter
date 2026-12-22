@@ -1,8 +1,10 @@
+import { msg } from '@/i18n';
+import {useAppearance} from '@/components/RightContent/Appearance';
 import {UserOutlined} from '@ant-design/icons';
 import type {Settings as LayoutSettings} from '@ant-design/pro-components';
 import type {RunTimeLayoutConfig} from '@umijs/max';
-import { getToken } from '@/utils/auth';
-import {history, Link} from '@umijs/max';
+import { getToken, loginURL } from '@/utils/auth';
+import {history} from '@umijs/max';
 import React from 'react';
 import {
   AvatarDropdown,
@@ -12,8 +14,8 @@ import defaultSettings from '../config/defaultSettings';
 import {getFlatMenus, MenuDataItem, transformRoute} from "@umijs/route-utils";
 import {fetchCurrentMenus, getCurrentUser} from "@/services/system/login";
 import routes from "../config/routes";
-import {createStyles} from "antd-style";
-import {Avatar} from "antd";
+import {Avatar, Grid} from "antd";
+import { useAssistantLayout } from './pages/Assistant/Navigation';
 
 const loginPath = '/user/login';
 
@@ -82,7 +84,7 @@ export async function getInitialState(): Promise<InitialStateProps> {
       return {currentUser, flatMenus};
 
     } catch (error) {
-      history.push(loginPath);
+      history.replace(loginURL(window.location));
     }
     return {};
   };
@@ -122,31 +124,14 @@ export async function getInitialState(): Promise<InitialStateProps> {
 }
 
 
-const useStyles = createStyles(({token}) => {
-  return {
-    avatar: {
-      display: 'flex',
-      height: '48px',
-      marginLeft: 'auto',
-      overflow: 'hidden',
-      alignItems: 'center',
-      padding: '0 8px',
-      cursor: 'pointer',
-      borderRadius: token.borderRadius,
-      '&:hover': {
-        backgroundColor: token.colorBgTextHover,
-      },
-    },
-  };
-});
-
 // ProLayout 支持的api https://procomponents.ant.design/components/layout
 export const layout: RunTimeLayoutConfig = ({
                                               initialState,
                                               setInitialState,
                                             }) => {
 
-  const {styles} = useStyles();
+  const compactHeader = Grid.useBreakpoint().md === false;
+  const appearance = useAppearance();
   // 撤权后只刷新账号和菜单，避免迟到请求覆盖新账号，也不重放业务写入。
   React.useEffect(() => {
     let generation = 0;
@@ -173,18 +158,6 @@ export const layout: RunTimeLayoutConfig = ({
   }, [initialState?.fetchInitData, setInitialState]);
 
   return {
-    avatarProps: {
-      title: <div className={styles.avatar}>
-        <Avatar
-          size="small"
-          style={{backgroundColor: '#ffbf00', marginRight: 8}}
-          icon={<UserOutlined/>}/>
-        <AvatarName/>
-      </div>,
-      render: (_, avatarChildren) => {
-        return <AvatarDropdown menu={true}>{avatarChildren}</AvatarDropdown>;
-      },
-    },
     waterMarkProps: {
       content: initialState?.currentUser?.name,
     },
@@ -192,10 +165,29 @@ export const layout: RunTimeLayoutConfig = ({
       const {location} = history;
       // 如果没有登录，重定向到 login
       if (!initialState?.currentUser && location.pathname !== loginPath) {
-        history.push(loginPath);
+        history.replace(loginURL(window.location));
       }
     },
     menuHeaderRender: undefined,
+    menuProps: { inlineIndent: 14 },
     ...initialState?.settings,
+    ...(compactHeader && { token: { header: { heightLayoutHeader: 44 } } }),
+    navTheme: appearance.dark ? 'realDark' : 'light',
+    headerContentRender: (props, dom) => props.isMobile ? <span className="mobile-brand">{defaultSettings.title}</span> : dom,
+    menuFooterRender: props => {
+      const compact = props?.collapsed && !props.isMobile;
+      return (
+        <div className="account-bar" data-compact={!!compact}>
+          <AvatarDropdown menu preferences={compact ? appearance.buttons : undefined}>
+            <button type="button" className="account-trigger" aria-label={msg('common.accountMenu')}>
+              <Avatar size={24} style={{backgroundColor: 'var(--ant-color-primary)'}} icon={<UserOutlined/>}/>
+              {!compact && <AvatarName/>}
+            </button>
+          </AvatarDropdown>
+          {!compact && appearance.buttons}
+        </div>
+      );
+    },
+    ...useAssistantLayout(initialState?.currentUser),
   };
 };

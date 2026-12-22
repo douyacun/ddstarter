@@ -51,7 +51,7 @@ const AddIconButton: React.FC<AddIconButtonProps> = (props) => {
           title={
             props.title
               ? props.title
-              : intl.formatMessage({id: 'button.add', defaultMessage: '添加'})
+              : intl.formatMessage({id: 'button.add'})
           }
         >
           <Button
@@ -97,7 +97,7 @@ const DelIconButton: React.FC<DelIconButtonProps> = (props) => {
             title={
               props.buttonProps?.title
                 ? props.buttonProps.title
-                : intl.formatMessage({id: 'button.delete', defaultMessage: '删除'})
+                : intl.formatMessage({id: 'button.delete'})
             }
           >
             <Button
@@ -137,7 +137,7 @@ const EditIconButton: React.FC<EditIconButtonProps> = (props) => {
           title={
             props.title
               ? props.title
-              : intl.formatMessage({id: 'button.edit', defaultMessage: '编辑'})
+              : intl.formatMessage({id: 'button.edit'})
           }
         >
           <Button
@@ -171,7 +171,7 @@ const ImportButton: React.FC<ImportButtonProps> = (props) => {
         <Button icon={<ImportOutlined/>} type="primary" {...props} title={undefined}>
           {props.title
             ? props.title
-            : intl.formatMessage({id: 'button.import', defaultMessage: '导入'})}
+            : intl.formatMessage({id: 'button.import'})}
         </Button>
       )}
     </>

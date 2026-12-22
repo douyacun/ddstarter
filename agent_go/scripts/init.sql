@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS conversations (
  assistant VARCHAR(64) NOT NULL COMMENT '助手名称',
  title VARCHAR(128) NOT NULL COMMENT '首轮标题',
  created BIGINT NOT NULL COMMENT '创建时间，Unix 毫秒',
+ deleted_at BIGINT NOT NULL DEFAULT 0 COMMENT '删除时间，Unix 毫秒，0 未删除',
  KEY(owner,ordinal)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='会话目录';
 
@@ -73,6 +74,8 @@ CREATE TABLE IF NOT EXISTS runs (
  revision CHAR(64) NOT NULL COMMENT '配置与技能版本',
  status VARCHAR(24) NOT NULL COMMENT '任务状态 queued、running、waiting、deciding、completed、rejected、cancelled、failed、expired、interrupted',
  snapshot MEDIUMBLOB NOT NULL COMMENT '任务快照',
+ parent_rid CHAR(32) DEFAULT NULL COMMENT '父回答编号，空串为首轮，NULL 为升级前的顺序记录',
+ question_rid CHAR(32) NOT NULL DEFAULT '' COMMENT '重新生成时关联的原始提问运行编号，空串表示自身',
  UNIQUE(sid,request_key), KEY(sid,ordinal), KEY(status,ordinal)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='后台任务';
 

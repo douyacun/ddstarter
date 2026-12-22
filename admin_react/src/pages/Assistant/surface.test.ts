@@ -146,3 +146,16 @@ test('远程目录、未知组件、附加动作与异常菜单只降级当前�
     expect(view.cards?.map((c) => c.id)).toEqual(['demo-draft_role_menus']);
   }
 });
+
+test('历史回复副本不占用附件，保留用户同名上传',async()=>{
+ const uploaded={id:'input',name:'回复.txt'}
+ const copy={id:'output',name:'回复.txt'}
+ const original={...run,sequence:1n,files:[uploaded]} as View
+ const first={runId:run.runId,sequence:1n,payload:{case:'snapshot',value:original}} as RunEvent
+ for(const ui of [undefined,capability]){
+  for(const files of [[uploaded],[uploaded,copy],[copy]]){
+   const view=await restore({...original,ui,files} as View,async()=>[first])
+   expect(view.files).toEqual(files.includes(uploaded)?[uploaded]:[])
+  }
+ }
+})

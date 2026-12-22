@@ -1,3 +1,4 @@
+import { msg } from '@/i18n';
 import type { RoleSummary } from '@/gen/system/v1/system_pb';
 import { id, numberOf, pagination, result, roles } from './rpc';
 
@@ -20,7 +21,7 @@ export async function fetchRole(p: API.PaginationParam) {
 /** 按编号读取角色。 */
 export async function getRole(key: number) {
   const { item } = await roles.getRole({ id: id(key) });
-  if (!item) throw new Error('未找到角色');
+  if (!item) throw new Error(msg('errors.role'));
   return result<API.Role>({ ...summary(item), version: item.version,
     account_count: item.accountCount === undefined ? undefined : numberOf(item.accountCount),
     menus: item.menus.map(m => ({ menu_id: String(m.menuId), role_id: numberOf(m.roleId) })) });

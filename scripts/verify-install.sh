@@ -7,7 +7,7 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/ddstarter-verify.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 cd "$tmp"
-git archive --remote="$repo" refs/tags/cli/v2.1.0 scripts/install.sh >installer.tar
+git archive --remote="$repo" refs/tags/cli/v2.2.0 scripts/install.sh >installer.tar
 tar -xf installer.tar scripts/install.sh
 cmp scripts/install.sh "$base/scripts/install.sh"
 prefix="$tmp/test prefix"
@@ -18,7 +18,7 @@ reject() {
 # 先做无缓存安装，再切换两个真实版本，确认重复安装不会覆盖回退记录。
 install_cli
 cli="$prefix/bin/ddstarter"
-"$cli" version | grep -F 'ddstarter 2.1.0 '
+"$cli" version | grep -F 'ddstarter 2.2.0 '
 # 确认安装入口指向新版，并且两种帮助调用均不触发交互或模板下载。
 "$cli" help create >help.txt
 "$cli" create --help >create-help.txt
@@ -30,15 +30,15 @@ install_cli --version 1.4.1
 install_cli --offline --version 1.4.1
 "$cli" version | grep -F 'ddstarter 1.4.1 '
 install_cli --rollback
-"$cli" version | grep -F 'ddstarter 2.1.0 '
+"$cli" version | grep -F 'ddstarter 2.2.0 '
 printf 'bad' >>"$prefix/lib/ddstarter/1.4.1/ddstarter"
 reject install_cli --rollback
-"$cli" version | grep -F 'ddstarter 2.1.0 '
+"$cli" version | grep -F 'ddstarter 2.2.0 '
 
 # 首次预览不写缓存。实际生成后切断 Git 网络，校验缓存创建、补端和摘要拒绝。
 export HOME="$tmp/home"
 mkdir "$HOME"
-sha=$(awk '$2=="template-2.1.0.zip"{print $1}' "$base/docs/releases/2.1.0/SHA256SUMS")
+sha=$(awk '$2=="template-2.2.0.zip"{print $1}' "$base/docs/releases/2.2.0/SHA256SUMS")
 cache=$HOME/.ddstarter/cache/templates/$sha.zip
 reject "$cli" doctor --offline
 reject "$cli" create nope --targets web --template-version 9.9.9 --yes
@@ -47,10 +47,13 @@ test ! -e nope
 "$cli" create sample --module example.org/sample --git none --dry-run --json >preview.json
 test ! -e sample
 test ! -e "$cache"
-"$cli" create sample --module example.org/sample --git none --template-version 2.1.0 --skip-deps --yes
+"$cli" create sample --module example.org/sample --git none --template-version 2.2.0 --skip-deps --yes
 test -f sample/api_go/AGENTS.md
 test -f sample/proto/mcp/v1/role_tools.proto
 test -f sample/admin_react/AGENTS.md
+test -f sample/.agents/skills/i18n/SKILL.md
+test -f sample/.agents/skills/responsive-ui/SKILL.md
+test -f sample/api_go/internal/i18n/locales/en-US.json
 test -f "$cache"
 grep -Fq "$sha" sample/ddstarter.yaml
 (
@@ -63,6 +66,9 @@ grep -Fq "$sha" sample/ddstarter.yaml
 )
 "$cli" doctor --targets api
 "$cli" doctor --targets api --offline
+"$cli" doctor --template-version 2.1.0
+"$cli" create startbase --targets api --offline --template-version 2.1.0 --module example.org/startbase --git none --yes
+(cd startbase && "$cli" add admin --offline --yes && "$cli" check)
 "$cli" doctor --template-version 2.0.0
 "$cli" create rpcbase --targets api --offline --template-version 2.0.0 --module example.org/rpcbase --git none --yes
 (cd rpcbase && "$cli" add admin --offline --yes && "$cli" check)

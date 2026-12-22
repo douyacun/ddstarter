@@ -1,3 +1,5 @@
+import { useIntl } from '@umijs/max';
+import { msg } from '@/i18n';
 import { Component, createContext, useContext, type ReactNode } from 'react';
 import { registerCatalog, XCard } from '@ant-design/x-card';
 import { Alert, Button, Space, Tag } from 'antd';
@@ -16,8 +18,9 @@ registerCatalog({
 });
 type Props = {
   card: Surface;
+  selectedTask: boolean;
   expanded: boolean;
-  status: string;
+  status?: string;
   roots: Grant[];
   labels: Map<string, string>;
   disabled: boolean;
@@ -39,43 +42,57 @@ function Items({ ids }: { ids: number[] }) {
         <Tag key={id}>{labels.get(String(id)) ?? '#' + id}</Tag>
       ))}
       {!ids.length
-        ? '无'
+        ? msg('cards.empty')
         : ids.length > shown.length
-        ? '另有 ' + (ids.length - shown.length) + ' 项'
-        : ''}
+          ? msg('cards.more', { count: ids.length - shown.length })
+          : ''}
     </Space>
   );
 }
 
 /** 编辑只改变宿主草稿，历史角色数据始终作为对照基线。 */
 function RoleResult({ value }: { value: Role }) {
-  const { expanded, roots, editable, selected, change, submit, disabled } =
-    useContext(Host)!;
+  const {
+    expanded,
+    selectedTask,
+    roots,
+    editable,
+    selected,
+    change,
+    submit,
+    disabled,
+  } = useContext(Host)!;
   if (!value) return null;
+  if (selectedTask)
+    return (
+      <strong>
+        {msg('cards.summary', { name: value.name, count: value.menus.length })}
+      </strong>
+    );
   const ids = selected ?? new Set(value.menus.map(String));
   const added = [...ids].map(Number).filter((id) => !value.menus.includes(id));
   const removed = value.menus.filter((id) => !ids.has(String(id)));
   return (
     <>
       <strong>
-        {value.name} · 角色 #{value.id}
+        {msg('cards.role', { name: value.name, id: value.id })}
       </strong>
       <div>
-        已授权 {value.menus.length} 项 <Items ids={value.menus} />
+        {msg('cards.granted', { count: value.menus.length })} <Items ids={value.menus} />
       </div>
       {expanded &&
         editable &&
         (roots.length ? (
           <fieldset disabled={disabled} className={styles.editor}>
-            <legend>调整菜单范围</legend>
+            <legend>{msg('cards.adjust')}</legend>
             <MenuTree roots={roots} selected={ids} onChange={change} />
           </fieldset>
         ) : (
-          <small>暂无可编辑菜单，当前仅展示角色快照。</small>
+          <small>{msg('cards.none')}</small>
         ))}
       {!!(added.length + removed.length) && (
         <div>
-          草稿新增 <Items ids={added} /> 移除 <Items ids={removed} />
+          {msg('cards.add')} <Items ids={added} /> {msg('common.removed')} <Items ids={removed} />
         </div>
       )}
       <Space wrap>
@@ -90,12 +107,12 @@ function RoleResult({ value }: { value: Role }) {
             }
             onClick={() => submit(ids)}
           >
-            生成变更草案
+            {msg('cards.create')}
           </Button>
         )}
-        {ids.size > 200 && <span>最多选择 200 项</span>}
+        {ids.size > 200 && <span>{msg('cards.limit')}</span>}
         <Button disabled={disabled} onClick={() => submit()}>
-          重新查询
+          {msg('cards.reload')}
         </Button>
       </Space>
     </>
@@ -104,20 +121,29 @@ function RoleResult({ value }: { value: Role }) {
 
 /** 差异卡只能打开原审批弹窗，不能直接写入。 */
 function MenuDiff({ value }: { value: Diff }) {
-  const { review } = useContext(Host)!;
+  const { review, selectedTask } = useContext(Host)!;
   if (!value) return null;
+  if (selectedTask)
+    return (
+      <strong>
+        {msg('cards.diff', {
+          added: value.after.filter((id) => !value.before.includes(id)).length,
+          removed: value.before.filter((id) => !value.after.includes(id)).length,
+        })}
+      </strong>
+    );
   return (
     <>
-      <strong>菜单变更草案</strong>
+      <strong>{msg('cards.draft')}</strong>
       <div>
-        新增{' '}
+        {msg('common.added')}{' '}
         <Items ids={value.after.filter((id) => !value.before.includes(id))} />
       </div>
       <div>
-        移除{' '}
+        {msg('common.removed')}{' '}
         <Items ids={value.before.filter((id) => !value.after.includes(id))} />
       </div>
-      {review && <Button onClick={review}>核对变更</Button>}
+      {review && <Button onClick={review}>{msg('cards.review')}</Button>}
     </>
   );
 }
@@ -129,7 +155,7 @@ class Boundary extends Component<{ children: ReactNode }> {
   }
   render() {
     return this.state.failed ? (
-      <Alert type="warning" title="卡片无法显示，请查看对话文本" />
+      <Alert type="warning" title={msg('cards.error')} />
     ) : (
       this.props.children
     );
@@ -138,12 +164,11 @@ class Boundary extends Component<{ children: ReactNode }> {
 
 /** 每张不可变卡片独立处理渲染异常，审批入口由外层会话保留。 */
 export default function Card(props: Props) {
+  useIntl();
   const { card, expanded, status, open } = props;
   return (
-    <section className={styles.card}>
-      <small>
-        {status} · {expanded ? '工作台' : '任务摘要'}
-      </small>
+    <section className={styles.card} data-active={props.selectedTask}>
+      {status && <small>{status}</small>}
       <Boundary>
         <Host.Provider value={props}>
           <XCard.Box components={components} commands={card.commands}>
@@ -156,7 +181,11 @@ export default function Card(props: Props) {
         type="link"
         onClick={open}
       >
-        {expanded ? '定位到对话' : '在工作台打开'}
+        {expanded
+          ? msg('cards.chat')
+          : props.selectedTask
+            ? msg('cards.workspace')
+            : msg('cards.open')}
       </Button>
     </section>
   );

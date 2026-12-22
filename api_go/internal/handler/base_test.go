@@ -59,3 +59,20 @@ func TestBaseResult(t *testing.T) {
 		}
 	}
 }
+
+// TestTranslatedConflict 本地化不能更改共享错误和已发布角色冲突码。
+func TestTranslatedConflict(t *testing.T) {
+	source := roleChanged.rpc()
+	english := rpcError(source, "en").(*connect.Error)
+	if english.Code() != connect.CodeAborted || english.Meta().Get("X-Error-Code") != "ROLE_VERSION_CONFLICT" || english.Message() == source.Message() {
+		t.Fatal(english)
+	}
+	english.Meta().Set("X-Error-Code", "changed")
+	if source.Meta().Get("X-Error-Code") != "ROLE_VERSION_CONFLICT" {
+		t.Fatal("共享元数据被修改")
+	}
+	upstream := agentError(connect.NewError(connect.CodePermissionDenied, source))
+	if got := rpcError(upstream, "en").(*connect.Error); got.Message() != "You do not have access to this resource." || got.Meta().Get("X-Error-Code") != "AGENT_DENIED" {
+		t.Fatal(got)
+	}
+}

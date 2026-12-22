@@ -129,6 +129,10 @@ func TestRunLifecycle(t *testing.T) {
 	if _, e = start(rand.Text(), "并发"); e == nil {
 		t.Fatal("同一会话重复运行")
 	}
+	remove := signed(&pb.UpdateSessionRequest{SessionId: sid, ExpectedTitle: "示例", Deleted: true})
+	if _, e = s.UpdateSession(ctx, remove); e == nil {
+		t.Fatal("执行中允许删除")
+	}
 	// 先建立慢订阅者再断线，持久任务继续推进，重连只返回游标之后的事件。
 	path, handler := rpc.NewAgentServiceHandler(s)
 	mux := http.NewServeMux()
@@ -168,9 +172,44 @@ func TestRunLifecycle(t *testing.T) {
 	if res, e := s.CancelRun(ctx, signed(&pb.CancelRunRequest{RunId: r.Msg.Run.RunId})); e != nil || res.Msg.Run.State != "cancelled" {
 		t.Fatal("未取消")
 	}
+	title := "测试" + rand.Text()
+	rename := signed(&pb.UpdateSessionRequest{SessionId: sid, ExpectedTitle: "示例", Title: title})
+	delegation.Sign(rename.Header(), "", "2", "", delegation.Body(rename.Msg))
+	if _, e = s.UpdateSession(ctx, rename); e == nil {
+		t.Fatal("跨用户改名")
+	}
+	if _, e = s.UpdateSession(ctx, signed(rename.Msg)); e != nil {
+		t.Fatal(e)
+	}
+	search := signed(&pb.ListSessionsRequest{Keyword: title})
+	if page, e := s.ListSessions(ctx, search); e != nil || len(page.Msg.Items) != 1 || page.Msg.Items[0].SessionId != sid {
+		t.Fatal("未找到改名后的会话")
+	}
+	if _, e = s.UpdateSession(ctx, remove); e == nil {
+		t.Fatal("原标题变更后仍可删除")
+	}
+	remove = signed(&pb.UpdateSessionRequest{SessionId: sid, ExpectedTitle: title, Deleted: true})
+	if _, e = s.UpdateSession(ctx, remove); e != nil {
+		t.Fatal(e)
+	}
+	if page, e := s.ListSessions(ctx, search); e != nil || len(page.Msg.Items) != 0 {
+		t.Fatal("仍返回已删除会话")
+	}
+	if _, e = s.GetSession(ctx, signed(&pb.GetSessionRequest{SessionId: sid})); e == nil {
+		t.Fatal("仍能访问已删除会话")
+	}
+	if _, _, e = s.Load(ctx, "demo:1", id, nil); e == nil {
+		t.Fatal("仍能访问已删除任务")
+	}
+	if _, e = s.DownloadFile(ctx, signed(q.Msg)); e == nil {
+		t.Fatal("仍能访问已删除附件")
+	}
+	if _, e = start(rand.Text(), "新消息"); e == nil {
+		t.Fatal("已删除会话仍可写")
+	}
 }
 
-// TestOfflineADK 通过模拟供应商的流式响应验证真实 ADK、用量与产物，不发起外部请求。
+// TestOfflineADK 通过模拟供应商的流式响应验证真实 ADK、用量与纯文本回复，不发起外部请求。
 func TestOfflineADK(t *testing.T) {
 	s := testEngine(t, "assistant")
 	s.cfg.Assistants[0].Tools = nil
@@ -211,8 +250,8 @@ data: [DONE]
 			t.Fatal(e)
 		}
 		if r.State == "completed" {
-			if r.Text != "示例回复" || len(r.Usage) != 1 || r.Usage[0].GetInputTokens() != 15 || len(r.Files) != 1 {
-				t.Fatal("消息或用量重复、产物丢失")
+			if r.Text != "示例回复" || len(r.Usage) != 1 || r.Usage[0].GetInputTokens() != 15 || len(r.Files) != 0 {
+				t.Fatal("消息、用量异常或普通回复生成了多余附件")
 			}
 			return
 		}
@@ -426,5 +465,150 @@ func TestMemberTextSurface(t *testing.T) {
 	}
 	if _, e = s.SubmitUIAction(ctx, asMember(&pb.SubmitUIActionRequest{RunId: id, Revision: 5, RequestId: rand.Text(), Action: &pb.UIAction{Name: a2ui.ReadTool, SurfaceId: id + "-member_text", SourceComponentId: "root", Timestamp: time.Now().UTC().Format(time.RFC3339)}})); e == nil {
 		t.Fatal("会员越权执行后台动作")
+	}
+}
+
+// TestSkillActions 仅暴露当前入口已启用的角色操作，不下发通用提示或未配置的工具。
+func TestSkillActions(t *testing.T) {
+	s := testEngine(t, "assistant")
+	a := s.cfg.Find("assistant")
+	a.Tools = []string{"read_role", "other"}
+	for _, enabled := range []bool{true, false} {
+		a.Skills = []string{"common"}
+		if enabled {
+			a.Skills = append(a.Skills, "roles")
+		}
+		res, e := s.ListAgents(t.Context(), signed(&pb.ListAgentsRequest{}))
+		if e != nil {
+			t.Fatal(e)
+		}
+		var item *pb.Assistant
+		for _, v := range res.Msg.Items {
+			if v.Name == a.Name {
+				item = v
+			}
+		}
+		if item == nil || enabled && strings.Join(item.SkillActions, ",") != "read_role" || !enabled && len(item.SkillActions) > 0 {
+			t.Fatal("技能与配置不一致")
+		}
+	}
+}
+
+// TestTurnBranches 在独立库核对实际发往模拟模型的上下文、版本选择、分页和幂等。
+func TestTurnBranches(t *testing.T) {
+	s := testEngine(t, "assistant")
+	ctx := t.Context()
+	s.cfg.Assistants[0].Tools = nil
+	c, e := s.CreateSession(ctx, signed(&pb.CreateSessionRequest{Agent: "assistant", RequestId: rand.Text()}))
+	if e != nil {
+		t.Fatal(e)
+	}
+	sid := c.Msg.Item.SessionId
+	var sent string
+	s.modelTransport = transport(func(req *http.Request) (*http.Response, error) {
+		b, _ := io.ReadAll(req.Body)
+		sent = string(b)
+		const stream = `data: {"id":"t","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"role":"assistant","content":"answer"},"finish_reason":null}]}
+
+data: {"id":"t","object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":15,"completion_tokens":4,"total_tokens":19}}
+
+data: [DONE]
+
+`
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: io.NopCloser(strings.NewReader(stream)), Request: req}, nil
+	})
+	create := func(prompt, parent, source string, regen, model bool) string {
+		m := &pb.CreateRunRequest{SessionId: sid, RequestId: rand.Text(), Prompt: prompt, ParentRunId: parent, ReplaceRunId: source, Regenerate: regen}
+		x, e := s.CreateRun(ctx, signed(m))
+		if e != nil {
+			t.Fatal(e)
+		}
+		id := x.Msg.Run.RunId
+		retry, e := s.CreateRun(ctx, signed(m))
+		if e != nil || retry.Msg.Run.RunId != id {
+			t.Fatal("幂等重试产生新版本")
+		}
+		r, e := s.change(ctx, "demo:1", id, "", func(r *pb.Run, _ string) (bool, error) { r.State = "running"; return true, nil })
+		if e != nil {
+			t.Fatal(e)
+		}
+		if model {
+			sent = ""
+			if e = s.generate(ctx, "demo:1", r); e != nil {
+				t.Fatal(e)
+			}
+		}
+		r, e = s.change(ctx, "demo:1", id, "", func(r *pb.Run, _ string) (bool, error) { r.State = "completed"; return true, nil })
+		if e != nil || r.RepliedAt < r.CreatedAt {
+			t.Fatal("回复时间未记录", e)
+		}
+		return id
+	}
+	first := create("shared-prefix", "", "", false, true)
+	old := create("old-question", first, "", false, true)
+	child := create("old-follow", old, "", false, true)
+	// 模拟升级前没有分支列的顺序记录，首次编辑不能丢失祖先。
+	if _, e = s.DB.ExecContext(ctx, "UPDATE runs SET parent_rid=NULL WHERE sid=?", sid); e != nil {
+		t.Fatal(e)
+	}
+	edited := create("new-question", "", old, false, true)
+	if !strings.Contains(sent, "shared-prefix") || strings.Contains(sent, "old-question") || strings.Contains(sent, "old-follow") {
+		t.Fatal("编辑后的模型上下文不正确")
+	}
+	answer := create("new-question", "", edited, true, true)
+	if strings.Count(sent, "new-question") != 1 || !strings.Contains(sent, "shared-prefix") || strings.Contains(sent, "old-follow") {
+		t.Fatal("重新生成重复了原问题")
+	}
+	latest := create("new-follow", answer, "", false, true)
+	if !strings.Contains(sent, "new-question") || strings.Contains(sent, "old-question") {
+		t.Fatal("新分支后续提问串线")
+	}
+	original := create("original-follow", child, "", false, true)
+	if strings.Contains(sent, "new-question") || !strings.Contains(sent, "old-follow") {
+		t.Fatal("旧分支后续提问串线")
+	}
+	page := func(id string, before int64) *pb.GetSessionResponse {
+		p, e := s.GetSession(ctx, signed(&pb.GetSessionRequest{SessionId: sid, BranchRunId: id, Before: before}))
+		if e != nil {
+			t.Fatal(e)
+		}
+		return p.Msg
+	}
+	if p := page(old, 0); len(p.Runs) != 4 || p.Runs[0].RunId != original || p.Runs[2].RunId != old {
+		t.Fatal("原对话丢失")
+	}
+	if p := page(answer, 0); len(p.Runs) != 3 || p.Runs[0].RunId != latest || len(p.Versions) != 1 || len(p.Versions[0].Answers) != 2 || len(p.Versions[0].Questions) != 2 {
+		t.Fatal("版本列表不正确")
+	}
+	if page(edited, 0).Runs[0].CreatedAt != page(answer, 0).Runs[1].CreatedAt {
+		t.Fatal("重新生成不应改写提问时间")
+	}
+	if p := page(edited, 0); len(p.Runs) != 2 || p.Runs[0].RunId != edited {
+		t.Fatal("原回答混入其他版本")
+	}
+	for _, m := range []*pb.CreateRunRequest{{ParentRunId: first}, {ReplaceRunId: old, Regenerate: true}, {ReplaceRunId: old, ParentRunId: child}} {
+		m.RequestId = rand.Text()
+		m.SessionId = sid
+		m.Prompt = "invalid"
+		if _, e = s.CreateRun(ctx, signed(m)); e == nil {
+			t.Fatal("接受非法分支请求")
+		}
+	}
+	other, e := s.CreateSession(ctx, signed(&pb.CreateSessionRequest{Agent: "assistant", RequestId: rand.Text()}))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = s.CreateRun(ctx, signed(&pb.CreateRunRequest{SessionId: other.Msg.Item.SessionId, RequestId: rand.Text(), Prompt: "foreign", ReplaceRunId: old})); e == nil {
+		t.Fatal("跨会话编辑")
+	}
+	for range 9 {
+		latest = create("continue", latest, "", false, false)
+	}
+	p := page(latest, 0)
+	if len(p.Runs) != 10 || p.Next == 0 {
+		t.Fatal("首屏分页错误")
+	}
+	if p = page(latest, p.Next); len(p.Runs) != 2 || p.Runs[0].RunId != answer || p.Runs[1].RunId != first || p.Next != 0 {
+		t.Fatal("分页跨分支")
 	}
 }

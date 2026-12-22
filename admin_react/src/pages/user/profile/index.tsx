@@ -1,3 +1,4 @@
+import { msg } from '@/i18n';
 import type { ProFormInstance } from '@ant-design/pro-components';
 import {
   PageContainer,
@@ -7,7 +8,7 @@ import {
   ProFormText,
   ProFormTextArea,
 } from '@ant-design/pro-components';
-import { Col, message, Row, Space, Tabs, Tag } from 'antd';
+import { Col, Grid, message, Row, Space, Tabs, Tag } from 'antd';
 import React, { useRef } from 'react';
 import { useIntl, useModel } from '@umijs/max';
 import {
@@ -19,6 +20,7 @@ import { Util } from '@/utils';
 /** 维护本人资料及密码，账号身份由服务端确定。 */
 const Profile: React.FC = () => {
   const intl = useIntl();
+  const compact = Grid.useBreakpoint().md === false;
   const { initialState, setInitialState } = useModel('@@initialState');
   const securityFormRef =
     useRef<ProFormInstance<API.UpdateLoginPassword> | undefined>(undefined);
@@ -36,7 +38,7 @@ const Profile: React.FC = () => {
   return (
     <PageContainer title={intl.formatMessage({ id: 'menu.account.settings' })}>
       <Tabs
-        tabPosition="left"
+        tabPosition={compact ? 'top' : 'left'}
         defaultActiveKey="profile"
         style={{ background: '#fff', paddingTop: 25, paddingBottom: 50 }}
       >
@@ -46,14 +48,14 @@ const Profile: React.FC = () => {
           key="basic"
         >
           <ProForm<API.User>
-            style={{ width: 500 }}
+            style={{ width: '100%', maxWidth: 500 }}
             layout="horizontal"
             labelCol={{ span: 6 }}
             wrapperCol={{ span: 16 }}
             submitter={{
               searchConfig: {
-                submitText: '保存',
-                resetText: '重置',
+                submitText: msg('common.save'),
+                resetText: msg('common.reset'),
               },
               render: (props, doms) => {
                 return (
@@ -117,7 +119,7 @@ const Profile: React.FC = () => {
               rules={[
                 {
                   type: 'email',
-                  message: '请输入正确的邮箱格式！',
+                  message: msg('common.invalidEmail'),
                 },
               ]}
             />
@@ -131,7 +133,7 @@ const Profile: React.FC = () => {
                 {
                   // 正则表达式：1开头，第二位是3-9，后面跟着9位数字
                   pattern: /^1[3-9]\d{9}$/,
-                  message: '手机号格式不正确！',
+                  message: msg('common.invalidPhone'),
                 },
               ]}
             />
@@ -166,14 +168,14 @@ const Profile: React.FC = () => {
         >
           <ProForm<API.UpdateLoginPassword>
             formRef={securityFormRef}
-            style={{ width: 500 }}
+            style={{ width: '100%', maxWidth: 500 }}
             layout="horizontal"
             labelCol={{ span: 8 }}
             wrapperCol={{ span: 16 }}
             submitter={{
               searchConfig: {
                 submitText: intl.formatMessage({ id: 'button.confirm' }),
-                resetText: '重置',
+                resetText: msg('common.reset'),
               },
               render: (props, doms) => {
                 return (

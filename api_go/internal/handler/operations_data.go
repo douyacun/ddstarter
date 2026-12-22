@@ -1,20 +1,21 @@
 package handler
 
 import (
-	"connectrpc.com/connect"
 	"context"
-	pb "ddstarter/api_go/gen/system/v1"
-	"ddstarter/api_go/internal/cli"
-	"ddstarter/api_go/internal/dao"
-	"ddstarter/api_go/internal/middleware"
-	"ddstarter/api_go/internal/model"
-	"ddstarter/api_go/internal/utils/sensitive"
-	"errors"
-	"google.golang.org/protobuf/proto"
-	"gorm.io/gorm"
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"connectrpc.com/connect"
+	pb "ddstarter/api_go/gen/system/v1"
+	"ddstarter/api_go/internal/cli"
+	"ddstarter/api_go/internal/dao"
+	"ddstarter/api_go/internal/i18n"
+	"ddstarter/api_go/internal/middleware"
+	"ddstarter/api_go/internal/model"
+	"ddstarter/api_go/internal/utils/sensitive"
+	"google.golang.org/protobuf/proto"
+	"gorm.io/gorm"
 )
 
 // managedAccounts 与账号管理共享数据范围，禁止通过会话页操作上级管理员。
@@ -172,7 +173,7 @@ func doDeleteMember(ctx context.Context, q *pb.DeleteMemberRequest) (*pb.DeleteM
 }
 
 func stale() error {
-	return connect.NewError(connect.CodeAborted, errors.New("记录已发生变化，请刷新后重试"))
+	return connect.NewError(connect.CodeAborted, i18n.RecordChanged)
 }
 
 // writeMember 账号不可重命名。注销保留原账号及历史资料，禁止凭旧设备继续访问。
@@ -181,7 +182,7 @@ func writeMember(ctx context.Context, m *pb.ManagedMember, password string, remo
 	if password != "" || m.Id == 0 {
 		plain, e := sensitive.DecryptPassword(password)
 		if e != nil || len(plain) < 8 || len(plain) > 72 || strings.TrimSpace(plain) == "" {
-			return inputError("密码需 8 至 72 字节")
+			return inputError(i18n.PasswordLength)
 		}
 		hash, e := sensitive.IPasswordImpl.Encrypt(plain)
 		if e != nil {
@@ -197,7 +198,7 @@ func writeMember(ctx context.Context, m *pb.ManagedMember, password string, remo
 	if m.Id == 0 {
 		account := strings.ToLower(strings.TrimSpace(m.Account))
 		if !accountKey.MatchString(account) {
-			return inputError("账号需 4 至 32 位字母、数字或下划线")
+			return inputError(i18n.UsernameFormat)
 		}
 		values["account"] = account
 		e = tx.Table("member_account").Create(values).Error
@@ -278,7 +279,7 @@ func writeOption(ctx context.Context, m *pb.OptionItem, system, remove bool) err
 		values["code"] = m.Code
 		e = tx.Table("admin_option").Create(values).Error
 		if duplicateKey(e) {
-			return connect.NewError(connect.CodeAlreadyExists, errors.New("该组内编码已存在"))
+			return connect.NewError(connect.CodeAlreadyExists, i18n.DuplicateGroupCode)
 		}
 	} else {
 		db := tx.Table("admin_option").Where("id=? AND revision=? AND category=? AND code=?", m.Id, m.Revision, m.Category, m.Code)

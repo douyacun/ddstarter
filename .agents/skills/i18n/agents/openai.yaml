@@ -1,0 +1,4 @@
+interface:
+  display_name: "中英文语言包维护"
+  short_description: "维护管理后台和 API 业务错误的中英文词条及自动检查"
+  default_prompt: "请使用 $i18n 同步维护中英文语言包，验证切换语言后的页面与操作。"

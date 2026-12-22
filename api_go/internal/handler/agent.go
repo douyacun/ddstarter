@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"os"
 	"strconv"
@@ -16,6 +15,7 @@ import (
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
 	"ddstarter/api_go/internal/delegation"
+	"ddstarter/api_go/internal/i18n"
 	"ddstarter/api_go/internal/middleware"
 )
 
@@ -74,23 +74,31 @@ func assistantUser(ctx context.Context, h http.Header) (string, error) {
 	return strconv.FormatInt(middleware.CtxUserId(ctx), 10), nil
 }
 
-// agentError 只放行业务错误，不向浏览器返回内网地址和连接详情。
+// agentError 根据引擎契约映射公开错误，不解析提示文本或暴露内网连接详情。
 func agentError(e error) error {
 	if e == nil {
 		return nil
 	}
-	switch connect.CodeOf(e) {
-	case connect.CodeInvalidArgument, connect.CodePermissionDenied, connect.CodeFailedPrecondition, connect.CodeUnauthenticated:
-		return e
+	status := connect.CodeOf(e)
+	switch status {
+	case connect.CodeInvalidArgument:
+		return connect.NewError(status, i18n.AgentInvalid)
+	case connect.CodePermissionDenied:
+		return connect.NewError(status, i18n.AgentDenied)
+	case connect.CodeFailedPrecondition:
+		return connect.NewError(status, i18n.AgentConflict)
+	case connect.CodeUnauthenticated:
+		return connect.NewError(status, i18n.LoginRequired)
+	default:
+		return connect.NewError(connect.CodeUnavailable, i18n.AgentUnavailable)
 	}
-	return connect.NewError(connect.CodeUnavailable, errors.New("助手暂时不可用"))
 }
 
 // checkAgentResult 在本地成功响应拦截器之前核验引擎结果，防止缺失字段被补成成功。
 func checkAgentResult(msg any) error {
 	result, ok := msg.(interface{ GetBaseResp() *common.BaseResp })
 	if !ok || result.GetBaseResp() == nil {
-		return connect.NewError(connect.CodeDataLoss, errors.New("助手响应缺少公共结果"))
+		return connect.NewError(connect.CodeDataLoss, i18n.AgentResponse)
 	}
 	return nil
 }
@@ -126,7 +134,9 @@ func relay[Q, R any](ctx context.Context, q *connect.Request[Q], call func(conte
 }
 
 // StreamEvents 订阅到期后由客户端续订；流内重新核验账号，撤权后不再转发内容。
-func (g gateway) StreamEvents(ctx context.Context, q *connect.Request[pb.StreamEventsRequest], out *connect.ServerStream[pb.StreamEventsResponse]) error {
+func (g gateway) StreamEvents(ctx context.Context, q *connect.Request[pb.StreamEventsRequest], out *connect.ServerStream[pb.StreamEventsResponse]) (err error) {
+	// 服务端流不经过一元拦截器，复用同一错误出口。
+	defer func() { err = rpcError(err, q.Header().Get("Accept-Language")) }()
 	ctx, cancel := context.WithTimeout(ctx, 130*time.Second)
 	defer cancel()
 	actor, e := assistantUser(ctx, q.Header())
@@ -159,7 +169,21 @@ func (g gateway) StreamEvents(ctx context.Context, q *connect.Request[pb.StreamE
 
 // ListAgents 经统一授权列出已授权助手。
 func (g gateway) ListAgents(ctx context.Context, q *connect.Request[pb.ListAgentsRequest]) (*connect.Response[pb.ListAgentsResponse], error) {
-	return relay(ctx, q, g.client.ListAgents)
+	res, err := relay(ctx, q, g.client.ListAgents)
+	if err != nil {
+		return nil, err
+	}
+	// 快捷操作与实际工具复用权限检查，未获授权的入口不展示。
+	for _, a := range res.Msg.Items {
+		allowed := a.SkillActions[:0]
+		for _, name := range a.SkillActions {
+			if authorizeRoleTool(ctx, q.Header(), name) == nil {
+				allowed = append(allowed, name)
+			}
+		}
+		a.SkillActions = allowed
+	}
+	return res, nil
 }
 
 // CreateSession 经统一授权按请求键创建本人会话。
@@ -316,4 +340,9 @@ func (g gateway) SubmitUIAction(ctx context.Context, q *connect.Request[pb.Submi
 		return nil, e
 	}
 	return relay(ctx, q, g.client.SubmitUIAction)
+}
+
+// UpdateSession 转发本人会话的重命名和软删除。
+func (g gateway) UpdateSession(ctx context.Context, q *connect.Request[pb.UpdateSessionRequest]) (*connect.Response[pb.UpdateSessionResponse], error) {
+	return relay(ctx, q, g.client.UpdateSession)
 }

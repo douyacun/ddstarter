@@ -1,5 +1,6 @@
+import { msg } from '@/i18n';
 import { useEffect, useState } from "react";
-import { useModel, useAccess, Link } from "@umijs/max";
+import { useIntl, useModel, useAccess, Link } from "@umijs/max";
 import { PageContainer } from "@ant-design/pro-components";
 import {
   Alert,
@@ -16,7 +17,6 @@ import {
 import {
   ReloadOutlined,
   ArrowRightOutlined,
-  TeamOutlined,
   UserOutlined,
   DesktopOutlined,
   HistoryOutlined,
@@ -26,6 +26,7 @@ import type { OverviewResponse } from "@/gen/system/v1/system_pb";
 
 /** 工作台仅展示本人有权查看的统计与快捷入口。 */
 export default function Welcome() {
+  useIntl();
   const { initialState } = useModel("@@initialState");
   const access = useAccess();
   const [data, setData] = useState<OverviewResponse>();
@@ -48,28 +49,21 @@ export default function Welcome() {
   }, [user?.id, grants, refresh]);
   const stats = [
     {
-      name: "后台账号",
+      name: msg('home.users'),
       count: data?.users,
       url: "user",
       show: access.showUsers,
       icon: <UserOutlined />,
     },
     {
-      name: "注册会员",
-      count: data?.members,
-      url: "members",
-      show: access.showMembers,
-      icon: <TeamOutlined />,
-    },
-    {
-      name: "在线会话",
+      name: msg('home.sessions'),
       count: data?.sessions,
-      url: "sessions",
+      url: "user?tab=sessions",
       show: access.showSessions,
       icon: <DesktopOutlined />,
     },
     {
-      name: "今日操作",
+      name: msg('home.actions'),
       count: data?.operations,
       url: "audits",
       show: access.showAudits,
@@ -77,21 +71,20 @@ export default function Welcome() {
     },
   ].filter((x) => x.show);
   const links = [
-    ["角色管理", "role", access.showRoles],
-    ["菜单管理", "menu", access.showMenus],
-    ["登录日志", "logins", access.showLogins],
-    ["系统配置", "settings", access.showSettings],
-    ["数据字典", "dictionary", access.showDictionary],
+    [msg('home.roles'), "role", access.showRoles],
+    [msg('home.menus'), "menu", access.showMenus],
+    [msg('home.logins'), "audits?tab=logins", access.showLogins],
+    [msg('home.settings'), "settings", access.showSettings],
   ] as const;
   return (
     <PageContainer
-      title={data?.title || "管理工作台"}
+      title={data?.title || msg('home.title')}
       extra={
         <Button
           icon={<ReloadOutlined />}
           onClick={() => setRefresh((x) => x + 1)}
         >
-          刷新
+          {msg('common.refresh')}
         </Button>
       }
     >
@@ -103,7 +96,7 @@ export default function Welcome() {
           }}
         >
           <Typography.Title level={3} style={{ color: "white", marginTop: 0 }}>
-            你好，{user?.name || user?.username}
+            {msg('home.welcome', { name: user?.name || user?.username || '' })}
           </Typography.Title>
           <div
             style={{
@@ -112,17 +105,17 @@ export default function Welcome() {
               overflowWrap: "anywhere",
             }}
           >
-            {data?.notice || "在这里查看最新状态，或进入常用管理页面。"}
+            {data?.notice || msg('home.intro')}
           </div>
         </Card>
         {failed ? (
-          <Alert type="error" showIcon title="概览加载失败，请刷新" />
+          <Alert type="error" showIcon title={msg('home.loadError')} />
         ) : !data ? (
           <Spin />
         ) : stats.length ? (
           <Row gutter={[16, 16]}>
             {stats.map((s) => (
-              <Col key={s.url} xs={24} sm={12} xl={6}>
+              <Col key={s.url} xs={24} sm={12} xl={8}>
                 <Link to={"/system/" + s.url}>
                   <Card hoverable>
                     <Statistic
@@ -136,9 +129,9 @@ export default function Welcome() {
             ))}
           </Row>
         ) : (
-          <Empty description="当前账号暂无可查看的统计指标" />
+          <Empty description={msg('home.empty')} />
         )}
-        <Card title="常用入口">
+        <Card title={msg('home.shortcuts')}>
           <Space wrap size="middle">
             {links
               .filter((l) => l[2])
@@ -148,7 +141,7 @@ export default function Welcome() {
                 </Link>
               ))}
             <Link to="/account/profile">
-              个人设置 <ArrowRightOutlined />
+              {msg('common.profile')} <ArrowRightOutlined />
             </Link>
           </Space>
         </Card>

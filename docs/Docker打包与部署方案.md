@@ -66,6 +66,8 @@ docker compose config --services
 docker compose up -d --wait mysql redis agent-db
 ~~~
 
+已有助手库升级至 Agent 0.6.0 前，请先按[发行说明](releases/2.2.0/README.md)备份并检查会话表。
+
 **仅首次初始化专用新库**。为当前终端临时注入 `DDSTARTER_ADMIN_PASSWORD`，不要写入镜像或常驻容器。API 对非空库拒绝初始化。源码版使用项目内的 `agent_go/scripts/init.sql`，正式模板 1.5.0 使用发布包内的 agent-0.5.0.sql。已存在数据库按 [M3](M3后台助手使用说明.md) 和 [M4](M4多端模板使用说明.md) 对应升级流程执行，禁止重复初始化业务库。
 
 ~~~sh

@@ -69,7 +69,7 @@ func Open() (*Store, error) {
 // Conversation 所有读取都同时约束用户和会话。
 func (s *Store) Conversation(ctx context.Context, u, id string) (*pb.Conversation, error) {
 	c := &pb.Conversation{SessionId: id}
-	if e := s.DB.QueryRowContext(ctx, "SELECT assistant,title,created FROM conversations WHERE owner=? AND sid=?", u, id).Scan(&c.Agent, &c.Title, &c.CreatedAt); e != nil {
+	if e := s.DB.QueryRowContext(ctx, "SELECT assistant,title,created FROM conversations WHERE owner=? AND sid=? AND deleted_at=0", u, id).Scan(&c.Agent, &c.Title, &c.CreatedAt); e != nil {
 		return nil, Lookup(e)
 	}
 	return c, nil
@@ -132,7 +132,7 @@ func Save(ctx context.Context, tx *sql.Tx, r *pb.Run, delta string, ui ...*pb.UI
 
 // Load 获取任务快照；状态迁移时必须锁住该行，防止迟到的模型片段覆盖取消。
 func (s *Store) Load(ctx context.Context, u, id string, tx *sql.Tx) (*pb.Run, string, error) {
-	query := "SELECT snapshot,revision FROM runs WHERE rid=? AND owner=?"
+	query := "SELECT snapshot,revision FROM runs WHERE rid=? AND owner=? AND EXISTS (SELECT 1 FROM conversations c WHERE c.sid=runs.sid AND c.owner=runs.owner AND c.deleted_at=0)"
 	var row *sql.Row
 	if tx == nil {
 		row = s.DB.QueryRowContext(ctx, query, id, u)
@@ -157,7 +157,7 @@ func (s *Store) Read(ctx context.Context, u, sid, id string) (*pb.FileRef, []byt
 	if !contract.KeyPattern.MatchString(id) {
 		return nil, nil, contract.Invalid
 	}
-	if e := s.DB.QueryRowContext(ctx, "SELECT name,size,digest FROM agent_files WHERE fid=? AND owner=? AND sid=?", id, u, sid).Scan(&f.Name, &f.Size, &f.Sha256); e != nil {
+	if e := s.DB.QueryRowContext(ctx, "SELECT name,size,digest FROM agent_files WHERE fid=? AND owner=? AND sid=? AND EXISTS (SELECT 1 FROM conversations c WHERE c.sid=agent_files.sid AND c.owner=agent_files.owner AND c.deleted_at=0)", id, u, sid).Scan(&f.Name, &f.Size, &f.Sha256); e != nil {
 		return nil, nil, Lookup(e)
 	}
 	b, e := s.Files.ReadFile(id)

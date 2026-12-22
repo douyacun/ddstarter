@@ -14,6 +14,7 @@ import (
 	"connectrpc.com/connect"
 	pb "ddstarter/api_go/gen/member/v1"
 	"ddstarter/api_go/internal/cli"
+	"ddstarter/api_go/internal/i18n"
 	"ddstarter/api_go/internal/model"
 	"github.com/go-sql-driver/mysql"
 	"gorm.io/gorm"
@@ -43,12 +44,12 @@ func MemberError(e error) error {
 	}
 	var me *mysql.MySQLError
 	if errors.As(e, &me) && me.Number == 1062 {
-		return connect.NewError(connect.CodeAlreadyExists, errors.New("账号、绑定或请求编号已存在"))
+		return connect.NewError(connect.CodeAlreadyExists, i18n.MemberConflict)
 	}
 	if errors.Is(e, gorm.ErrRecordNotFound) {
-		return connect.NewError(connect.CodeUnauthenticated, errors.New("登录信息无效或已失效"))
+		return connect.NewError(connect.CodeUnauthenticated, i18n.MemberUnauthorized)
 	}
-	return connect.NewError(connect.CodeUnavailable, errors.New("会员服务暂时不可用"))
+	return connect.NewError(connect.CodeUnavailable, i18n.MemberUnavailable)
 }
 
 // MemberActor 锁定当前会话与启用账号，所有写入在同一事务中重新检查。后台 JWT 不参与会员认证。

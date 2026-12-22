@@ -1,3 +1,4 @@
+import { msg } from '@/i18n';
 import type { User } from '@/gen/system/v1/system_pb';
 import { id, numberOf, pagination, result, users } from './rpc';
 
@@ -22,7 +23,7 @@ export async function fetchUser(p: API.PaginationParam) {
 /** 按编号读取账号。 */
 export async function getUser(key: number) {
   const { item } = await users.getUser({ id: id(key) });
-  if (!item) throw new Error('未找到账号');
+  if (!item) throw new Error(msg('errors.user'));
   return result(userView(item));
 }
 

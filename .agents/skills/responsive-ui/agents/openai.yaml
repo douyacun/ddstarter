@@ -1,0 +1,4 @@
+interface:
+  display_name: "大屏与手机界面验收"
+  short_description: "开发网页和管理后台时同步检查大屏布局、手机触控和关键操作"
+  default_prompt: "使用 $responsive-ui 开发并验证这个页面的大屏与手机操作。"

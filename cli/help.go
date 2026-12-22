@@ -91,7 +91,7 @@ const createUsage = `ddstarter create [ID] [选项]  ·  在当前目录下新�
   --source 来源         默认从 Codeup 获取固定模板，首次下载需要 SSH 读权限。
                        在模板仓根目录默认读取本地源码。也可指定本地模板目录、
                        ` + codeupSource + ` 或自建 HTTPS 模板 ZIP 地址。
-  --template-version 版本  默认 ` + templateVersion + `，兼容 ` + rpcVersion + "、" + hertzVersion + "、" + configOnlyVersion + "、" + layeredVersion + "、" + previousVersion + "、" + legacyVersion + `，已有项目沿用创建时的模板。
+  --template-version 版本  默认 ` + templateVersion + `，兼容 ` + startVersion + "、" + rpcVersion + "、" + hertzVersion + "、" + configOnlyVersion + "、" + layeredVersion + "、" + previousVersion + "、" + legacyVersion + `，已有项目沿用创建时的模板。
                        显式指定版本可在维护仓选择发行版。
   --sha256 摘要         模板 ZIP 的 64 位小写十六进制 SHA-256。自建站需同时提供
                        --template-version 和 --sha256，Codeup 自动校验内置摘要。
@@ -146,13 +146,15 @@ var commandHelp = map[string]string{
 	"start": `ddstarter start [--targets api,admin] [--platforms weixin] [--dry-run]
   在项目根目录直接启动开发服务。首次启动 API 时优先使用 DDSTARTER_INFRA_DIR 指定的共享服务，
   否则使用项目独立 Docker，自动初始化空库。已有自定义连接直接复用，不建表。
-  移动端默认使用首个已选平台，助手须显式传 --targets agent。Ctrl+C 停止应用，数据容器继续运行。
+  同时选择 api 和助手源码时自动准备独立助手库并启动 Agent，缺少 DEEPSEEK_API_KEY 时仅启动其他应用。
+  --targets 只启动指定应用。移动端默认使用首个已选平台。Ctrl+C 停止应用，数据容器继续运行。
   --dry-run 只预览。仅启动应用、不准备本地数据服务请用 ddstarter dev。`,
 	"setup": `ddstarter setup [--mode shared|docker|manual|deps] [--targets api,admin] [--dry-run|--yes]
   终端中选择模式并确认。--yes 自动执行，首次 API 优先显式配置的共享目录，其次独立 Docker，最后手动配置。
   已有 API 配置或外部连接变量时默认只安装依赖。没有 API 时只安装依赖。
   --mode shared  使用 ../infra_docker 或 DDSTARTER_INFRA_DIR，首次创建项目库、账号并初始化空库
   --mode docker  启动项目独立 MySQL 和 Redis，首次生成 API 配置并初始化空库
+  同选 api 和 agent 时，docker 和 shared 模式另用项目 agent-db，指定 AGENT_DSN 时不自动建助手表。
   --mode manual  补齐 API 私有配置样例，自行填写连接后用 --init-db
   --mode deps    仅安装锁定依赖。--targets 限定应用，多个用逗号分隔
   --infra        仅启动独立容器并补齐配置，可与 --init-db 同用，不与 --mode 同用
