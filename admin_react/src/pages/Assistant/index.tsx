@@ -47,7 +47,7 @@ import {
   type Assistant,
   type FileRef,
   type Run,
-} from '@/gen/agent/v1/agent_pb';
+} from '@ddstarter/proto/agent/v1/agent_pb';
 import {
   AssistantContext,
   api,
@@ -56,6 +56,7 @@ import {
 } from './Navigation';
 import { getToken } from '@/utils/auth';
 import { mergeEvent, running, showRunStatus } from './events';
+import { Review } from './Review';
 import Card from './Card';
 import {
   capability,
@@ -681,7 +682,7 @@ function Chat({
       loading(false);
     }
   };
-  const decide = async (approve?: boolean) => {
+  const decide = async (approve?: boolean, headers?: Headers) => {
     if (!current() || !last || busy || latch.current) return;
     if (
       approve !== undefined &&
@@ -705,10 +706,10 @@ function Chat({
               approvalId: last.approval?.id,
               digest: last.approval?.digest,
               approve,
-            });
+            }, { headers });
       if (current() && run) accept(run);
     } catch (e) {
-      if (current() && !denied(e)) fail('chat.check');
+      if (current() && !denied(e)) fail(approve ? 'chat.verificationFailed' : 'chat.check');
     } finally {
       latch.current = false;
       loading(false);
@@ -1176,29 +1177,10 @@ function Chat({
               }
             />
           )}
-          <Modal
-            title={msg('chat.approve')}
-            open={!!approval && review === approval.id}
-            onCancel={() => show('')}
-            footer={
-              <Space>
-                <Button onClick={() => show('')}>{msg('chat.later')}</Button>
-                <Button onClick={() => decide(false)}>{msg('chat.reject')}</Button>
-                <Button
-                  type="primary"
-                  disabled={busy || Number(approval?.expiresAt) <= Date.now()}
-                  onClick={() => decide(true)}
-                >
-                  {msg('common.confirm')}
-                </Button>
-              </Space>
-            }
-          >
-            <p>{approval?.summary}</p>
-            <p>
-              {msg('chat.expires', { time: new Date(Number(approval?.expiresAt)).toLocaleString(getLocale()) })}
-            </p>
-          </Modal>
+          {approval && review === approval.id && (
+            <Review key={approval.id} summary={approval.summary} expires={Number(approval.expiresAt)}
+              onClose={() => show('')} busy={busy} decide={decide} />
+          )}
           {uploadFailed && (
             <Alert
               type="error"
@@ -1420,7 +1402,7 @@ function Chat({
                         i +
                         1 +
                         ' · ' +
-                        ('name' in card.data ? card.data.name : msg('chat.draft')) +
+                        ('name' in card.data ? card.data.name : 'tool' in card.data ? toolLabel(card.data.tool) : msg('chat.draft')) +
                         ' · ' +
                         states[run.state],
                     }))}

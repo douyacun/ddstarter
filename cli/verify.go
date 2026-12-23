@@ -58,7 +58,11 @@ func verificationPlan(c config, o options) ([]task, error) {
 		return nil, invalid("--against 需要选择带协议的目标")
 	}
 	if len(protoTargets) > 0 {
-		args := []string{"ddstarter", "gen", "proto", "--check", "--targets", strings.Join(protoTargets, ",")}
+		args := []string{"ddstarter", "gen", "proto"}
+		if !sharedProto() {
+			args = append(args, "--check")
+		}
+		args = append(args, "--targets", strings.Join(protoTargets, ","))
 		if o.against != "" {
 			args = append(args, "--against", o.against)
 		}

@@ -18,7 +18,7 @@ import (
 	"unicode"
 )
 
-const version = "2.2.0"
+const version = "2.3.0"
 const declaration = "ddstarter.yaml"
 
 // config 描述项目身份、模板版本、生成目标和 Git 布局。
@@ -496,6 +496,9 @@ func finishProject(cmd string, c config, o options, r *result, menu choiceMenu) 
 			if err = runSetup(c.Project.ID, j, false, ""); err != nil {
 				return fmt.Errorf("项目已创建，依赖安装失败。请进入 %s 执行 ddstarter setup --mode deps --yes 重试: %w", c.Project.ID, err)
 			}
+		}
+		if err = ensureProto(c.Project.ID, protocolTargets(c, apps), false); err != nil {
+			return fmt.Errorf("项目已创建，请进入 %s 执行 ddstarter gen proto 重试: %w", c.Project.ID, err)
 		}
 	}
 	if o.interactive() {

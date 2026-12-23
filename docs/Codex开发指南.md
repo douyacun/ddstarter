@@ -59,7 +59,7 @@ ddstarter verify --dry-run
 
 **只有表达方式变化时**，例如用户说“把刚才那项去掉”，先看 roles 技能对上下文和歧义的约定。目标不明确就追问，禁止用字符串匹配猜测目标。沿用已有工具，不增加服务或表。
 
-**需要新增能力时**，先列出可读字段、操作人和可管理范围。由 API 提供窄范围工具及授权检查，助手按需声明工具，Skill 给出使用方式和反例。引擎处理预算、调用与恢复。只有出现新的可靠结果类型时才评估扩充 A2UI 目录及各端渲染。
+**需要新增能力时**，先列出可读字段、操作人和可管理范围。参照 [GetRole](../proto/system/v1/system.proto) 在 RPC 声明权限和工具，逐字段限定输入输出，复用同名业务方法。后台默认按权限自动发现，Skill 仅补充使用方式和反例。按[新增业务工具](Agent架构与实施方案.md#新增业务工具)生成协议并验证撤权、审批及审计。引擎处理预算、调用与恢复。只有出现新的可靠结果类型时才评估扩充 A2UI 目录及各端渲染。
 
 | 输入或事件 | 期望行为 |
 |---|---|
@@ -81,7 +81,7 @@ ddstarter verify --dry-run
 | --- | --- | --- |
 | 契约 | [RoleService](../proto/system/v1/system.proto)、[服务注册](../api_go/internal/http.go) | 详情返回哪些字段，更新怎样携带版本，错误怎样映射？ |
 | 授权 | [操作目录](../api_go/internal/access/catalog.go)、[鉴权中间件](../api_go/internal/middleware/permission.go)、[数据范围](../api_go/internal/handler/scope.go) | 能访问方法的用户能否操作这条记录？撤权后再次提交会怎样？ |
-| 写入 | [入口](../api_go/internal/handler/system.go)、[角色事务](../api_go/internal/handler/rbac.go)、[版本](../api_go/internal/handler/role_version.go)、[DAO](../api_go/internal/dao/admin_role.go) | 从 UpdateRole 跟到 doUpdateRole 和 applyRoleUpdate，确认事务中的范围复核、并发冲突和失败回滚。 |
+| 写入 | [入口](../api_go/internal/handler/system.go)、[角色事务](../api_go/internal/handler/rbac.go)、[版本](../api_go/internal/handler/role_version.go)、[DAO](../api_go/internal/dao/admin_role.go) | 从 UpdateRole 跟到 systemActions.UpdateRole 和 applyRoleUpdate，确认事务中的范围复核、并发冲突和失败回滚。 |
 | 管理端 | [访问控制](../admin_react/src/access.ts)、[请求封装](../admin_react/src/services/system/role.ts)、[编辑表单](../admin_react/src/pages/system/Role/components/SaveForm.tsx) | 版本来自哪次详情请求，如何避免用旧表单覆盖新授权？ |
 | 回归 | [协议测试](../api_go/command/connect_test.go)、[权限测试](../api_go/internal/handler/role_permissions_test.go)、[按钮测试](../admin_react/src/pages/system/Role/permissions.test.ts) | 成功、重名、越界、撤权、旧版本和失败后的原数据是否都有断言？ |
 
@@ -93,9 +93,9 @@ ddstarter verify --dry-run
 
 ## 从修改到验收
 
-1. 协议有改动时执行 `ddstarter gen proto`，审查差异。使用 `ddstarter verify --targets api,admin --against 旧协议目录` 校验兼容性。若只发现生成物过期，先核对源协议，显式重新生成并复跑。
+1. 协议有改动时执行 `ddstarter gen proto`，审查差异。使用 `ddstarter verify --targets api,admin --against 旧协议目录` 校验兼容性。只提交源协议和生成配置，禁止提交 proto/gen。
 2. 新表同步维护初始化 SQL、升级脚本和 [GORM 表清单](../api_go/command/gen_model.go)。在隔离开发库验证初始化、旧库升级和重复执行。按 [模型更新步骤](CLI使用说明.md#4-更新模型)预览、确认，再执行 `ddstarter gen model --check`。检查仅比较生成的 Go 文件，不检查全部索引和外键，也不删除移出清单的旧文件。
-3. 在生成项目根执行 `ddstarter verify --targets api,admin --json`。省略目标检查全部已选应用。标准输出为结果，子进程日志走标准错误。首项失败即停止，构建可能写入本地构建目录。命令不自动安装依赖、修复生成物或部署。
+3. 在生成项目根执行 `ddstarter verify --targets api,admin --json`。省略目标检查全部已选应用。标准输出为结果，子进程日志走标准错误。首项失败即停止，构建可能写入本地构建目录。共享协议项目会重新生成所选端的协议代码。应用依赖需提前安装，命令不会部署。
 4. 报告已执行项、跳过项和恢复办法。涉及权限和并发时在 api_go 另跑 `go test -race ./...`。涉及数据库时单列迁移及回退顺序。
 
 | 目标 | verify 实际执行 |

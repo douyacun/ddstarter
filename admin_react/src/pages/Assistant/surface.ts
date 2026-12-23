@@ -1,5 +1,6 @@
+import { queryTools } from './skills';
 import type { XAgentCommand_v0_9 as Command } from '@ant-design/x-card';
-import type { Run, RunEvent, TurnVersions } from '@/gen/agent/v1/agent_pb';
+import type { Run, RunEvent, TurnVersions } from '@ddstarter/proto/agent/v1/agent_pb';
 
 export const capability = {
   version: 'v0.9',
@@ -17,7 +18,7 @@ export type Surface = {
   runId: string;
   revision: bigint;
   commands: Command[];
-  data: Role | Diff;
+  data: Role | Diff | { result: string; tool: string };
 };
 export type View = Run & {
   versions?:TurnVersions;
@@ -72,7 +73,8 @@ function parse(run: View, frames: RunEvent[]): Surface {
   const tool =
     frames[0].payload.case === 'ui' ? frames[0].payload.value.toolName : '';
   const role = tool === 'read_role';
-  if (!role && tool !== 'draft_role_menus') throw Error();
+  const query = queryTools.has(tool);
+  if (!query && !role && tool !== 'draft_role_menus') throw Error();
   const id = run.runId + '-' + tool;
   const commands = frames.map(({ payload }) => {
     if (
@@ -87,7 +89,7 @@ function parse(run: View, frames: RunEvent[]): Surface {
   });
   const { version, catalogId } = capability;
   const common = { id: 'root', value: { path: '/result' } };
-  const root = role
+  const root = query ? { ...common, component: 'AdminQuery' } : role
     ? {
         ...common,
         component: 'RoleResult',
@@ -113,7 +115,11 @@ function parse(run: View, frames: RunEvent[]): Surface {
     ])
   )
     throw Error();
-  if (role) {
+  if (query) {
+    if (!matches(data, { result: data.result, tool }) || typeof data.result !== 'string') throw Error();
+    const result = JSON.parse(data.result);
+    if (!result || typeof result !== 'object' || Array.isArray(result)) throw Error();
+  } else if (role) {
     if (
       !matches(data, {
         id: data.id,
@@ -157,7 +163,7 @@ export function collect(run: View, event: RunEvent): View {
   const cards = run.cards ?? [];
   try {
     const card = parse(run, frames);
-    if (cards.length >= 2 || cards.some((c) => c.id === card.id)) throw Error();
+    if (cards.length >= queryTools.size + 2 || cards.some((c) => c.id === card.id)) throw Error();
     return { ...run, frames: [], cards: [...cards, card] };
   } catch {
     return { ...run, frames: [], incompatible: true };

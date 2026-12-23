@@ -1,7 +1,7 @@
 package dao
 
 import (
-	pb "ddstarter/api_go/gen/system/v1"
+	pb "ddstarter/proto/gen/go/system/v1"
 	"testing"
 )
 

@@ -23,20 +23,20 @@ API 的 MySQL、Redis 和 Agent 专用数据库可使用独立托管服务。本
 
 ## B10 构建镜像
 
-CLI 1.3.0 和模板 1.2.1 已将 Dockerfile、忽略规则及选中端的部署文件纳入固定清单。创建项目默认按端选择部署配置，可用 `--deploy none` 关闭。通过 [CLI 使用说明](CLI使用说明.md)创建项目时，镜像名前缀自动取项目 ID。旧版项目保留原 CLI 和模板进行同版本增补，跨版本采用人工核对。本节的命令在 DDStarter 根执行。生成项目按自己的镜像名调整，分仓时构建上下文仍为各应用目录。
+CLI 1.3.0 和模板 1.2.1 已将 Dockerfile、忽略规则及选中端的部署文件纳入固定清单。创建项目默认按端选择部署配置，可用 `--deploy none` 关闭。通过 [CLI 使用说明](CLI使用说明.md)创建项目时，镜像名前缀自动取项目 ID。旧版项目保留原 CLI 和模板进行同版本增补，跨版本采用人工核对。本节命令使用项目根目录作为构建上下文。各端 Dockerfile.dockerignore 仅放行必要源码、协议和依赖锁。构建阶段用固定版本工具生成所需协议，不读取宿主机生成目录。生成项目按自己的镜像名调整，分仓时构建上下文仍为各应用目录。
 
 ~~~sh
-docker build -t ddstarter-api:local api_go
-docker build -t ddstarter-admin:local admin_react
-docker build --target static -t ddstarter-web:local web_nextjs
-docker build -t ddstarter-agent:local agent_go
+docker build -t ddstarter-api:local -f api_go/Dockerfile .
+docker build -t ddstarter-admin:local -f admin_react/Dockerfile .
+docker build --target static -t ddstarter-web:local -f web_nextjs/Dockerfile .
+docker build -t ddstarter-agent:local -f agent_go/Dockerfile .
 ~~~
 
 会员网站需要项目配置 `web_nextjs/project.json` 中的 `member=true`。构建时改用以下命令，按实际地址设置站点源。静态和动态网站使用各自独立的发布标签，切换时更新 `WEB_IMAGE`。修改站点域名后应重建带有 canonical 地址的页面。
 
 ~~~sh
 docker build --target ssr --build-arg SITE_URL=https://www.example.org \
-  -t studio-web:member web_nextjs
+  -t studio-web:member -f web_nextjs/Dockerfile .
 ~~~
 
 | 镜像 | 构建与运行 | 探针 |

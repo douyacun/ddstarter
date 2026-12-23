@@ -41,7 +41,7 @@ func TestAgentImportDirection(t *testing.T) {
 			switch path {
 			case ".git", "files", "vendor": // 本地运行数据和 Go 依赖不属于项目源码。
 				return filepath.SkipDir
-			case "internal/app/testdata", "config", "agents", "skills", "internal", "gen", "gen/agent", "gen/agent/v1", "gen/agent/v1/agentv1connect", "gen/common", "gen/common/v1", "scripts":
+			case "internal/app/testdata", "config", "agents", "skills", "internal", "scripts":
 				return nil
 			}
 			if allowed[path] == nil && !skillDir.MatchString(path) {
@@ -56,7 +56,7 @@ func TestAgentImportDirection(t *testing.T) {
 		}
 		switch path {
 		case "internal/app/testdata/a2ui-v0.9.jsonl", "internal/app/testdata/a2ui-v0.9-cases.json", "internal/app/testdata/member-text-v0.9.jsonl",
-			".dockerignore", ".gitignore", "AGENTS.md", "Dockerfile", "buf.gen.yaml", "go.mod", "go.sum", "config/config.yaml", "agent_go":
+			"Dockerfile.dockerignore", ".gitignore", "AGENTS.md", "Dockerfile", "go.mod", "go.sum", "config/config.yaml", "agent_go":
 			return nil
 		}
 		dir := filepath.ToSlash(filepath.Dir(path))
@@ -64,8 +64,7 @@ func TestAgentImportDirection(t *testing.T) {
 		switch {
 		case asset.MatchString(path), dir == "scripts" && strings.HasSuffix(path, ".sql"):
 			return nil
-		case strings.HasPrefix(path, "gen/") && (strings.HasSuffix(path, ".pb.go") || strings.HasSuffix(path, ".connect.go")):
-			return nil
+
 		case path == "main.go", path == "architecture_test.go", dir != "." && deps != nil && strings.HasSuffix(path, ".go"):
 		default:
 			t.Errorf("文件不符合 agent_go 目录约定 %s", path)
@@ -83,6 +82,9 @@ func TestAgentImportDirection(t *testing.T) {
 			}
 			if name == project+"/api_go" || strings.HasPrefix(name, project+"/api_go/") {
 				t.Errorf("%s 直接引用业务 API %s", path, name)
+			}
+			if protocol, ok := strings.CutPrefix(name, project+"/proto/gen/go/"); ok && !strings.HasSuffix(path, "_test.go") && !deps["gen/"+protocol] {
+				t.Errorf("%s 不应依赖协议 %s", path, name)
 			}
 			if local, ok := strings.CutPrefix(name, project+"/agent_go/"); ok && !strings.HasSuffix(path, "_test.go") && !deps[local] {
 				t.Errorf("%s 不应依赖 %s", path, local)

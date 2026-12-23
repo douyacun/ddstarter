@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -34,6 +35,11 @@ func (a *Definition) Visible(owner string) bool {
 }
 
 var identifier = regexp.MustCompile("^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
+
+// AllowsTool 只有后台主入口可选自动发现。会员及子助手在加载阶段拒绝通配符。
+func (a *Definition) AllowsTool(name string) bool {
+	return a.Audience == "admin" && len(a.Tools) == 1 && a.Tools[0] == "*" || slices.Contains(a.Tools, name)
+}
 
 // Load 按入口顺序构造森林，任一重复引用、跨受众移交或非法能力都拒绝整个快照。
 func Load(dir string, entries []string, models map[string]string) ([]*Definition, []byte, error) {
@@ -92,6 +98,9 @@ func Load(dir string, entries []string, models map[string]string) ([]*Definition
 		}
 		used := map[string]bool{"transfer_to_agent": true}
 		for _, t := range d.Tools {
+			if t == "*" && audience == "" && d.Audience == "admin" && len(d.Tools) == 1 {
+				continue
+			}
 			if !identifier.MatchString(t) || used[t] {
 				return nil, fmt.Errorf("%s 工具名非法或重复", key)
 			}

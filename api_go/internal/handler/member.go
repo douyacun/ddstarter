@@ -15,8 +15,8 @@ import (
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
-	pb "ddstarter/api_go/gen/member/v1"
-	rpc "ddstarter/api_go/gen/member/v1/memberv1connect"
+	pb "ddstarter/proto/gen/go/member/v1"
+	rpc "ddstarter/proto/gen/go/member/v1/memberv1connect"
 	"ddstarter/api_go/internal/dao"
 	"ddstarter/api_go/internal/i18n"
 	"ddstarter/api_go/internal/model"

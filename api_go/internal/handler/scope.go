@@ -6,7 +6,7 @@ import (
 	"sort"
 
 	"connectrpc.com/connect"
-	pb "ddstarter/api_go/gen/system/v1"
+	pb "ddstarter/proto/gen/go/system/v1"
 	"ddstarter/api_go/internal/access"
 	"ddstarter/api_go/internal/i18n"
 	"ddstarter/api_go/internal/middleware"

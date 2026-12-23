@@ -17,11 +17,11 @@ func TestProjectWorkflow(t *testing.T) {
 		want    []string
 		omit    []string
 	}{
-		{"backend", "api", []string{"操作", "guardRole", "gen model --check", "go vet ./...", "proto --check --targets api"}, []string{"admin_react/", "agent_go", "pnpm build"}},
-		{"panel", "api,admin,agent", []string{"SaveForm.tsx", "doUpdateRole", "agent_go/config/config.yaml", "pnpm test --runInBand"}, []string{"web_nextjs/", "cli/bin/", "会员助手"}},
+		{"backend", "api", []string{"操作", "guardRole", "gen model --check", "go vet ./...", "proto --targets api"}, []string{"admin_react/", "agent_go", "pnpm build"}},
+		{"panel", "api,admin,agent", []string{"SaveForm.tsx", "systemActions.UpdateRole", "mcp.v1.tool", "agent_go/config/config.yaml", "pnpm test --runInBand"}, []string{"web_nextjs/", "cli/bin/", "会员助手"}},
 		{"external", "admin,agent", []string{"管理助手", "MenuDiff", "agent_go/config/config.yaml"}, []string{"api_go/", "会员助手"}},
 		{"static", "web", []string{"静态导出", "pnpm build"}, []string{"api_go/", "admin_react/", "数据库设计与迁移", "gen proto", "agent_go"}},
-		{"members", "api,web,mobile,member", []string{"web_nextjs/lib/backend.ts", "mobile_uniapp/src/account/index.vue", "proto --check --targets api,web,mobile"}, []string{"在一个仓库中", "admin_react/", "## Android", "## iOS", "会员助手", "静态导出"}},
+		{"members", "api,web,mobile,member", []string{"web_nextjs/lib/backend.ts", "mobile_uniapp/src/account/index.vue", "proto --targets api,web,mobile"}, []string{"在一个仓库中", "admin_react/", "## Android", "## iOS", "会员助手", "静态导出"}},
 		{"personal", "api,web,mobile,desktop,member,agent", []string{"agent_go/skills/member/SKILL.md", "TextResult", "## 微信小程序"}, []string{"管理助手", "roles/SKILL.md", "## iOS"}},
 		{"desktopapp", "desktop", []string{"cargo test --locked", "desktop_tauri/src-tauri/src/main.rs"}, []string{"api_go/", "pnpm tsc", "gen proto"}},
 	} {
@@ -38,12 +38,21 @@ func TestProjectWorkflow(t *testing.T) {
 			b, err := read(".", "AGENTS.md")
 			must(t, err)
 			selected := strings.Split(tc.targets, ",")
-			if _, err := os.Stat("proto/mcp/v1/role_tools.proto"); (err == nil) != slices.Contains(selected, "api") {
-				t.Fatal("MCP 契约应只随 API 分发")
-			}
+
 			links := string(b)
 			admin := slices.Contains(selected, "admin")
 			api := slices.Contains(selected, "api")
+			for path, want := range map[string]bool{
+				"proto/mcp/v1/role_tools.proto":              api || admin,
+				"proto/buf.gen.yaml":                         api,
+				"api_go/internal/handler/agent_approval.go":  api,
+				"proto/buf.web.yaml":                         admin,
+				"admin_react/src/pages/Assistant/Review.tsx": admin && slices.Contains(selected, "agent"),
+			} {
+				if _, err := os.Stat(path); (err == nil) != want {
+					t.Fatalf("工具契约或审批入口裁剪错误 %s", path)
+				}
+			}
 			const langSkill = ".agents/skills/i18n/SKILL.md"
 			if strings.Contains(links, "("+langSkill+")") != (api || admin) || strings.Contains(links, "## API 中英文") != api || strings.Contains(links, "## 后台中英文") != admin {
 				t.Fatal("按端分发中英文开发约定")

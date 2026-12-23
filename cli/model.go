@@ -80,6 +80,23 @@ func models(o options, r *result) error {
 	if e != nil {
 		return e
 	}
+	if sharedProto() {
+		if e = ensureProto(".", []string{"api"}, true); e != nil {
+			return e
+		}
+		if e = os.CopyFS(filepath.Join(tmp, "proto", "gen", "go"), os.DirFS("proto/gen/go")); e != nil {
+			return e
+		}
+		for _, name := range []string{"go.mod", "go.sum"} {
+			b, err := read(".", "proto/"+name)
+			if err != nil {
+				return err
+			}
+			if err = os.WriteFile(filepath.Join(tmp, "proto", name), b, 0600); err != nil {
+				return err
+			}
+		}
+	}
 	cmd := exec.Command("go", "run", ".", "gen_model")
 	cmd.Dir = filepath.Join(tmp, "api_go")
 	cmd.Env = append(os.Environ(), "GOWORK=off")
@@ -167,7 +184,11 @@ func applyGenerated(tmp string, before, changed files) (err error) {
 		}
 		for _, p := range written {
 			current, e := read(".", p)
-			if e != nil || !bytes.Equal(current, changed[p]) || os.Rename(filepath.Join(tmp, "backup", p), p) != nil {
+			unchanged := e == nil && bytes.Equal(current, changed[p])
+			if changed[p] == nil {
+				unchanged = os.IsNotExist(e)
+			}
+			if !unchanged || os.Rename(filepath.Join(tmp, "backup", p), p) != nil {
 				recovery, e := os.CreateTemp(".", ".ddstarter-recover-*")
 				if e == nil {
 					_, e = recovery.Write(before[p])
@@ -193,7 +214,12 @@ func applyGenerated(tmp string, before, changed files) (err error) {
 		if e != nil || !bytes.Equal(data, before[p]) {
 			return conflict("生成文件已被修改 " + p)
 		}
-		if err = os.Rename(filepath.Join(tmp, p), p); err != nil {
+		if changed[p] == nil {
+			err = os.Remove(p)
+		} else {
+			err = os.Rename(filepath.Join(tmp, p), p)
+		}
+		if err != nil {
 			return err
 		}
 		written = append(written, p)

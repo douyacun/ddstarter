@@ -1,2 +1,7 @@
 .DS_Store
 .idea/
+
+/proto/gen/
+/proto/node_modules/
+/node_modules/
+/go.work.sum

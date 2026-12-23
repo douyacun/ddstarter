@@ -23,7 +23,7 @@ DDStarter 用于反复创建独立项目。启用完整云端能力时部署两�
 
 ### 当前基线
 
-系统模块以 `proto/` 为契约来源。`api_go/gen/` 和 `admin_react/src/gen/` 分别存放 Go 与 TS 生成代码。React 使用 Connect-Web，系统 RPC 使用 `internal/handler` 的应用逻辑。已移除重复 Entity，保留 GORM 模型。
+系统模块以 `proto/` 为契约来源。`proto/gen/go/` 和 `proto/gen/ts/` 分别存放 Go 与 TS 生成代码。React 使用 Connect-Web，系统 RPC 使用 `internal/handler` 的应用逻辑。已移除重复 Entity，保留 GORM 模型。
 
 各端生成代码随项目独立构建。系统、助手及会员按不同主体和入口鉴权。当前目录和发布边界见[M4 多端模板使用说明](M4多端模板使用说明.md)。
 
@@ -93,11 +93,11 @@ ConnectRPC 统一业务 RPC 入口，底层仍使用 HTTP。当前模板已移�
 ~~~text
 ddstarter/
 ├── proto/                       # 契约与生成配置
+│   ├── gen/                     # 本地生成 go、ts、mobile，Git 忽略
 │   ├── common/v1/               # 已有多个消费者的公共消息
 │   ├── system/v1/               # 登录、用户、角色、菜单
 │   └── agent/v1/                # 通用会话、执行、事件、取消
 ├── api_go/
-│   ├── gen/                     # 系统契约生成代码
 │   └── internal/
 │       ├── modules/system/
 │       │   ├── rpc/             # Connect 请求、响应与错误适配

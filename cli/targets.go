@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -76,6 +77,10 @@ func include(c config, p string) bool {
 	}
 	member := has(c, "member")
 	switch dir {
+	case "go.work":
+		return has(c, "api") || agentSource(c)
+	case "pnpm-workspace.yaml":
+		return has(c, "admin") || member && (has(c, "mobile") || has(c, "web"))
 	case ".agents":
 		if strings.HasPrefix(rest, "skills/i18n/") {
 			return has(c, "admin") || has(c, "api")
@@ -104,7 +109,7 @@ func include(c config, p string) bool {
 		if !agentSource(c) && !(has(c, "api") && has(c, "agent") && (rest == "AGENTS.md" || bundleFile(p))) {
 			return false
 		}
-		if rest == "agents/admin.yaml" || rest == "skills/roles/SKILL.md" {
+		if rest == "agents/admin.yaml" || rest == "skills/roles/SKILL.md" || rest == "skills/admin/SKILL.md" {
 			return has(c, "admin")
 		}
 		if rest == "agents/member.yaml" || rest == "skills/member/SKILL.md" {
@@ -144,6 +149,11 @@ func include(c config, p string) bool {
 		}
 		return has(c, "desktop") && (member || rest != "src/Member.tsx" && rest != "src-tauri/src/cloud.rs")
 	case "proto":
+		// 旧版系统协议没有引用 MCP 选项，按快照保持独立后台的原始文件集合。
+		if rest == "mcp/v1/role_tools.proto" && has(c, "admin") && !has(c, "api") {
+			list, _ := templateInputs(c.Archive)
+			return strings.Contains(list, "\nproto/package.json\n")
+		}
 		if strings.HasPrefix(rest, "mcp/") {
 			return has(c, "api")
 		}
@@ -152,6 +162,12 @@ func include(c config, p string) bool {
 		switch rest {
 		case "common/v1/base.proto", "agent/v1/agent.proto", "buf.yaml":
 			return agentSource(c) || site || mobile || has(c, "api") || has(c, "admin")
+		case "package.json", "pnpm-lock.yaml":
+			return has(c, "admin") || site || mobile
+		case "go.mod", "go.sum":
+			return has(c, "api") || agentSource(c)
+		case "buf.agent.yaml":
+			return agentSource(c)
 		case "buf.site.yaml":
 			return site
 		case "buf.web.yaml":
@@ -177,6 +193,20 @@ func include(c config, p string) bool {
 func renderClient(path string, b []byte, c config) ([]byte, error) {
 	dir, rel, _ := strings.Cut(path, "/")
 	member := has(c, "member")
+	if !member && rel == "Dockerfile" && dir == "web_nextjs" {
+		// 纯静态站无协议、工作区和生成器依赖。
+		var lines []string
+		for _, line := range strings.Split(string(b), "\n") {
+			if strings.HasSuffix(line, " AS buf") || strings.Contains(line, "go install github.com/bufbuild/buf/") || strings.HasPrefix(line, "COPY --from=buf ") || strings.HasPrefix(line, "COPY pnpm-workspace.yaml ") || strings.HasPrefix(line, "COPY proto/") || strings.Contains(line, " buf generate proto ") {
+				continue
+			}
+			lines = append(lines, line)
+		}
+		return []byte(strings.Join(lines, "\n")), nil
+	}
+	if !member && rel == "pnpm-lock.yaml" {
+		return bytes.ReplaceAll(b, []byte("      '@ddstarter/proto':\n        specifier: workspace:*\n        version: link:../proto\n"), nil), nil
+	}
 	// 无助手时不引入运行目录与组件，增补时由模板冲突检测保护用户改动。
 	if c.Archive != legacySHA && !has(c, "agent") && (path == "web_nextjs/components/desk.tsx" || path == "desktop_tauri/src/Member.tsx") {
 		head, rest, ok := strings.Cut(string(b), "{/* member-surface */}")
@@ -200,6 +230,11 @@ func renderClient(path string, b []byte, c config) ([]byte, error) {
 	name, id := c.Project.Name, c.Project.ID
 	switch rel {
 	case "package.json":
+		if !member {
+			if deps, ok := m["dependencies"].(map[string]any); ok {
+				delete(deps, "@ddstarter/proto")
+			}
+		}
 		m["name"] = id + "-" + strings.Split(dir, "_")[0]
 	case "project.json", "src/project.json":
 		m["name"] = name
@@ -388,7 +423,9 @@ func environmentExample(source string, c config) ([]byte, error) {
 }
 
 // relDocker 列出端内只用于容器化的文件，禁用部署时仍保留原生编译入口。
-func relDocker(p string) bool { return p == "Dockerfile" || p == ".dockerignore" || p == "nginx.conf" }
+func relDocker(p string) bool {
+	return p == "Dockerfile" || p == ".dockerignore" || p == "Dockerfile.dockerignore" || p == "nginx.conf"
+}
 
 // validateFeatures 在向导选择阶段与非交互创建中使用同一套功能依赖规则。
 func validateFeatures(c config) error {

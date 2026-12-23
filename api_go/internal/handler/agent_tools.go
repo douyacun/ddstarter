@@ -2,8 +2,6 @@ package handler
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -13,15 +11,15 @@ import (
 	"net/http"
 	"time"
 
-	mcp "ddstarter/api_go/gen/mcp/v1"
-	pb "ddstarter/api_go/gen/system/v1"
-	rpc "ddstarter/api_go/gen/system/v1/systemv1connect"
+	mcp "ddstarter/proto/gen/go/mcp/v1"
+	pb "ddstarter/proto/gen/go/system/v1"
+	rpc "ddstarter/proto/gen/go/system/v1/systemv1connect"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
 	"ddstarter/api_go/internal/delegation"
 	"ddstarter/api_go/internal/middleware"
 	"ddstarter/api_go/internal/model"
-	"google.golang.org/protobuf/proto"
+	"github.com/redis/go-redis/v9"
 )
 
 type object = map[string]any
@@ -42,6 +40,9 @@ func businessCallback(w http.ResponseWriter, r *http.Request) {
 	ctx := middleware.DelegatedActor(r.Context(), id)
 	if r.URL.Path == "/internal/agent/decision" {
 		result := commitDecision(ctx, id, run, b)
+		if result == "denied" {
+			_ = auditTool(ctx, run, "decision", "denied", 0)
+		}
 		slog.InfoContext(ctx, "助手决议", "actor", id, "run", run, "result", result)
 		if result == "" {
 			w.WriteHeader(503)
@@ -97,9 +98,17 @@ func businessCallback(w http.ResponseWriter, r *http.Request) {
 // roleTools 只绑定角色工具的执行函数。契约新增方法时必须同步显式绑定。
 func roleTools() []businessTool {
 	methods := mcp.File_mcp_v1_role_tools_proto.Services().ByName("RoleToolsService").Methods()
+	draft := toolHandler(methods.ByName("DraftRoleMenus"), draftRoleMenus)
+	draft.apply = func(ctx context.Context, raw json.RawMessage, _ approvalProof) error {
+		var req pb.UpdateRoleRequest
+		if json.Unmarshal(raw, &req) != nil {
+			return bad()
+		}
+		return applyRoleUpdate(ctx, cli.Session(ctx), &req)
+	}
 	tools := []businessTool{
 		toolHandler(methods.ByName("ReadRole"), readRole),
-		toolHandler(methods.ByName("DraftRoleMenus"), draftRoleMenus),
+		draft,
 	}
 	if len(tools) != methods.Len() {
 		panic("角色工具契约与绑定数量不一致")
@@ -112,7 +121,7 @@ func roleSnapshot(ctx context.Context, id int64) (*pb.Role, []int64, error) {
 	if id < 1 {
 		return nil, nil, bad()
 	}
-	res, e := doGetRole(ctx, &pb.GetRoleRequest{Id: id})
+	res, e := actions.GetRole(ctx, &pb.GetRoleRequest{Id: id})
 	if e != nil {
 		return nil, nil, e
 	}
@@ -159,14 +168,13 @@ func draftRoleMenus(ctx context.Context, run string, in *mcp.DraftRoleMenusReque
 	if e = guardRole(ctx, db, in.Id, req.Menus); e != nil {
 		return nil, e
 	}
-	payload := delegation.Body(req)
-	sum := fmt.Sprintf("%x", sha256.Sum256(payload))
-	uid := middleware.CtxUserId(ctx)
-	frozen := &model.AdminAgentConfirmation{RunID: run, Actor: uid, Approval: rand.Text(), Digest: sum, Payload: payload, Expires: time.Now().Add(5 * time.Minute).UnixMilli()}
-	if dao.FreezeDecision(db, frozen) != nil {
-		return nil, internalError()
+	after, _ := json.Marshal(req)
+	payload, _ := json.Marshal(adminChange{Tool: "draft_role_menus", After: after})
+	a, e := freezeApproval(ctx, run, payload, fmt.Sprintf("角色 %s（编号 %d）的菜单将从 %v 调整为 %v，影响 %d 个账号。", r.Name, in.Id, old, in.Menus, r.GetAccountCount()))
+	if e != nil {
+		return nil, e
 	}
-	return object{"before": old, "after": in.Menus, "approval": object{"id": frozen.Approval, "digest": sum, "expires_at": frozen.Expires, "summary": fmt.Sprintf("角色 %s（编号 %d）的菜单将从 %v 调整为 %v，影响 %d 个账号。", r.Name, in.Id, old, in.Menus, r.GetAccountCount())}}, nil
+	return object{"before": old, "after": in.Menus, "approval": a}, nil
 }
 
 // commitDecision 先核对回执，再在同一个事务中复核授权、版本并提交。空结果表示未知，必须查询原回执。
@@ -184,7 +192,7 @@ func commitDecision(ctx context.Context, actor int64, run string, b []byte) stri
 	}
 	defer tx.Rollback()
 	frozen := &model.AdminAgentConfirmation{RunID: run, Actor: actor, Approval: in.ID, Digest: in.Digest}
-	if e := dao.LockDecision(tx, frozen); e != nil {
+	if e := dao.ReadDecision(tx, frozen, true); e != nil {
 		if errors.Is(e, sql.ErrNoRows) {
 			return "denied"
 		}
@@ -193,26 +201,38 @@ func commitDecision(ctx context.Context, actor int64, run string, b []byte) stri
 	if frozen.Committed == 1 {
 		return "committed"
 	}
-	req := new(pb.UpdateRoleRequest)
-	if time.Now().UnixMilli() >= frozen.Expires || fmt.Sprintf("%x", sha256.Sum256(frozen.Payload)) != in.Digest || proto.Unmarshal(frozen.Payload, req) != nil {
+	var change adminChange
+	if time.Now().UnixMilli() >= frozen.Expires || dao.Fingerprint(frozen.Payload) != in.Digest || json.Unmarshal(frozen.Payload, &change) != nil {
 		return "denied"
 	}
-
-	for _, method := range []string{rpc.RoleServiceGetRoleProcedure, rpc.RoleServiceUpdateRoleProcedure} {
-		var e error
-		ctx, e = middleware.Authorize(ctx, method, tx, true)
-		if e != nil {
+	var proof approvalProof
+	data, err := cli.RedisClient.Get(ctx, proofKey(frozen)).Bytes()
+	if err != nil && !errors.Is(err, redis.Nil) {
+		return ""
+	}
+	if err != nil || json.Unmarshal(data, &proof) != nil || proof.Session == "" {
+		return "denied"
+	}
+	proof.before = change.Before
+	ctx = middleware.ApprovalTransaction(ctx, proof.Session)
+	for _, tool := range businessTools {
+		if tool.name != change.Tool || tool.apply == nil {
+			continue
+		}
+		for _, method := range tool.procedures {
+			ctx, err = middleware.Authorize(ctx, method, tx, true)
+			if err != nil {
+				return "denied"
+			}
+		}
+		if !middleware.AllowAgent(ctx, tx, true) || tool.apply(ctx, change.After, proof) != nil {
 			return "denied"
 		}
+		if auditTool(ctx, run, tool.name, "committed", targetID(change.After)) != nil || dao.MarkDecision(tx, run) != nil || tx.Commit().Error != nil {
+			return ""
+		}
+		cli.RedisClient.Del(ctx, proofKey(frozen))
+		return "committed"
 	}
-	if !middleware.AllowAgent(ctx, tx, true) || applyRoleUpdate(ctx, tx, req) != nil {
-		return "denied"
-	}
-	if dao.MarkDecision(tx, run) != nil {
-		return ""
-	}
-	if e := commitBindings(ctx, tx); e != nil {
-		return ""
-	}
-	return "committed"
+	return "denied"
 }

@@ -6,12 +6,14 @@ import { Alert, Button, Space, Tag } from 'antd';
 import MenuTree from '../system/Role/components/MenuTree';
 import type { Grant } from '../system/Role/permissions';
 import { capability, type Surface, type Role, type Diff } from './surface';
+import { AdminQuery } from './Review';
 import styles from './index.less';
 
 // 本地目录只接受经过 surface.ts 完整校验的指令，组件拿不到 API 客户端。
 registerCatalog({
   $id: capability.catalogId,
   components: {
+    AdminQuery: { type: 'object', required: ['value'] },
     RoleResult: { type: 'object', required: ['value'] },
     MenuDiff: { type: 'object', required: ['value'] },
   },
@@ -147,7 +149,7 @@ function MenuDiff({ value }: { value: Diff }) {
     </>
   );
 }
-const components = { RoleResult, MenuDiff };
+const components = { RoleResult, MenuDiff, AdminQuery };
 class Boundary extends Component<{ children: ReactNode }> {
   state = { failed: false };
   static getDerivedStateFromError() {

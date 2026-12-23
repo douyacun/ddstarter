@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
-	pb "ddstarter/agent_go/gen/agent/v1"
+	pb "ddstarter/proto/gen/go/agent/v1"
 	"ddstarter/agent_go/internal/contract"
 	"ddstarter/agent_go/internal/storage"
 )
@@ -26,8 +26,8 @@ func (s *Engine) ListAgents(ctx context.Context, q *connect.Request[pb.ListAgent
 		}
 		item := &pb.Assistant{Name: a.Name, Description: a.Description}
 		if slices.Contains(a.Skills, "roles") {
-			for _, name := range a.Tools {
-				if name == "read_role" || name == "draft_role_menus" {
+			for _, name := range []string{"read_role", "draft_role_menus"} {
+				if a.AllowsTool(name) {
 					item.SkillActions = append(item.SkillActions, name)
 				}
 			}

@@ -1,5 +1,5 @@
 import { msg } from '@/i18n';
-import type { LoginEntry } from '@/gen/system/v1/system_pb';
+import type { LoginEntry } from '@ddstarter/proto/system/v1/system_pb';
 import { operations } from '@/services/system/rpc';
 import Records, { columns } from './Records';
 

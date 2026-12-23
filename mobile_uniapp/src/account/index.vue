@@ -10,7 +10,7 @@ import {
   decodeText,
   key,
 } from '../platform/api';
-import type { MemberProfile, MemberFileInfo } from '../gen/rpc';
+import type { MemberProfile, MemberFileInfo } from '@ddstarter/proto/mobile';
 import project from '../project.json';
 const profile = ref<MemberProfile>(),
   files = ref<MemberFileInfo[]>([]),

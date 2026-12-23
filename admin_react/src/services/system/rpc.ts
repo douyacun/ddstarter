@@ -9,14 +9,14 @@ import {
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { message } from "antd";
 import { create } from "@bufbuild/protobuf";
-import { BaseParamSchema, type BaseResp } from "@/gen/common/v1/base_pb";
+import { BaseParamSchema, type BaseResp } from "@ddstarter/proto/common/v1/base_pb";
 import {
   OperationsService,
   AccountService,
   MenuService,
   RoleService,
   UserService,
-} from "@/gen/system/v1/system_pb";
+} from "@ddstarter/proto/system/v1/system_pb";
 import { getToken, loginURL, removeToken } from "@/utils/auth";
 
 // 使用同源代理。拒绝或冲突只反馈一次，尤其不能自动重试已发生的写入。

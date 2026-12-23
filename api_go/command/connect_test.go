@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	pb "ddstarter/api_go/gen/system/v1"
-	rpc "ddstarter/api_go/gen/system/v1/systemv1connect"
+	pb "ddstarter/proto/gen/go/system/v1"
+	rpc "ddstarter/proto/gen/go/system/v1/systemv1connect"
 	"ddstarter/api_go/internal"
 	"ddstarter/api_go/internal/access"
 	"ddstarter/api_go/internal/middleware"
@@ -100,7 +100,19 @@ func checkConnect(t *testing.T, db *gorm.DB, encrypted string, pk *rsa.PublicKey
 	must(e)
 	current, e := account.GetCurrentUser(ctx, signed(&pb.GetCurrentUserRequest{}, admin))
 	must(e)
-	if len(current.Msg.Permissions) != 26 {
+	expected := map[string]bool{}
+	for _, op := range access.System.Methods {
+		if op.Permission != "" {
+			expected[op.Permission] = true
+		}
+	}
+	for _, code := range current.Msg.Permissions {
+		if !expected[code] {
+			t.Fatal("意外权限", code)
+		}
+		delete(expected, code)
+	}
+	if len(expected) != 0 {
 		t.Fatal("管理员权限不完整")
 	}
 	if current.Msg.Item.Name != "当前账号" || current.Msg.Item.Status != 1 {

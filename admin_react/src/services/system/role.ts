@@ -1,5 +1,5 @@
 import { msg } from '@/i18n';
-import type { RoleSummary } from '@/gen/system/v1/system_pb';
+import type { RoleSummary } from '@ddstarter/proto/system/v1/system_pb';
 import { id, numberOf, pagination, result, roles } from './rpc';
 
 /** 转换角色公共字段，版本及菜单仅由详情接口提供。 */

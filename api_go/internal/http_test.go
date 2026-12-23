@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	pb "ddstarter/api_go/gen/system/v1"
-	rpc "ddstarter/api_go/gen/system/v1/systemv1connect"
+	pb "ddstarter/proto/gen/go/system/v1"
+	rpc "ddstarter/proto/gen/go/system/v1/systemv1connect"
 	"github.com/dchest/captcha"
 )
 

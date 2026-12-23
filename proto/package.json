@@ -1,0 +1,18 @@
+{
+  "name": "@ddstarter/proto",
+  "private": true,
+  "version": "0.0.0",
+  "exports": {
+    "./mobile": "./gen/mobile/rpc.ts",
+    "./*": "./gen/ts/*.ts"
+  },
+  "typesVersions": {
+    "*": {
+      "mobile": ["gen/mobile/rpc.ts"],
+      "*": ["gen/ts/*"]
+    }
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.5.1"
+  }
+}

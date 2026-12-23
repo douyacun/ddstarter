@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	pb "ddstarter/agent_go/gen/agent/v1"
-	rpc "ddstarter/agent_go/gen/agent/v1/agentv1connect"
+	pb "ddstarter/proto/gen/go/agent/v1"
+	rpc "ddstarter/proto/gen/go/agent/v1/agentv1connect"
 	"ddstarter/agent_go/internal/a2ui"
 	"ddstarter/agent_go/internal/contract"
 	"ddstarter/agent_go/internal/delegation"

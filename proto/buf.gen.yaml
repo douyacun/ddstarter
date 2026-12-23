@@ -1,16 +1,16 @@
 version: v2
 plugins:
   - local: protoc-gen-go
-    out: api_go/gen
+    out: proto/gen/go
     opt: &go
       - paths=source_relative
-      - Mcommon/v1/base.proto=ddstarter/api_go/gen/common/v1;commonv1
-      - Magent/v1/agent.proto=ddstarter/api_go/gen/agent/v1;agentv1
-      - Mmember/v1/member.proto=ddstarter/api_go/gen/member/v1;memberv1
-      - Mcommon/v1/access.proto=ddstarter/api_go/gen/common/v1;commonv1
-      - Mmcp/v1/role_tools.proto=ddstarter/api_go/gen/mcp/v1;mcpv1
-      - Msystem/v1/system.proto=ddstarter/api_go/gen/system/v1;systemv1
+      - Mcommon/v1/base.proto=ddstarter/proto/gen/go/common/v1;commonv1
+      - Magent/v1/agent.proto=ddstarter/proto/gen/go/agent/v1;agentv1
+      - Mmember/v1/member.proto=ddstarter/proto/gen/go/member/v1;memberv1
+      - Mcommon/v1/access.proto=ddstarter/proto/gen/go/common/v1;commonv1
+      - Mmcp/v1/role_tools.proto=ddstarter/proto/gen/go/mcp/v1;mcpv1
+      - Msystem/v1/system.proto=ddstarter/proto/gen/go/system/v1;systemv1
   - local: protoc-gen-connect-go
     exclude_types: [mcp.v1.RoleToolsService]
-    out: api_go/gen
+    out: proto/gen/go
     opt: *go

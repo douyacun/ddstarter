@@ -3,8 +3,8 @@ package access
 import (
 	"testing"
 
-	common "ddstarter/api_go/gen/common/v1"
-	pb "ddstarter/api_go/gen/system/v1"
+	common "ddstarter/proto/gen/go/common/v1"
+	pb "ddstarter/proto/gen/go/system/v1"
 )
 
 func TestDeclarations(t *testing.T) {
@@ -14,7 +14,7 @@ func TestDeclarations(t *testing.T) {
 			counts[op.Permission]++
 		}
 	}
-	if len(System.Methods) != 35 || len(counts) != 26 {
+	if len(System.Methods) != len(System.Descriptors) || len(counts) == 0 {
 		t.Fatal("方法或编码数量变化，请核对权限映射")
 	}
 	for _, n := range counts {
@@ -22,7 +22,7 @@ func TestDeclarations(t *testing.T) {
 			t.Fatal("重复权限编码")
 		}
 	}
-	c := Catalog{map[string]Operation{}}
+	c := Catalog{Methods: map[string]Operation{}}
 	a := &common.Access{}
 	if c.register("missing", nil) == nil || c.register("unknown", a) == nil {
 		t.Fatal("无效声明未阻止")

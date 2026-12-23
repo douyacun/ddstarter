@@ -355,6 +355,9 @@ func (s setupOptions) execute(c config, o options, r *result) error {
 		}
 	}
 	withAgent := (s.mode == "docker" || s.mode == "shared" || s.infra && s.initDB) && agentSource(c) && slices.Contains(apps, "agent")
+	if sharedProto() && len(protocolTargets(c, apps)) > 0 {
+		r.Changes = append(r.Changes, "生成所选端的协议代码")
+	}
 	if withAgent {
 		if _, err := prepareAgent(c, true, r); err != nil {
 			return err
@@ -380,6 +383,15 @@ func (s setupOptions) execute(c config, o options, r *result) error {
 			}
 		}
 		if e = runSetup(".", j, s.infra, ""); e != nil {
+			return e
+		}
+	}
+	if !s.skip || s.initDB {
+		generateFor := apps
+		if s.skip {
+			generateFor = []string{"api"}
+		}
+		if e = ensureProto(".", protocolTargets(c, generateFor), false); e != nil {
 			return e
 		}
 	}

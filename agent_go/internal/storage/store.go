@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	pb "ddstarter/agent_go/gen/agent/v1"
+	pb "ddstarter/proto/gen/go/agent/v1"
 	"ddstarter/agent_go/internal/contract"
 	driver "github.com/go-sql-driver/mysql"
 	"google.golang.org/adk/v2/session"

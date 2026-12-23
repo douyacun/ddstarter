@@ -4,11 +4,14 @@ package access
 import (
 	"fmt"
 	"regexp"
+	"sort"
 
-	common "ddstarter/api_go/gen/common/v1"
-	pb "ddstarter/api_go/gen/system/v1"
+	common "ddstarter/proto/gen/go/common/v1"
+	pb "ddstarter/proto/gen/go/system/v1"
 
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 )
 
 // Operation 只从服务端描述符读取权限和读写属性。
@@ -19,7 +22,10 @@ type Operation struct {
 }
 
 // Catalog 以 RPC 完整方法名为唯一索引。
-type Catalog struct{ Methods map[string]Operation }
+type Catalog struct {
+	Methods     map[string]Operation
+	Descriptors []protoreflect.MethodDescriptor
+}
 
 var code = regexp.MustCompile("^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$")
 
@@ -50,16 +56,25 @@ func (c Catalog) register(name string, a *common.Access) error {
 
 // build 遍历编译后的系统服务描述符，错误声明应在进程接受请求前暴露。
 func build() Catalog {
-	c := Catalog{map[string]Operation{}}
-	services := pb.File_system_v1_system_proto.Services()
-	for i := 0; i < services.Len(); i++ {
-		service := services.Get(i)
-		for j := 0; j < service.Methods().Len(); j++ {
-			m := service.Methods().Get(j)
-			name := "/" + string(service.FullName()) + "/" + string(m.Name())
-			a, _ := proto.GetExtension(m.Options(), common.E_Access).(*common.Access)
-			if err := c.register(name, a); err != nil {
-				panic(err)
+	c := Catalog{Methods: map[string]Operation{}}
+	var files []protoreflect.FileDescriptor
+	protoregistry.GlobalFiles.RangeFilesByPackage(pb.File_system_v1_system_proto.Package(), func(f protoreflect.FileDescriptor) bool {
+		files = append(files, f)
+		return true
+	})
+	sort.Slice(files, func(i, j int) bool { return files[i].Path() < files[j].Path() })
+	for _, f := range files {
+		services := f.Services()
+		for i := 0; i < services.Len(); i++ {
+			service := services.Get(i)
+			for j := 0; j < service.Methods().Len(); j++ {
+				m := service.Methods().Get(j)
+				c.Descriptors = append(c.Descriptors, m)
+				name := "/" + string(service.FullName()) + "/" + string(m.Name())
+				a, _ := proto.GetExtension(m.Options(), common.E_Access).(*common.Access)
+				if err := c.register(name, a); err != nil {
+					panic(err)
+				}
 			}
 		}
 	}

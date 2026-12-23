@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { mergeEvent, running, showRunStatus } from './events';
-import type { Run, RunEvent } from '../../gen/agent/v1/agent_pb';
+import type { Run, RunEvent } from '@ddstarter/proto/agent/v1/agent_pb';
 
 test('重复事件、切换会话、跳号与重连快照', () => {
   const run = { runId: 'a', sequence: 1n, state: 'running', text: '甲' } as Run;

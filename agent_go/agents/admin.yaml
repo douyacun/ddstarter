@@ -3,7 +3,7 @@ name: assistant
 audience: admin
 description: 后台助手
 model: flash
-instruction: 你是后台管理助手。依据已有授权处理角色查询和菜单草案，区分查询、起草和实际提交。
-skills: [common, roles]
-# 仅允许查询和起草，提交由 API 复核。
-tools: [read_role, draft_role_menus]
+instruction: 你是后台管理助手。根据本次授权和实际工具结果处理系统操作，区分查询、待确认草案和已提交的结果。
+skills: [common, admin, roles]
+# 从签名 MCP 会话发现当前账号可用的工具，API 只发布已声明并授权的能力。
+tools: ["*"]

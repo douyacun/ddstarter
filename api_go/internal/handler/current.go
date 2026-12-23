@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
-	pb "ddstarter/api_go/gen/system/v1"
+	pb "ddstarter/proto/gen/go/system/v1"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
 	"ddstarter/api_go/internal/i18n"
@@ -45,15 +45,15 @@ func doGetCaptcha(context.Context, *pb.GetCaptchaRequest) (*pb.GetCaptchaRespons
 }
 
 // 退出仅撤销本次令牌，其他设备继续有效。
-func doLogout(ctx context.Context, _ *pb.LogoutRequest) (*pb.LogoutResponse, error) {
+func (systemActions) Logout(ctx context.Context, _ *pb.LogoutRequest) (*pb.LogoutResponse, error) {
 	if cli.Session(ctx).Exec("DELETE FROM admin_session WHERE user_id=? AND digest=?", middleware.CtxUserId(ctx), middleware.SessionDigest(ctx)).Error != nil {
 		return nil, internalError()
 	}
 	return &pb.LogoutResponse{}, nil
 }
 
-// doGetCurrentUser 读取本人资料及当前可用的操作编码。
-func doGetCurrentUser(ctx context.Context, _ *pb.GetCurrentUserRequest) (*pb.GetCurrentUserResponse, error) {
+// GetCurrentUser 读取本人资料及当前可用的操作编码。
+func (systemActions) GetCurrentUser(ctx context.Context, _ *pb.GetCurrentUserRequest) (*pb.GetCurrentUserResponse, error) {
 	user, e := dao.AdminUser.GetByUserId(ctx, middleware.CtxUserId(ctx))
 	if e != nil {
 		return nil, internalError()
@@ -68,8 +68,8 @@ func doGetCurrentUser(ctx context.Context, _ *pb.GetCurrentUserRequest) (*pb.Get
 	return &pb.GetCurrentUserResponse{Item: dao.AdminUser.Message(user), Permissions: permissions}, nil
 }
 
-// doListCurrentMenus 按本人启用的角色和菜单生成导航树。
-func doListCurrentMenus(ctx context.Context, _ *pb.ListCurrentMenusRequest) (*pb.ListCurrentMenusResponse, error) {
+// ListCurrentMenus 按本人启用的角色和菜单生成导航树。
+func (systemActions) ListCurrentMenus(ctx context.Context, _ *pb.ListCurrentMenusRequest) (*pb.ListCurrentMenusResponse, error) {
 	var list dao.MenuList
 	var e error
 	if middleware.CtxIsAdmin(ctx) {
@@ -84,22 +84,22 @@ func doListCurrentMenus(ctx context.Context, _ *pb.ListCurrentMenusRequest) (*pb
 	return &pb.ListCurrentMenusResponse{Items: tree(list.Messages())}, nil
 }
 
-// doUpdateCurrentUser 修改本人资料，不改变登录名、状态或权限。
-func doUpdateCurrentUser(ctx context.Context, q *pb.UpdateCurrentUserRequest) (*pb.UpdateCurrentUserResponse, error) {
+// UpdateCurrentUser 修改本人资料，不改变登录名、状态或权限。
+func (systemActions) UpdateCurrentUser(ctx context.Context, q *pb.UpdateCurrentUserRequest) (*pb.UpdateCurrentUserResponse, error) {
 	ctx, tx, e := middleware.BeginWrite(ctx)
 	if e != nil {
 		return nil, e
 	}
-	defer tx.Rollback()
+	defer middleware.RollbackWrite(ctx, tx)
 	e = dao.AdminUser.Update(ctx, &pb.UpdateUserRequest{Id: middleware.CtxUserId(ctx), Name: q.Name, Email: q.Email, Phone: q.Phone, Remark: q.Remark}, []interface{}{"name", "email", "phone", "remark"})
-	if e != nil || tx.Commit().Error != nil {
+	if e != nil || middleware.CommitWrite(ctx, tx) != nil {
 		return nil, internalError()
 	}
 	return &pb.UpdateCurrentUserResponse{}, nil
 }
 
-// doChangePassword 校验原密码后只更新本人的密码摘要，原密码错误返回 InvalidArgument。
-func doChangePassword(ctx context.Context, q *pb.ChangePasswordRequest) (*pb.ChangePasswordResponse, error) {
+// ChangePassword 校验原密码后只更新本人的密码摘要，原密码错误返回 InvalidArgument。
+func (systemActions) ChangePassword(ctx context.Context, q *pb.ChangePasswordRequest) (*pb.ChangePasswordResponse, error) {
 	old, e := sensitive.DecryptPassword(q.OldPassword)
 	if e != nil {
 		return nil, bad()
@@ -112,7 +112,7 @@ func doChangePassword(ctx context.Context, q *pb.ChangePasswordRequest) (*pb.Cha
 	if e != nil {
 		return nil, e
 	}
-	defer tx.Rollback()
+	defer middleware.RollbackWrite(ctx, tx)
 	var user model.AdminUser
 	if err := tx.Raw("SELECT id,password FROM admin_user WHERE id=? AND status=1 FOR UPDATE", middleware.CtxUserId(ctx)).Scan(&user).Error; err != nil {
 		return nil, internalError()
@@ -122,7 +122,7 @@ func doChangePassword(ctx context.Context, q *pb.ChangePasswordRequest) (*pb.Cha
 	}
 	// 只写密码列，避免空值覆盖资料及账号状态。
 	hash, e := sensitive.IPasswordImpl.Encrypt(next)
-	if e != nil || tx.Model(&user).Update("password", hash).Error != nil || tx.Exec("DELETE FROM admin_session WHERE user_id=? AND digest<>?", user.ID, middleware.SessionDigest(ctx)).Error != nil || tx.Commit().Error != nil {
+	if e != nil || tx.Model(&user).Update("password", hash).Error != nil || tx.Exec("DELETE FROM admin_session WHERE user_id=? AND digest<>?", user.ID, middleware.SessionDigest(ctx)).Error != nil || middleware.CommitWrite(ctx, tx) != nil {
 		return nil, internalError()
 	}
 	return &pb.ChangePasswordResponse{}, nil

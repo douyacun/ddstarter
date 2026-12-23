@@ -15,9 +15,9 @@ import (
 	"time"
 
 	"ddstarter/api_go/config"
-	agentpb "ddstarter/api_go/gen/agent/v1"
-	mcp "ddstarter/api_go/gen/mcp/v1"
-	pb "ddstarter/api_go/gen/system/v1"
+	agentpb "ddstarter/proto/gen/go/agent/v1"
+	mcp "ddstarter/proto/gen/go/mcp/v1"
+	pb "ddstarter/proto/gen/go/system/v1"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
 	"ddstarter/api_go/internal/delegation"
@@ -312,8 +312,14 @@ func checkAgentTools(t *testing.T, exec func(string, ...any)) {
 	// 普通账号仅有查询权限。列举后撤掉菜单，执行时必须重新查库。
 	exec("INSERT INTO admin_menu_resource(menu_id,path,permission) VALUES (3,'/system.v1.RoleService/GetRole','system.role.read')")
 	exec("INSERT INTO admin_role_menu(role_id,menu_id) VALUES (7,3)")
-	if list := businessTools.list(ordinary); len(list) != 1 || list[0]["name"] != "read_role" || list[0]["outputSchema"] == nil || list[0]["annotations"].(object)["readOnlyHint"] != true || list[0]["procedures"] != nil {
+	if list := businessTools.list(ordinary); len(list) == 0 || list[0]["name"] != "read_role" || list[0]["outputSchema"] == nil || list[0]["annotations"].(object)["readOnlyHint"] != true || list[0]["procedures"] != nil {
 		t.Fatal("工具权限未按交集过滤", list)
+	}
+	for _, item := range businessTools.list(ordinary) {
+		switch item["name"] {
+		case "draft_role_menus", "draft_update_role", "list_users", "draft_delete_user":
+			t.Fatal("列出了未授权工具", item["name"])
+		}
 	}
 	// 对同一条持久化卡片校验入口开关、会员边界、工具权限及撤权后的历史补发。
 	token, _, err := middleware.IssueSession(t.Context(), &middleware.AdminUser{Id: 42}, "127.0.0.1")
@@ -363,7 +369,7 @@ func checkAgentTools(t *testing.T, exec func(string, ...any)) {
 		t.Fatal("入口撤权未生效")
 	}
 	ctx := middleware.DelegatedActor(t.Context(), 99)
-	if len(businessTools.list(ctx)) != 2 {
+	if len(businessTools.list(ctx)) != len(businessTools) {
 		t.Fatal("管理员未看到读写工具")
 	}
 	if len(businessTools.list(middleware.DelegatedActor(t.Context(), 43))) != 0 {
@@ -376,6 +382,17 @@ func checkAgentTools(t *testing.T, exec func(string, ...any)) {
 	}
 	if _, e := businessTools.call(ctx, rand.Text(), "not_registered", json.RawMessage(`{}`)); e == nil {
 		t.Fatal("未注册工具被调用")
+	}
+	port := os.Getenv("DDSTARTER_TEST_REDIS_PORT")
+	if port == "" {
+		t.Fatal("请提供隔离 Redis 端口 DDSTARTER_TEST_REDIS_PORT")
+	}
+	old := cli.RedisClient
+	cli.RedisClient = cli.NewRedisClient(config.Redis{Addr: "127.0.0.1", Port: port})
+	t.Cleanup(func() { cli.RedisClient.Close(); cli.RedisClient = old })
+	adminToken, _, err := middleware.IssueSession(t.Context(), &middleware.AdminUser{Id: 99}, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
 	}
 	draft := func() (string, []byte) {
 		t.Helper()
@@ -390,6 +407,14 @@ func checkAgentTools(t *testing.T, exec func(string, ...any)) {
 			t.Fatal(e)
 		}
 		data, _ := json.Marshal(d["approval"])
+		if commitDecision(ctx, 99, run, data) != "denied" {
+			t.Fatal("缺少审批凭证仍能执行")
+		}
+		a := d["approval"].(object)
+		raw, _ := json.Marshal(approvalProof{Session: dao.Fingerprint([]byte(adminToken))})
+		if e := cli.RedisClient.Set(ctx, proofKey(&model.AdminAgentConfirmation{Approval: a["id"].(string), Digest: a["digest"].(string)}), raw, time.Minute).Err(); e != nil {
+			t.Fatal(e)
+		}
 		return run, data
 	}
 	run, b := draft()
@@ -425,6 +450,7 @@ func checkAgentTools(t *testing.T, exec func(string, ...any)) {
 	}
 	exec("DELETE FROM admin_role_menu WHERE role_id=88")
 	exec("DELETE FROM admin_role WHERE id=88")
+	checkAdminTools(t, ctx, adminToken)
 }
 
 // TestToolRegistration 禁止重复绑定同名工具。

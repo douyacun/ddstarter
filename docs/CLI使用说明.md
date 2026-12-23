@@ -85,7 +85,11 @@ cd mall
 
 ## 协议生成
 
-CLI 2.2.0 从项目根目录调用 Buf，仓库已包含生成源码，普通编译无需重新安装插件。重生成前将以下工具安装在 CLI 同目录或放入 PATH。使用管理端时先在 `admin_react/` 执行 `pnpm install --frozen-lockfile`，CLI 会使用本地 protoc-gen-es 2.5.1。
+当前源码模板将生成目录排除在 Git 和模板清单之外。默认创建及 `setup --mode deps --yes` 会在安装依赖后生成。首次检出、补端或跳过安装后，在根目录执行 setup。旧版项目保留原来各端的生成目录及比对流程。
+
+Go 使用 `proto/go.mod` 与根目录 go.work，应用模块中的相对 replace 支持独立工具链构建。前端通过 pnpm workspace 引用私有包 `@ddstarter/proto`。后台和会员网站按服务路径导入，例如 `@ddstarter/proto/agent/v1/agent_pb`。移动端用 `import type { Calls } from '@ddstarter/proto/mobile'`。纯静态站和离线端无需代码生成。
+
+CLI 按目标检查工具版本。缺少 Buf 或 Go 插件会通过 go install 安装到用户缓存，首次需联网及 Go 工具链。ES 插件来自后台或网站的 pnpm 锁文件。离线使用前先安装前端依赖，并将以下工具安装在 CLI 同目录或 PATH 中。
 
 ~~~sh
 export GOBIN="$(dirname "$starter")"
@@ -99,6 +103,8 @@ go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.18.1
 "$starter" gen proto --targets api --check
 ~~~
 
-MCP 工具契约位于 `proto/mcp/v1/`，仅随 API 分发。执行 `ddstarter gen proto --targets api` 更新 Go 消息和描述符。API 注册工具时生成 JSON Schema，无需单独生成 JSON 文件。详见[新增业务工具](Agent架构与实施方案.md#新增业务工具)。
+系统 RPC 在 `proto/system/v1/` 标注工具，API 和后台共享 `proto/mcp/v1/` 注解。执行 `ddstarter gen proto --targets api` 更新 Go 消息和描述符。API 注册工具时生成 JSON Schema，无需单独生成 JSON 文件。详见[新增业务工具](Agent架构与实施方案.md#新增业务工具)。
 
-默认按项目选中的端生成 `api_go/gen/` 、`admin_react/src/gen/`、会员网站 `web_nextjs/src/gen/` 与会员移动端 `mobile_uniapp/src/gen/`。预览只列目录，正常生成先执行 Buf lint。CI 可执行 `"$starter" gen proto --check --against "$previous_proto"`，将 previous_proto 指向上一发布版独立保存的 proto 目录。该命令检查兼容性及生成差异，失败时不更新项目。旧生成物需要人工确认再移除，手写文件冲突会中止。详见 [M2 使用与迁移说明](M2使用与迁移说明.md)。
+输出为 `proto/gen/go`、`proto/gen/ts` 和 `proto/gen/mobile`。选择一个端会保留同语言其他端的契约。普通生成先执行 Buf lint，只覆盖或清理带生成器标记的文件。手写文件冲突时停止。`--check` 仅比较，不能用于首次生成。
+
+`start`、`dev` 和 `build` 按输入和产物摘要检测变化。`verify` 重新生成并执行检查。CI 使用 `gen proto --check --against 旧版协议目录` 检测兼容性。云效默认对比父提交，可通过 `DDSTARTER_PROTO_BASE` 指向已检出的基线版本，浅克隆需确保基线可用。

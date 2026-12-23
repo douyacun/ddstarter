@@ -72,9 +72,15 @@ var startManifest string
 var startSnapshotGuide string
 
 //go:embed snapshots/2.2.0/files.txt
-var currentManifest string
+var chatManifest string
 
 //go:embed snapshots/2.2.0/project.md.tmpl
+var chatGuide string
+
+//go:embed snapshots/2.3.0/files.txt
+var currentManifest string
+
+//go:embed snapshots/2.3.0/project.md.tmpl
 var currentGuide string
 
 // templateInputs 仅对摘要匹配的正式归档选用发行清单，本地源码和开发包使用当前清单。
@@ -84,6 +90,9 @@ func templateInputs(sha string) (string, string) {
 	}
 	if sha == officialSHA {
 		return currentManifest, currentGuide
+	}
+	if sha == chatSHA {
+		return chatManifest, chatGuide
 	}
 	if sha == startSHA {
 		return startManifest, startSnapshotGuide
@@ -168,9 +177,13 @@ func imports(path string, b []byte, module string) ([]byte, error) {
 		if e != nil {
 			return nil, e
 		}
-		if v == old || strings.HasPrefix(v, old+"/") {
+		from, to := old, module
+		if strings.HasPrefix(v, "ddstarter/proto/gen/go/") {
+			from, to = "ddstarter", filepath.ToSlash(filepath.Dir(module))
+		}
+		if v == from || strings.HasPrefix(v, from+"/") {
 			start, end := set.PositionFor(imp.Path.Pos(), false).Offset, set.PositionFor(imp.Path.End(), false).Offset
-			b = bytes.Join([][]byte{b[:start], []byte(strconv.Quote(module + v[len(old):])), b[end:]}, nil)
+			b = bytes.Join([][]byte{b[:start], []byte(strconv.Quote(to + v[len(from):])), b[end:]}, nil)
 		}
 	}
 	return b, nil
@@ -195,7 +208,21 @@ func render(path string, b []byte, c config) ([]byte, error) {
 	if strings.HasPrefix(path, "web_nextjs/") || strings.HasPrefix(path, "mobile_uniapp/") || strings.HasPrefix(path, "desktop_tauri/") {
 		return renderClient(path, b, c)
 	}
+	if strings.HasSuffix(path, "/go.mod") || strings.HasPrefix(path, "proto/buf.") {
+		b = bytes.ReplaceAll(b, []byte("ddstarter/proto"), []byte(c.Project.Module+"/proto"))
+	}
 	switch path {
+	case "go.work":
+		version := "1.24.2"
+		use := ""
+		if agentSource(c) {
+			version = "1.26.10"
+			use += "\t./agent_go\n"
+		}
+		if has(c, "api") {
+			use += "\t./api_go\n"
+		}
+		return []byte("go " + version + "\n\nuse (\n" + use + "\t./proto\n)\n"), nil
 	case "deploy/agent.compose.yml":
 		if agentSource(c) {
 			if err := replace("image: ddstarter-agent:local", "image: "+id+"-agent:local"); err != nil {
@@ -375,6 +402,10 @@ func prepare(root string, c *config) (files, error) {
 	}
 	f[declaration] = encode(c)
 	f[".gitignore"] = []byte(".DS_Store\n.idea/\n.env*\n!.env.example\n")
+	list, _ := templateInputs(c.Archive)
+	if strings.Contains(list, "\nproto/package.json\n") {
+		f[".gitignore"] = append(f[".gitignore"], []byte("/proto/gen/\n/proto/node_modules/\n/node_modules/\n/go.work.sum\n")...)
+	}
 	guide := strings.ReplaceAll(guideTemplate, "{{ID}}", c.Project.ID)
 	if !has(*c, "agent") || c.Deploy == "none" {
 		guide, _, _ = strings.Cut(guide, "可选助手默认关闭")
@@ -429,6 +460,9 @@ func prepare(root string, c *config) (files, error) {
 		reading = "及对应模块的开发约定与验证流程"
 	}
 	guide += "\n开发前阅读 [AGENTS.md](AGENTS.md) " + reading + "。用 ddstarter verify --dry-run 核对本项目检查项。\n"
+	if f["proto/buf.yaml"] != nil && (f["proto/go.mod"] != nil || f["proto/package.json"] != nil) {
+		guide += "\n首次检出在根目录执行 ddstarter setup --mode deps --yes。只维护 proto 源文件与配置，协议变更运行 ddstarter gen proto，禁止提交 proto/gen。\n"
+	}
 	f["README.md"] = []byte(guide)
 	return f, nil
 }

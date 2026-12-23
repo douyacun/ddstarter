@@ -1,0 +1,12 @@
+# ddstarter gen proto 为独立引擎生成 agent.v1 和公共消息。
+version: v2
+plugins:
+  - local: protoc-gen-go
+    out: proto/gen/go
+    opt: &go
+      - paths=source_relative
+      - Mcommon/v1/base.proto=ddstarter/proto/gen/go/common/v1;commonv1
+      - Magent/v1/agent.proto=ddstarter/proto/gen/go/agent/v1;agentv1
+  - local: protoc-gen-connect-go
+    out: proto/gen/go
+    opt: *go

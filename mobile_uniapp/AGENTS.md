@@ -16,6 +16,8 @@
 
 ## 会员空间
 
+会员端仅以 import type 引入 @ddstarter/proto/mobile，禁止把完整 Protobuf 运行时打入小程序。
+
 参考 `mobile_uniapp/src/account/index.vue`，回归弱网、前后台切换、退出及换号，避免缓存串号。
 
 ## 会员助手

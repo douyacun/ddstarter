@@ -1,5 +1,16 @@
 version: v2
 plugins:
   - local: protoc-gen-es
-    out: admin_react/src/gen
+    include_imports: true
+    # 后台只读取系统方法和字段的注解，不生成服务端工具服务及其消息。
+    exclude_types:
+      - mcp.v1.RoleToolsService
+      - mcp.v1.ReadRoleRequest
+      - mcp.v1.ReadRoleResponse
+      - mcp.v1.DraftRoleMenusRequest
+      - mcp.v1.DraftRoleMenusResponse
+      - mcp.v1.Approval
+      - mcp.v1.QueryResult
+      - mcp.v1.PendingChange
+    out: proto/gen/ts
     opt: target=ts

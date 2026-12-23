@@ -11,7 +11,7 @@ import (
 	"os"
 	"time"
 
-	pb "ddstarter/agent_go/gen/agent/v1"
+	pb "ddstarter/proto/gen/go/agent/v1"
 	"ddstarter/agent_go/internal/contract"
 	"ddstarter/agent_go/internal/delegation"
 	"ddstarter/agent_go/internal/mcps"

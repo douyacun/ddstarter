@@ -3,9 +3,9 @@ package command
 import (
 	"connectrpc.com/connect"
 	"crypto/rand"
-	common "ddstarter/api_go/gen/common/v1"
-	pb "ddstarter/api_go/gen/system/v1"
-	rpc "ddstarter/api_go/gen/system/v1/systemv1connect"
+	common "ddstarter/proto/gen/go/common/v1"
+	pb "ddstarter/proto/gen/go/system/v1"
+	rpc "ddstarter/proto/gen/go/system/v1/systemv1connect"
 	"net/http"
 	"testing"
 )

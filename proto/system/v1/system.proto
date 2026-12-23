@@ -3,27 +3,28 @@ package system.v1;
 
 import "common/v1/base.proto";
 import "common/v1/access.proto";
+import "mcp/v1/role_tools.proto";
 
 // RoleMenu 角色与菜单的关联，写入只需菜单编号。
 message RoleMenu {
   // 关联 admin_menu.id，写入绑定时必须指定。
-  int64 menu_id = 1;
+  int64 menu_id = 1 [(mcp.v1.rule) = {required: true minimum: 1}, (mcp.v1.output) = true];
   // 关联 admin_role.id。
-  int64 role_id = 2;
+  int64 role_id = 2 [(mcp.v1.output) = true];
   // 创建时间，北京时间，格式 YYYY-MM-DD HH:mm:ss。
-  string created_at = 3;
+  string created_at = 3 [(mcp.v1.output) = true];
   // 兼容保留字段，当前关联表不记录更新时间，返回空串。
-  string updated_at = 4;
+  string updated_at = 4 [(mcp.v1.output) = true];
 }
 
 // UserRole 账号与角色的关联，写入只需角色编号。
 message UserRole {
   // 关联 admin_role.id。
-  int64 role_id = 1;
+  int64 role_id = 1 [(mcp.v1.rule) = {required: true minimum: 1}, (mcp.v1.output) = true];
   // 关联 admin_user.id，由服务端按目标账号确定。
   int64 user_id = 2;
   // 列表展示用角色名称，未加载时为空。
-  string role_name = 3;
+  string role_name = 3 [(mcp.v1.output) = true];
 }
 
 // MenuResource 菜单绑定的资源标识与业务操作。
@@ -31,129 +32,129 @@ message MenuResource {
   reserved 1;
   reserved "method";
   // RPC 完整方法名，例如 /system.v1.RoleService/ListRoles。
-  string path = 2;
+  string path = 2 [(mcp.v1.rule) = {required: true}, (mcp.v1.output) = true];
   // 对应 admin_menu_resource.id，取正整数。
-  int64 id = 3;
+  int64 id = 3 [(mcp.v1.output) = true];
   // 关联 admin_menu.id，写入绑定时必须指定。
-  int64 menu_id = 4;
+  int64 menu_id = 4 [(mcp.v1.output) = true];
   // 服务端推导的权限编码，空串不授予 RBAC 操作。
-  string permission = 5;
+  string permission = 5 [(mcp.v1.output) = true];
 }
 
 // RoleSummary 角色列表摘要，不含编辑版本。
 message RoleSummary {
   // 业务编码。
-  string code = 1;
+  string code = 1 [(mcp.v1.output) = true];
   // 显示名称。
-  string name = 2;
+  string name = 2 [(mcp.v1.output) = true];
   // 说明文字，允许空串。
-  string description = 3;
+  string description = 3 [(mcp.v1.output) = true];
   // 排序权重，默认为 0。
-  int64 sequence = 4;
+  int64 sequence = 4 [(mcp.v1.output) = true];
   // 1 启用，0 停用，-1 表示已删除，删除请使用专用接口。
-  int32 status = 5;
+  int32 status = 5 [(mcp.v1.output) = true];
   // 对应 admin_role.id，取正整数。
-  int64 id = 11;
+  int64 id = 11 [(mcp.v1.output) = true];
   // 创建时间，北京时间，格式 YYYY-MM-DD HH:mm:ss。
-  string created_at = 12;
+  string created_at = 12 [(mcp.v1.output) = true];
   // 最后更新时间，北京时间，格式 YYYY-MM-DD HH:mm:ss。
-  string updated_at = 13;
+  string updated_at = 13 [(mcp.v1.output) = true];
 }
 
 // Role 包含授权快照的角色详情。
 message Role {
   // 业务编码。
-  string code = 1;
+  string code = 1 [(mcp.v1.output) = true];
   // 显示名称。
-  string name = 2;
+  string name = 2 [(mcp.v1.output) = true];
   // 说明文字，允许空串。
-  string description = 3;
+  string description = 3 [(mcp.v1.output) = true];
   // 排序权重，默认为 0。
-  int64 sequence = 4;
+  int64 sequence = 4 [(mcp.v1.output) = true];
   // 1 启用，0 停用，-1 表示已删除，删除请使用专用接口。
-  int32 status = 5;
+  int32 status = 5 [(mcp.v1.output) = true];
   // 角色的完整菜单集合，写入时缺省或空列表清空绑定。
-  repeated RoleMenu menus = 6;
+  repeated RoleMenu menus = 6 [(mcp.v1.output) = true];
   // 对应 admin_role.id，取正整数。
-  int64 id = 11;
+  int64 id = 11 [(mcp.v1.output) = true];
   // 创建时间，北京时间，格式 YYYY-MM-DD HH:mm:ss。
-  string created_at = 12;
+  string created_at = 12 [(mcp.v1.output) = true];
   // 最后更新时间，北京时间，格式 YYYY-MM-DD HH:mm:ss。
-  string updated_at = 13;
+  string updated_at = 13 [(mcp.v1.output) = true];
   // 详情返回的编辑版本，更新时必须原样提交，冲突后重新读取。
-  string version = 14;
+  string version = 14 [(mcp.v1.output) = true];
   // 未删除的关联账号数，含停用账号，缺省表示未统计。
-  optional int64 account_count = 15;
+  optional int64 account_count = 15 [(mcp.v1.output) = true];
 }
 
 // Menu 菜单、目录或按钮节点。
 message Menu {
   // 业务编码。
-  string code = 1;
+  string code = 1 [(mcp.v1.output) = true];
   // 显示名称。
-  string name = 2;
+  string name = 2 [(mcp.v1.output) = true];
   // 说明文字，允许空串。
-  string description = 3;
+  string description = 3 [(mcp.v1.output) = true];
   // 排序权重，默认为 0。
-  int64 sequence = 4;
+  int64 sequence = 4 [(mcp.v1.output) = true];
   // 1 启用，0 停用，-1 表示已删除，删除请使用专用接口。
-  int32 status = 5;
+  int32 status = 5 [(mcp.v1.output) = true];
   // 节点类型，page 表示页面或目录，button 表示操作。
-  string type = 6;
+  string type = 6 [(mcp.v1.output) = true];
   // 父节点 admin_menu.id，0 表示根节点。
-  int64 parent_id = 7;
+  int64 parent_id = 7 [(mcp.v1.output) = true];
   // 菜单对应的页面路由，按钮可留空。
-  string path = 8;
+  string path = 8 [(mcp.v1.output) = true];
   // 上级路由，根节点可为空。
-  string parent_path = 9;
+  string parent_path = 9 [(mcp.v1.output) = true];
   // 菜单详情的资源集合，写入时缺省或空列表清空绑定。
-  repeated MenuResource resources = 10;
+  repeated MenuResource resources = 10 [(mcp.v1.output) = true];
   // 对应 admin_menu.id，取正整数。
-  int64 id = 11;
+  int64 id = 11 [(mcp.v1.output) = true];
   // 创建时间，北京时间，格式 YYYY-MM-DD HH:mm:ss。
-  string created_at = 12;
+  string created_at = 12 [(mcp.v1.output) = true];
   // 最后更新时间，北京时间，格式 YYYY-MM-DD HH:mm:ss。
-  string updated_at = 13;
+  string updated_at = 13 [(mcp.v1.output) = true];
   // 是否涉及写操作，未请求分类时缺省，不能按只读处理。
-  optional bool has_write = 14;
+  optional bool has_write = 14 [(mcp.v1.output) = true];
   // 树形结果中的直接子节点，叶节点为空列表。
-  repeated Menu children = 15;
+  repeated Menu children = 15 [(mcp.v1.output) = true];
 }
 
 // User 账号公开资料，不含口令或摘要。
 message User {
   // 登录名，删除后仍占用，按数据库排序规则判重。
-  string username = 1;
+  string username = 1 [(mcp.v1.output) = true];
   // 显示名称。
-  string name = 2;
+  string name = 2 [(mcp.v1.output) = true];
   // 联系邮箱，空串表示未填写。
-  string email = 3;
+  string email = 3 [(mcp.v1.output) = true];
   // 联系电话，空串表示未填写。
-  string phone = 4;
+  string phone = 4 [(mcp.v1.output) = true];
   // 账号备注，允许空串。
-  string remark = 5;
+  string remark = 5 [(mcp.v1.output) = true];
   // 1 启用，0 停用，-1 表示已删除，删除请使用专用接口。
-  int32 status = 6;
+  int32 status = 6 [(mcp.v1.output) = true];
   // 账号的角色绑定集合，写入时缺省或空列表清空绑定。
-  repeated UserRole roles = 7;
+  repeated UserRole roles = 7 [(mcp.v1.output) = true];
   // 对应 admin_user.id，取正整数。
-  int64 id = 11;
+  int64 id = 11 [(mcp.v1.output) = true];
   // 创建时间，北京时间，格式 YYYY-MM-DD HH:mm:ss。
-  string created_at = 12;
+  string created_at = 12 [(mcp.v1.output) = true];
   // 最后更新时间，北京时间，格式 YYYY-MM-DD HH:mm:ss。
-  string updated_at = 13;
+  string updated_at = 13 [(mcp.v1.output) = true];
 }
 
 // ListRoles 请求。
 message ListRolesRequest {
   // 编码模糊查询，空串不筛选。
-  string code = 1;
+  string code = 1 [(mcp.v1.rule) = {}];
   // 名称模糊查询，空串不筛选。
-  string name = 2;
+  string name = 2 [(mcp.v1.rule) = {}];
   reserved 3, 4;
   reserved "current", "page_size";
   // 页码从 1 开始，每页默认 10 条，最多 10000 条。
-  Page page = 5;
+  Page page = 5 [(mcp.v1.rule) = {}];
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -161,9 +162,9 @@ message ListRolesRequest {
 // ListRoles 响应。
 message ListRolesResponse {
   // 本次查询结果，无匹配项时为空列表。
-  repeated RoleSummary items = 1;
+  repeated RoleSummary items = 1 [(mcp.v1.output) = true];
   // 符合查询条件的记录总数，单位为条。
-  int64 total = 2;
+  int64 total = 2 [(mcp.v1.output) = true];
   // 公共业务结果及请求关联信息。
   common.v1.BaseResp base_resp = 255;
 }
@@ -171,7 +172,7 @@ message ListRolesResponse {
 // GetRole 请求。
 message GetRoleRequest {
   // 对应 admin_role.id，取正整数。
-  int64 id = 1;
+  int64 id = 1 [(mcp.v1.rule) = {required: true minimum: 1}];
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -179,7 +180,7 @@ message GetRoleRequest {
 // GetRole 响应。
 message GetRoleResponse {
   // 成功时返回的详情。
-  Role item = 1;
+  Role item = 1 [(mcp.v1.output) = true];
   // 公共业务结果及请求关联信息。
   common.v1.BaseResp base_resp = 255;
 }
@@ -187,17 +188,17 @@ message GetRoleResponse {
 // CreateRole 请求。
 message CreateRoleRequest {
   // 业务编码。
-  string code = 1;
+  string code = 1 [(mcp.v1.rule) = {required: true}];
   // 显示名称。
-  string name = 2;
+  string name = 2 [(mcp.v1.rule) = {required: true}];
   // 说明文字，允许空串。
-  string description = 3;
+  string description = 3 [(mcp.v1.rule) = {required: true}];
   // 排序权重，默认为 0。
-  int64 sequence = 4;
+  int64 sequence = 4 [(mcp.v1.rule) = {required: true}];
   // 1 启用，0 停用，-1 表示已删除，删除请使用专用接口。
-  int32 status = 5;
+  int32 status = 5 [(mcp.v1.rule) = {required: true}];
   // 角色的完整菜单集合，写入时缺省或空列表清空绑定。
-  repeated RoleMenu menus = 6;
+  repeated RoleMenu menus = 6 [(mcp.v1.rule) = {required: true max_items: 200}];
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -213,21 +214,21 @@ message CreateRoleResponse {
 // UpdateRole 请求。
 message UpdateRoleRequest {
   // 业务编码。
-  string code = 1;
+  string code = 1 [(mcp.v1.rule) = {required: true}];
   // 显示名称。
-  string name = 2;
+  string name = 2 [(mcp.v1.rule) = {required: true}];
   // 说明文字，允许空串。
-  string description = 3;
+  string description = 3 [(mcp.v1.rule) = {required: true}];
   // 排序权重，默认为 0。
-  int64 sequence = 4;
+  int64 sequence = 4 [(mcp.v1.rule) = {required: true}];
   // 1 启用，0 停用，-1 表示已删除，删除请使用专用接口。
-  int32 status = 5;
+  int32 status = 5 [(mcp.v1.rule) = {required: true}];
   // 角色的完整菜单集合，写入时缺省或空列表清空绑定。
-  repeated RoleMenu menus = 6;
+  repeated RoleMenu menus = 6 [(mcp.v1.rule) = {required: true max_items: 200}];
   // 对应 admin_role.id，取正整数。
-  int64 id = 11;
+  int64 id = 11 [(mcp.v1.rule) = {required: true minimum: 1}];
   // 详情返回的编辑版本，更新时必须原样提交，冲突后重新读取。
-  string version = 14;
+  string version = 14 [(mcp.v1.rule) = {required: true}];
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -243,7 +244,7 @@ message UpdateRoleResponse {
 // DeleteRole 请求。
 message DeleteRoleRequest {
   // 对应 admin_role.id，取正整数。
-  int64 id = 1;
+  int64 id = 1 [(mcp.v1.rule) = {required: true minimum: 1}];
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -260,6 +261,10 @@ message DeleteRoleResponse {
 service RoleService {
   // ListRoles 分页查询未删除角色，返回摘要和符合条件的总数。需要 system.role.list 权限。
   rpc ListRoles(ListRolesRequest) returns (ListRolesResponse) {
+    option (mcp.v1.tool) = {
+      name: "list_roles"
+      description: "角色列表，page 从 1 开始"
+    };
     option (common.v1.access) = {
       permission: "system.role.list"
       read_only: true
@@ -267,6 +272,10 @@ service RoleService {
   }
   // GetRole 读取角色绑定、关联账号数及编辑版本。需要 system.role.read 权限。
   rpc GetRole(GetRoleRequest) returns (GetRoleResponse) {
+    option (mcp.v1.tool) = {
+      name: "get_role"
+      description: "角色详情"
+    };
     option (common.v1.access) = {
       permission: "system.role.read"
       read_only: true
@@ -274,18 +283,32 @@ service RoleService {
   }
   // CreateRole 创建角色与菜单绑定，编码冲突返回 AlreadyExists。需要 system.role.create 权限。
   rpc CreateRole(CreateRoleRequest) returns (CreateRoleResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_create_role"
+      description: "新建角色，提交完整字段，需用户确认"
+    };
     option (common.v1.access) = {
       permission: "system.role.create"
     };
   }
   // UpdateRole 按版本替换角色与菜单绑定，版本失效返回 Aborted，编码重复返回 AlreadyExists。需要 system.role.update 权限。
   rpc UpdateRole(UpdateRoleRequest) returns (UpdateRoleResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_update_role"
+      description: "更新角色，提交完整字段，需用户确认"
+      procedures: "/system.v1.RoleService/GetRole"
+    };
     option (common.v1.access) = {
       permission: "system.role.update"
     };
   }
   // DeleteRole 软删除角色并撤销其菜单绑定。需要 system.role.delete 权限。
   rpc DeleteRole(DeleteRoleRequest) returns (DeleteRoleResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_delete_role"
+      description: "删除角色，提交完整字段，需用户确认"
+      procedures: "/system.v1.RoleService/GetRole"
+    };
     option (common.v1.access) = {
       permission: "system.role.delete"
     };
@@ -295,11 +318,11 @@ service RoleService {
 // ListMenus 请求。
 message ListMenusRequest {
   // 缺省不筛选，0 仅停用，1 仅启用，均排除已删除记录。
-  optional int32 status = 1;
+  optional int32 status = 1 [(mcp.v1.rule) = {}];
   // 限定菜单编号集合，空列表不按编号筛选。
-  repeated int64 ids = 2;
+  repeated int64 ids = 2 [(mcp.v1.rule) = {minimum: 1 max_items: 200}];
   // 角色编辑时传 true 以返回写操作分类，默认 false。
-  bool for_role = 3;
+  bool for_role = 3 [(mcp.v1.rule) = {}];
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -307,9 +330,9 @@ message ListMenusRequest {
 // ListMenus 响应。
 message ListMenusResponse {
   // 本次查询结果，无匹配项时为空列表。
-  repeated Menu items = 1;
+  repeated Menu items = 1 [(mcp.v1.output) = true];
   // 预留分页字段，当前整树返回，默认 0 不表示空树。
-  int64 total = 2;
+  int64 total = 2 [(mcp.v1.output) = true];
   // 公共业务结果及请求关联信息。
   common.v1.BaseResp base_resp = 255;
 }
@@ -317,7 +340,7 @@ message ListMenusResponse {
 // GetMenu 请求。
 message GetMenuRequest {
   // 对应 admin_menu.id，取正整数。
-  int64 id = 1;
+  int64 id = 1 [(mcp.v1.rule) = {required: true minimum: 1}];
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -325,7 +348,7 @@ message GetMenuRequest {
 // GetMenu 响应。
 message GetMenuResponse {
   // 成功时返回的详情。
-  Menu item = 1;
+  Menu item = 1 [(mcp.v1.output) = true];
   // 公共业务结果及请求关联信息。
   common.v1.BaseResp base_resp = 255;
 }
@@ -333,25 +356,25 @@ message GetMenuResponse {
 // CreateMenu 请求。
 message CreateMenuRequest {
   // 业务编码。
-  string code = 1;
+  string code = 1 [(mcp.v1.rule) = {required: true}];
   // 显示名称。
-  string name = 2;
+  string name = 2 [(mcp.v1.rule) = {required: true}];
   // 说明文字，允许空串。
-  string description = 3;
+  string description = 3 [(mcp.v1.rule) = {required: true}];
   // 排序权重，默认为 0。
-  int64 sequence = 4;
+  int64 sequence = 4 [(mcp.v1.rule) = {required: true}];
   // 1 启用，0 停用，-1 表示已删除，删除请使用专用接口。
-  int32 status = 5;
+  int32 status = 5 [(mcp.v1.rule) = {required: true}];
   // 节点类型，page 表示页面或目录，button 表示操作。
-  string type = 6;
+  string type = 6 [(mcp.v1.rule) = {required: true}];
   // 父节点 admin_menu.id，0 表示根节点。
-  int64 parent_id = 7;
+  int64 parent_id = 7 [(mcp.v1.rule) = {required: true}];
   // 菜单对应的页面路由，按钮可留空。
-  string path = 8;
+  string path = 8 [(mcp.v1.rule) = {required: true}];
   // 上级路由，根节点可为空。
-  string parent_path = 9;
+  string parent_path = 9 [(mcp.v1.rule) = {required: true}];
   // 菜单详情的资源集合，写入时缺省或空列表清空绑定。
-  repeated MenuResource resources = 10;
+  repeated MenuResource resources = 10 [(mcp.v1.rule) = {required: true max_items: 200}];
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -367,27 +390,27 @@ message CreateMenuResponse {
 // UpdateMenu 请求。
 message UpdateMenuRequest {
   // 业务编码。
-  string code = 1;
+  string code = 1 [(mcp.v1.rule) = {required: true}];
   // 显示名称。
-  string name = 2;
+  string name = 2 [(mcp.v1.rule) = {required: true}];
   // 说明文字，允许空串。
-  string description = 3;
+  string description = 3 [(mcp.v1.rule) = {required: true}];
   // 排序权重，默认为 0。
-  int64 sequence = 4;
+  int64 sequence = 4 [(mcp.v1.rule) = {required: true}];
   // 1 启用，0 停用，-1 表示已删除，删除请使用专用接口。
-  int32 status = 5;
+  int32 status = 5 [(mcp.v1.rule) = {required: true}];
   // 节点类型，page 表示页面或目录，button 表示操作，当前更新不修改此字段。
-  string type = 6;
+  string type = 6 [(mcp.v1.rule) = {required: true}];
   // 父节点 admin_menu.id，0 表示根节点，当前更新不修改此字段。
-  int64 parent_id = 7;
+  int64 parent_id = 7 [(mcp.v1.rule) = {required: true}];
   // 菜单对应的页面路由，按钮可留空。
-  string path = 8;
+  string path = 8 [(mcp.v1.rule) = {required: true}];
   // 上级路由，根节点可为空，当前更新不修改此字段。
-  string parent_path = 9;
+  string parent_path = 9 [(mcp.v1.rule) = {required: true}];
   // 菜单详情的资源集合，写入时缺省或空列表清空绑定。
-  repeated MenuResource resources = 10;
+  repeated MenuResource resources = 10 [(mcp.v1.rule) = {required: true max_items: 200}];
   // 对应 admin_menu.id，取正整数。
-  int64 id = 11;
+  int64 id = 11 [(mcp.v1.rule) = {required: true minimum: 1}];
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -403,7 +426,7 @@ message UpdateMenuResponse {
 // DeleteMenu 请求。
 message DeleteMenuRequest {
   // 对应 admin_menu.id，取正整数。
-  int64 id = 1;
+  int64 id = 1 [(mcp.v1.rule) = {required: true minimum: 1}];
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -420,6 +443,10 @@ message DeleteMenuResponse {
 service MenuService {
   // ListMenus 按条件查询菜单树，角色编辑可请求写操作分类。需要 system.menu.list 权限。
   rpc ListMenus(ListMenusRequest) returns (ListMenusResponse) {
+    option (mcp.v1.tool) = {
+      name: "list_menus"
+      description: "菜单列表"
+    };
     option (common.v1.access) = {
       permission: "system.menu.list"
       read_only: true
@@ -427,6 +454,10 @@ service MenuService {
   }
   // GetMenu 读取菜单详情及其资源绑定。需要 system.menu.read 权限。
   rpc GetMenu(GetMenuRequest) returns (GetMenuResponse) {
+    option (mcp.v1.tool) = {
+      name: "get_menu"
+      description: "菜单详情"
+    };
     option (common.v1.access) = {
       permission: "system.menu.read"
       read_only: true
@@ -434,18 +465,32 @@ service MenuService {
   }
   // CreateMenu 创建菜单并在同一事务保存资源。需要 system.menu.create 权限。
   rpc CreateMenu(CreateMenuRequest) returns (CreateMenuResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_create_menu"
+      description: "新建菜单，提交完整字段，需用户确认"
+    };
     option (common.v1.access) = {
       permission: "system.menu.create"
     };
   }
   // UpdateMenu 更新菜单及资源绑定。需要 system.menu.update 权限。
   rpc UpdateMenu(UpdateMenuRequest) returns (UpdateMenuResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_update_menu"
+      description: "更新菜单，提交完整字段，需用户确认"
+      procedures: "/system.v1.MenuService/GetMenu"
+    };
     option (common.v1.access) = {
       permission: "system.menu.update"
     };
   }
   // DeleteMenu 软删除菜单并移除资源。需要 system.menu.delete 权限。
   rpc DeleteMenu(DeleteMenuRequest) returns (DeleteMenuResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_delete_menu"
+      description: "删除菜单，提交完整字段，需用户确认"
+      procedures: "/system.v1.MenuService/GetMenu"
+    };
     option (common.v1.access) = {
       permission: "system.menu.delete"
     };
@@ -455,15 +500,15 @@ service MenuService {
 // ListUsers 请求。
 message ListUsersRequest {
   // 用户名模糊查询，空串不筛选。
-  string username = 1;
+  string username = 1 [(mcp.v1.rule) = {}];
   // 名称模糊查询，空串不筛选。
-  string name = 2;
+  string name = 2 [(mcp.v1.rule) = {}];
   // 缺省不筛选，0 仅停用，1 仅启用，均排除已删除记录。
-  optional int32 status = 3;
+  optional int32 status = 3 [(mcp.v1.rule) = {}];
   reserved 4, 5;
   reserved "current", "page_size";
   // 页码从 1 开始，每页默认 10 条，最多 10000 条。
-  Page page = 6;
+  Page page = 6 [(mcp.v1.rule) = {}];
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -471,9 +516,9 @@ message ListUsersRequest {
 // ListUsers 响应。
 message ListUsersResponse {
   // 本次查询结果，无匹配项时为空列表。
-  repeated User items = 1;
+  repeated User items = 1 [(mcp.v1.output) = true];
   // 符合查询条件的记录总数，单位为条。
-  int64 total = 2;
+  int64 total = 2 [(mcp.v1.output) = true];
   // 公共业务结果及请求关联信息。
   common.v1.BaseResp base_resp = 255;
 }
@@ -481,7 +526,7 @@ message ListUsersResponse {
 // GetUser 请求。
 message GetUserRequest {
   // 对应 admin_user.id，取正整数。
-  int64 id = 1;
+  int64 id = 1 [(mcp.v1.rule) = {required: true minimum: 1}];
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -489,7 +534,7 @@ message GetUserRequest {
 // GetUser 响应。
 message GetUserResponse {
   // 成功时返回的详情。
-  User item = 1;
+  User item = 1 [(mcp.v1.output) = true];
   // 公共业务结果及请求关联信息。
   common.v1.BaseResp base_resp = 255;
 }
@@ -497,19 +542,19 @@ message GetUserResponse {
 // CreateUser 请求。
 message CreateUserRequest {
   // 登录名，删除后仍占用，按数据库排序规则判重。
-  string username = 1;
+  string username = 1 [(mcp.v1.rule) = {required: true}];
   // 显示名称。
-  string name = 2;
+  string name = 2 [(mcp.v1.rule) = {required: true}];
   // 联系邮箱，空串表示未填写。
-  string email = 3;
+  string email = 3 [(mcp.v1.rule) = {required: true}];
   // 联系电话，空串表示未填写。
-  string phone = 4;
+  string phone = 4 [(mcp.v1.rule) = {required: true}];
   // 账号备注，允许空串。
-  string remark = 5;
+  string remark = 5 [(mcp.v1.rule) = {required: true}];
   // 1 启用，0 停用，-1 表示已删除，删除请使用专用接口。
-  int32 status = 6;
+  int32 status = 6 [(mcp.v1.rule) = {required: true}];
   // 账号的角色绑定集合，写入时缺省或空列表清空绑定。
-  repeated UserRole roles = 7;
+  repeated UserRole roles = 7 [(mcp.v1.rule) = {required: true max_items: 200}];
   // 使用登录公钥加密的密码，RSA-OAEP/SHA-256 密文的 Base64 编码。
   string password = 8;
   // 可选请求关联信息。
@@ -527,23 +572,23 @@ message CreateUserResponse {
 // UpdateUser 请求。
 message UpdateUserRequest {
   // 兼容字段，更新时不修改登录名。
-  string username = 1;
+  string username = 1 [(mcp.v1.rule) = {required: true}];
   // 显示名称。
-  string name = 2;
+  string name = 2 [(mcp.v1.rule) = {required: true}];
   // 联系邮箱，空串表示未填写。
-  string email = 3;
+  string email = 3 [(mcp.v1.rule) = {required: true}];
   // 联系电话，空串表示未填写。
-  string phone = 4;
+  string phone = 4 [(mcp.v1.rule) = {required: true}];
   // 账号备注，允许空串。
-  string remark = 5;
+  string remark = 5 [(mcp.v1.rule) = {required: true}];
   // 1 启用，0 停用，-1 表示已删除，删除请使用专用接口。
-  int32 status = 6;
+  int32 status = 6 [(mcp.v1.rule) = {required: true}];
   // 账号的角色绑定集合，写入时缺省或空列表清空绑定。
-  repeated UserRole roles = 7;
+  repeated UserRole roles = 7 [(mcp.v1.rule) = {required: true max_items: 200}];
   // 使用登录公钥加密的密码，RSA-OAEP/SHA-256 密文的 Base64 编码，留空保留原密码。
   string password = 8;
   // 对应 admin_user.id，取正整数。
-  int64 id = 11;
+  int64 id = 11 [(mcp.v1.rule) = {required: true minimum: 1}];
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -559,7 +604,7 @@ message UpdateUserResponse {
 // DeleteUser 请求。
 message DeleteUserRequest {
   // 对应 admin_user.id，取正整数。
-  int64 id = 1;
+  int64 id = 1 [(mcp.v1.rule) = {required: true minimum: 1}];
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -576,6 +621,10 @@ message DeleteUserResponse {
 service UserService {
   // ListUsers 分页查询未删除账号并合并各自角色。需要 system.user.list 权限。
   rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
+    option (mcp.v1.tool) = {
+      name: "list_users"
+      description: "管理员列表，page 从 1 开始"
+    };
     option (common.v1.access) = {
       permission: "system.user.list"
       read_only: true
@@ -583,6 +632,10 @@ service UserService {
   }
   // GetUser 读取账号及角色绑定，不返回密码摘要。需要 system.user.read 权限。
   rpc GetUser(GetUserRequest) returns (GetUserResponse) {
+    option (mcp.v1.tool) = {
+      name: "get_user"
+      description: "管理员详情"
+    };
     option (common.v1.access) = {
       permission: "system.user.read"
       read_only: true
@@ -590,18 +643,32 @@ service UserService {
   }
   // CreateUser 创建账号与角色分组，登录名冲突返回 AlreadyExists。需要 system.user.create 权限。
   rpc CreateUser(CreateUserRequest) returns (CreateUserResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_create_user"
+      description: "新建管理员，提交完整字段，需用户确认"
+    };
     option (common.v1.access) = {
       permission: "system.user.create"
     };
   }
   // UpdateUser 更新账号资料并替换角色，密码留空时保留原摘要。需要 system.user.update 权限。
   rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_update_user"
+      description: "更新管理员，提交完整字段，需用户确认"
+      procedures: "/system.v1.UserService/GetUser"
+    };
     option (common.v1.access) = {
       permission: "system.user.update"
     };
   }
   // DeleteUser 软删除账号并移除角色分组，保留登录名。需要 system.user.delete 权限。
   rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_delete_user"
+      description: "删除管理员，提交完整字段，需用户确认"
+      procedures: "/system.v1.UserService/GetUser"
+    };
     option (common.v1.access) = {
       permission: "system.user.delete"
     };
@@ -671,9 +738,9 @@ message GetCurrentUserRequest {
 // GetCurrentUser 响应。
 message GetCurrentUserResponse {
   // 成功时返回的详情。
-  User item = 1;
+  User item = 1 [(mcp.v1.output) = true];
   // 当前允许的操作编码集合，仅用于展示，服务端逐次授权。
-  repeated string permissions = 2;
+  repeated string permissions = 2 [(mcp.v1.output) = true];
   // 公共业务结果及请求关联信息。
   common.v1.BaseResp base_resp = 255;
 }
@@ -687,7 +754,7 @@ message ListCurrentMenusRequest {
 // ListCurrentMenus 响应。
 message ListCurrentMenusResponse {
   // 本次查询结果，无匹配项时为空列表。
-  repeated Menu items = 1;
+  repeated Menu items = 1 [(mcp.v1.output) = true];
   // 公共业务结果及请求关联信息。
   common.v1.BaseResp base_resp = 255;
 }
@@ -695,13 +762,13 @@ message ListCurrentMenusResponse {
 // UpdateCurrentUser 请求。
 message UpdateCurrentUserRequest {
   // 显示名称。
-  string name = 1;
+  string name = 1 [(mcp.v1.rule) = {required: true}];
   // 联系电话，空串表示未填写。
-  string phone = 2;
+  string phone = 2 [(mcp.v1.rule) = {required: true}];
   // 联系邮箱，空串表示未填写。
-  string email = 3;
+  string email = 3 [(mcp.v1.rule) = {required: true}];
   // 账号备注，允许空串。
-  string remark = 4;
+  string remark = 4 [(mcp.v1.rule) = {required: true}];
   // 可选请求关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -764,6 +831,10 @@ service AccountService {
   }
   // GetCurrentUser 读取本人资料及当前可用的操作编码。仅限已登录的启用账号。
   rpc GetCurrentUser(GetCurrentUserRequest) returns (GetCurrentUserResponse) {
+    option (mcp.v1.tool) = {
+      name: "get_current_user"
+      description: "本人资料及权限"
+    };
     option (common.v1.access) = {
       authenticated: {}
       read_only: true
@@ -771,6 +842,10 @@ service AccountService {
   }
   // ListCurrentMenus 按本人启用的角色和菜单生成导航树。仅限已登录的启用账号。
   rpc ListCurrentMenus(ListCurrentMenusRequest) returns (ListCurrentMenusResponse) {
+    option (mcp.v1.tool) = {
+      name: "list_current_menus"
+      description: "本人菜单"
+    };
     option (common.v1.access) = {
       authenticated: {}
       read_only: true
@@ -778,18 +853,31 @@ service AccountService {
   }
   // UpdateCurrentUser 修改本人资料，不改变登录名、状态或权限。仅限已登录的启用账号。
   rpc UpdateCurrentUser(UpdateCurrentUserRequest) returns (UpdateCurrentUserResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_update_current_user"
+      description: "修改本人资料，提交完整字段，需用户确认"
+      procedures: "/system.v1.AccountService/GetCurrentUser"
+    };
     option (common.v1.access) = {
       authenticated: {}
     };
   }
   // ChangePassword 校验原密码后只更新本人的密码摘要，原密码错误返回 InvalidArgument。仅限已登录的启用账号。
   rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_change_password"
+      description: "修改本人密码，密码仅在确认窗口填写"
+    };
     option (common.v1.access) = {
       authenticated: {}
     };
   }
   // Logout 撤销当前会话，客户端清除本地令牌。仅限已登录的启用账号。
   rpc Logout(LogoutRequest) returns (LogoutResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_logout"
+      description: "退出当前设备，需用户确认"
+    };
     option (common.v1.access) = {
       authenticated: {}
     };
@@ -799,35 +887,35 @@ service AccountService {
 // Page 后台管理消息。
 message Page {
   // 页码从 1 开始，默认 1。
-  int32 number = 1;
+  int32 number = 1 [(mcp.v1.rule) = {required: true minimum: 1}];
   // 每页默认 10，运营列表最大 100，账号与角色兼容原上限。
-  int32 size = 2;
+  int32 size = 2 [(mcp.v1.rule) = {required: true minimum: 1}];
 }
 
 // LoginEntry 后台管理消息。
 message LoginEntry {
   // 流水号。
-  int64 id = 1;
+  int64 id = 1 [(mcp.v1.output) = true];
   // 登录账号。
-  string username = 2;
+  string username = 2 [(mcp.v1.output) = true];
   // 来源地址。
   string ip = 3;
   // 北京时间。
-  string time = 4;
+  string time = 4 [(mcp.v1.output) = true];
 }
 
 // AuditEntry 后台管理消息。
 message AuditEntry {
   // 流水号。
-  int64 id = 1;
+  int64 id = 1 [(mcp.v1.output) = true];
   // 后台账号，未登录时为空。
-  string username = 2;
+  string username = 2 [(mcp.v1.output) = true];
   // 方法名。
-  string operation = 3;
+  string operation = 3 [(mcp.v1.output) = true];
   // 目标编号，0 表示无单一目标。
-  int64 target = 4;
+  int64 target = 4 [(mcp.v1.output) = true];
   // 执行结果。
-  string result = 5;
+  string result = 5 [(mcp.v1.output) = true];
   // 服务端追踪号。
   string trace = 6;
   // 客户端关联号。
@@ -835,21 +923,21 @@ message AuditEntry {
   // 来源地址。
   string ip = 8;
   // 北京时间。
-  string time = 9;
+  string time = 9 [(mcp.v1.output) = true];
 }
 
 // OnlineSession 后台管理消息。
 message OnlineSession {
   // 会话编号。
-  int64 id = 1;
+  int64 id = 1 [(mcp.v1.output) = true];
   // 账号。
-  string username = 2;
+  string username = 2 [(mcp.v1.output) = true];
   // 来源地址。
   string ip = 3;
   // 登录时间，北京时间。
-  string time = 4;
+  string time = 4 [(mcp.v1.output) = true];
   // 过期 Unix 秒。
-  int64 expires_at = 5;
+  int64 expires_at = 5 [(mcp.v1.output) = true];
   // 是否本人当前会话。
   bool current = 6;
 }
@@ -857,39 +945,39 @@ message OnlineSession {
 // ManagedMember 后台管理消息。
 message ManagedMember {
   // 会员编号。
-  int64 id = 1;
+  int64 id = 1 [(mcp.v1.rule) = {required: true}, (mcp.v1.output) = true];
   // 登录名。
-  string account = 2;
+  string account = 2 [(mcp.v1.rule) = {required: true}, (mcp.v1.output) = true];
   // 显示名称。
-  string name = 3;
+  string name = 3 [(mcp.v1.rule) = {required: true}, (mcp.v1.output) = true];
   // 是否启用。
-  bool enabled = 4;
+  bool enabled = 4 [(mcp.v1.rule) = {required: true}, (mcp.v1.output) = true];
   // 是否开放助手。
-  bool assistant = 5;
+  bool assistant = 5 [(mcp.v1.rule) = {required: true}, (mcp.v1.output) = true];
   // 是否绑定微信。
-  bool wechat = 6;
+  bool wechat = 6 [(mcp.v1.output) = true];
   // 注册时间，北京时间。
-  string time = 7;
+  string time = 7 [(mcp.v1.output) = true];
   // 编辑时原样提交的版本。
-  string version = 8;
+  string version = 8 [(mcp.v1.rule) = {required: true}, (mcp.v1.output) = true];
 }
 
 // OptionItem 后台管理消息。
 message OptionItem {
   // 记录编号，0 表示新建。
-  int64 id = 1;
+  int64 id = 1 [(mcp.v1.rule) = {required: true}, (mcp.v1.output) = true];
   // system 为系统配置，其他为字典组。
-  string category = 2;
+  string category = 2 [(mcp.v1.rule) = {required: true}, (mcp.v1.output) = true];
   // 组内唯一键。
-  string code = 3;
+  string code = 3 [(mcp.v1.rule) = {required: true}, (mcp.v1.output) = true];
   // 显示名。
-  string label = 4;
+  string label = 4 [(mcp.v1.rule) = {required: true}, (mcp.v1.output) = true];
   // 公开值。
-  string content = 5;
+  string content = 5 [(mcp.v1.rule) = {required: true}, (mcp.v1.output) = true];
   // 是否启用。
-  bool enabled = 6;
+  bool enabled = 6 [(mcp.v1.rule) = {required: true}, (mcp.v1.output) = true];
   // 原始版本，新增为 0。
-  int64 revision = 7;
+  int64 revision = 7 [(mcp.v1.rule) = {required: true}, (mcp.v1.output) = true];
 }
 
 // OverviewRequest 读取本人可见的工作台。
@@ -901,17 +989,17 @@ message OverviewRequest {
 // OverviewResponse 读取本人可见的工作台。
 message OverviewResponse {
   // 工作台标题。
-  string title = 1;
+  string title = 1 [(mcp.v1.output) = true];
   // 公告。
-  string notice = 2;
+  string notice = 2 [(mcp.v1.output) = true];
   // 可见账号数。
-  int64 users = 3;
+  int64 users = 3 [(mcp.v1.output) = true];
   // 会员数。
-  int64 members = 4;
+  int64 members = 4 [(mcp.v1.output) = true];
   // 在线会话数。
-  int64 sessions = 5;
+  int64 sessions = 5 [(mcp.v1.output) = true];
   // 今日操作数。
-  int64 operations = 6;
+  int64 operations = 6 [(mcp.v1.output) = true];
   // 公共关联信息。
   common.v1.BaseResp base_resp = 255;
 }
@@ -919,9 +1007,9 @@ message OverviewResponse {
 // ListLoginsRequest 分页查询登录日志。
 message ListLoginsRequest {
   // 分页选项，可省略。
-  Page page = 1;
+  Page page = 1 [(mcp.v1.rule) = {}];
   // 模糊搜索词，可省略。
-  string keyword = 2;
+  string keyword = 2 [(mcp.v1.rule) = {}];
   // 公共关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -929,9 +1017,9 @@ message ListLoginsRequest {
 // ListLoginsResponse 分页查询登录日志。
 message ListLoginsResponse {
   // 当前页明细。
-  repeated LoginEntry items = 1;
+  repeated LoginEntry items = 1 [(mcp.v1.output) = true];
   // 匹配总数。
-  int64 total = 2;
+  int64 total = 2 [(mcp.v1.output) = true];
   // 公共关联信息。
   common.v1.BaseResp base_resp = 255;
 }
@@ -939,9 +1027,9 @@ message ListLoginsResponse {
 // ListAuditsRequest 分页查询操作审计。
 message ListAuditsRequest {
   // 分页选项，可省略。
-  Page page = 1;
+  Page page = 1 [(mcp.v1.rule) = {}];
   // 模糊搜索词，可省略。
-  string keyword = 2;
+  string keyword = 2 [(mcp.v1.rule) = {}];
   // 公共关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -949,9 +1037,9 @@ message ListAuditsRequest {
 // ListAuditsResponse 分页查询操作审计。
 message ListAuditsResponse {
   // 当前页明细。
-  repeated AuditEntry items = 1;
+  repeated AuditEntry items = 1 [(mcp.v1.output) = true];
   // 匹配总数。
-  int64 total = 2;
+  int64 total = 2 [(mcp.v1.output) = true];
   // 公共关联信息。
   common.v1.BaseResp base_resp = 255;
 }
@@ -959,9 +1047,9 @@ message ListAuditsResponse {
 // ListSessionsRequest 分页查询在线会话。
 message ListSessionsRequest {
   // 分页选项，可省略。
-  Page page = 1;
+  Page page = 1 [(mcp.v1.rule) = {}];
   // 模糊搜索词，可省略。
-  string keyword = 2;
+  string keyword = 2 [(mcp.v1.rule) = {}];
   // 公共关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -969,9 +1057,9 @@ message ListSessionsRequest {
 // ListSessionsResponse 分页查询在线会话。
 message ListSessionsResponse {
   // 当前页明细。
-  repeated OnlineSession items = 1;
+  repeated OnlineSession items = 1 [(mcp.v1.output) = true];
   // 匹配总数。
-  int64 total = 2;
+  int64 total = 2 [(mcp.v1.output) = true];
   // 公共关联信息。
   common.v1.BaseResp base_resp = 255;
 }
@@ -979,9 +1067,9 @@ message ListSessionsResponse {
 // ListMembersRequest 分页查询会员管理。
 message ListMembersRequest {
   // 分页选项，可省略。
-  Page page = 1;
+  Page page = 1 [(mcp.v1.rule) = {}];
   // 模糊搜索词，可省略。
-  string keyword = 2;
+  string keyword = 2 [(mcp.v1.rule) = {}];
   // 公共关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -989,9 +1077,9 @@ message ListMembersRequest {
 // ListMembersResponse 分页查询会员管理。
 message ListMembersResponse {
   // 当前页明细。
-  repeated ManagedMember items = 1;
+  repeated ManagedMember items = 1 [(mcp.v1.output) = true];
   // 匹配总数。
-  int64 total = 2;
+  int64 total = 2 [(mcp.v1.output) = true];
   // 公共关联信息。
   common.v1.BaseResp base_resp = 255;
 }
@@ -999,9 +1087,9 @@ message ListMembersResponse {
 // ListSettingsRequest 分页查询系统配置。
 message ListSettingsRequest {
   // 分页选项，可省略。
-  Page page = 1;
+  Page page = 1 [(mcp.v1.rule) = {}];
   // 模糊搜索词，可省略。
-  string keyword = 2;
+  string keyword = 2 [(mcp.v1.rule) = {}];
   // 公共关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -1009,9 +1097,9 @@ message ListSettingsRequest {
 // ListSettingsResponse 分页查询系统配置。
 message ListSettingsResponse {
   // 当前页明细。
-  repeated OptionItem items = 1;
+  repeated OptionItem items = 1 [(mcp.v1.output) = true];
   // 匹配总数。
-  int64 total = 2;
+  int64 total = 2 [(mcp.v1.output) = true];
   // 公共关联信息。
   common.v1.BaseResp base_resp = 255;
 }
@@ -1019,9 +1107,9 @@ message ListSettingsResponse {
 // ListDictionaryRequest 分页查询数据字典。
 message ListDictionaryRequest {
   // 分页选项，可省略。
-  Page page = 1;
+  Page page = 1 [(mcp.v1.rule) = {}];
   // 模糊搜索词，可省略。
-  string keyword = 2;
+  string keyword = 2 [(mcp.v1.rule) = {}];
   // 公共关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -1029,9 +1117,9 @@ message ListDictionaryRequest {
 // ListDictionaryResponse 分页查询数据字典。
 message ListDictionaryResponse {
   // 当前页明细。
-  repeated OptionItem items = 1;
+  repeated OptionItem items = 1 [(mcp.v1.output) = true];
   // 匹配总数。
-  int64 total = 2;
+  int64 total = 2 [(mcp.v1.output) = true];
   // 公共关联信息。
   common.v1.BaseResp base_resp = 255;
 }
@@ -1039,7 +1127,7 @@ message ListDictionaryResponse {
 // RevokeSessionRequest 撤销指定会话。
 message RevokeSessionRequest {
   // 会话编号。
-  int64 id = 1;
+  int64 id = 1 [(mcp.v1.rule) = {required: true minimum: 1}];
   // 公共关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -1053,7 +1141,7 @@ message RevokeSessionResponse {
 // SaveMemberRequest 创建或修改会员，停用撤销所有设备。
 message SaveMemberRequest {
   // 会员资料。
-  ManagedMember item = 1;
+  ManagedMember item = 1 [(mcp.v1.rule) = {required: true}];
   // 加密口令，编辑留空保留。
   string password = 2;
   // 公共关联信息。
@@ -1069,9 +1157,9 @@ message SaveMemberResponse {
 // DeleteMemberRequest 注销会员并撤销所有设备。
 message DeleteMemberRequest {
   // 会员编号。
-  int64 id = 1;
+  int64 id = 1 [(mcp.v1.rule) = {required: true minimum: 1}];
   // 原始版本。
-  string version = 2;
+  string version = 2 [(mcp.v1.rule) = {required: true}];
   // 公共关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -1085,9 +1173,9 @@ message DeleteMemberResponse {
 // SaveSettingRequest 保存或移除配置项，版本冲突时刷新。
 message SaveSettingRequest {
   // 配置内容及原始版本。
-  OptionItem item = 1;
+  OptionItem item = 1 [(mcp.v1.rule) = {required: true}];
   // 是否移除。
-  bool remove = 2;
+  bool remove = 2 [(mcp.v1.rule) = {required: true}];
   // 公共关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -1101,9 +1189,9 @@ message SaveSettingResponse {
 // SaveDictionaryRequest 保存或移除配置项，版本冲突时刷新。
 message SaveDictionaryRequest {
   // 配置内容及原始版本。
-  OptionItem item = 1;
+  OptionItem item = 1 [(mcp.v1.rule) = {required: true}];
   // 是否移除。
-  bool remove = 2;
+  bool remove = 2 [(mcp.v1.rule) = {required: true}];
   // 公共关联信息。
   common.v1.BaseParam base_param = 255;
 }
@@ -1118,50 +1206,103 @@ message SaveDictionaryResponse {
 service OperationsService {
   // Overview 读取本人可见的工作台，无权返回 PermissionDenied。
   rpc Overview(OverviewRequest) returns (OverviewResponse) {
+    option (mcp.v1.tool) = {
+      name: "overview"
+      description: "系统概览"
+    };
     option (common.v1.access) = { authenticated: {} read_only: true };
   }
   // ListLogins 分页查询登录日志，无权返回 PermissionDenied。
   rpc ListLogins(ListLoginsRequest) returns (ListLoginsResponse) {
+    option (mcp.v1.tool) = {
+      name: "list_logins"
+      description: "登录日志，page 从 1 开始"
+    };
     option (common.v1.access) = { permission: "system.logins.list" read_only: true };
   }
   // ListAudits 分页查询操作审计，无权返回 PermissionDenied。
   rpc ListAudits(ListAuditsRequest) returns (ListAuditsResponse) {
+    option (mcp.v1.tool) = {
+      name: "list_audits"
+      description: "操作审计，page 从 1 开始"
+    };
     option (common.v1.access) = { permission: "system.audits.list" read_only: true };
   }
   // ListSessions 分页查询在线会话，无权返回 PermissionDenied。
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
+    option (mcp.v1.tool) = {
+      name: "list_sessions"
+      description: "在线会话，page 从 1 开始"
+    };
     option (common.v1.access) = { permission: "system.sessions.list" read_only: true };
   }
   // ListMembers 分页查询会员管理，无权返回 PermissionDenied。
   rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {
+    option (mcp.v1.tool) = {
+      name: "list_members"
+      description: "会员列表，page 从 1 开始"
+    };
     option (common.v1.access) = { permission: "system.members.list" read_only: true };
   }
   // ListSettings 分页查询系统配置，无权返回 PermissionDenied。
   rpc ListSettings(ListSettingsRequest) returns (ListSettingsResponse) {
+    option (mcp.v1.tool) = {
+      name: "list_settings"
+      description: "系统设置，page 从 1 开始"
+    };
     option (common.v1.access) = { permission: "system.settings.list" read_only: true };
   }
   // ListDictionary 分页查询数据字典，无权返回 PermissionDenied。
   rpc ListDictionary(ListDictionaryRequest) returns (ListDictionaryResponse) {
+    option (mcp.v1.tool) = {
+      name: "list_dictionary"
+      description: "数据字典，page 从 1 开始"
+    };
     option (common.v1.access) = { permission: "system.dictionary.list" read_only: true };
   }
   // RevokeSession 撤销指定会话，无权返回 PermissionDenied。
   rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_revoke_session"
+      description: "撤销其他会话，提交完整字段，需用户确认"
+      procedures: "/system.v1.OperationsService/ListSessions"
+    };
     option (common.v1.access) = { permission: "system.sessions.revoke" };
   }
   // SaveMember 创建或修改会员，停用撤销所有设备，无权返回 PermissionDenied。
   rpc SaveMember(SaveMemberRequest) returns (SaveMemberResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_save_member"
+      description: "新增或更新会员，提交完整字段，需用户确认"
+      procedures: "/system.v1.OperationsService/ListMembers"
+    };
     option (common.v1.access) = { permission: "system.members.write" };
   }
   // DeleteMember 注销会员并撤销所有设备，无权返回 PermissionDenied。
   rpc DeleteMember(DeleteMemberRequest) returns (DeleteMemberResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_delete_member"
+      description: "注销会员，提交完整字段，需用户确认"
+      procedures: "/system.v1.OperationsService/ListMembers"
+    };
     option (common.v1.access) = { permission: "system.members.delete" };
   }
   // SaveSetting 保存或移除配置项，版本冲突时刷新，无权返回 PermissionDenied。
   rpc SaveSetting(SaveSettingRequest) returns (SaveSettingResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_save_setting"
+      description: "更新系统标题或公告，仅允许已有 title、notice 且 remove=false，提交完整字段，需用户确认"
+      procedures: "/system.v1.OperationsService/ListSettings"
+    };
     option (common.v1.access) = { permission: "system.settings.write" };
   }
   // SaveDictionary 保存或移除配置项，版本冲突时刷新，无权返回 PermissionDenied。
   rpc SaveDictionary(SaveDictionaryRequest) returns (SaveDictionaryResponse) {
+    option (mcp.v1.tool) = {
+      name: "draft_save_dictionary"
+      description: "新增、更新或删除字典，提交完整字段，需用户确认"
+      procedures: "/system.v1.OperationsService/ListDictionary"
+    };
     option (common.v1.access) = { permission: "system.dictionary.write" };
   }
 }

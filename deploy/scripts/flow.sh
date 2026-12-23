@@ -5,21 +5,42 @@ cd "$(dirname "$0")/../.."
 action=${1:-verify}
 case "$action" in
   verify|publish)
+    generator=ddstarter
     if [ -d cli ]; then
-      (cd cli && go test -race ./... && go vet ./...)
+      (cd cli && go test -race ./... && go vet ./... && go build -o bin/ddstarter .)
+      generator=cli/bin/ddstarter
     fi
-    if [ -d admin_react ]; then
-      (cd admin_react && pnpm install --frozen-lockfile && pnpm tsc && pnpm test --runInBand)
+    for client in admin_react web_nextjs; do
+      if [ -d "$client" ]; then (cd "$client" && pnpm install --frozen-lockfile); fi
+    done
+    if [ -f proto/buf.yaml ]; then
+      if [ -n "$(git ls-files -- proto/gen/)" ]; then
+        echo '请从 Git 移除 proto/gen 下的生成代码' >&2
+        exit 2
+      fi
+      "$generator" gen proto
+      # 默认对比父提交。首次引入协议无基线，浅克隆需显式提供基线或补全历史。
+      ref=${DDSTARTER_PROTO_BASE:-HEAD^}
+      if git rev-parse --verify "$ref^{commit}" >/dev/null 2>&1; then
+        if git cat-file -e "$ref:proto/buf.yaml" 2>/dev/null; then
+          baseline=$(mktemp -d)
+          trap 'rm -rf "$baseline"' EXIT
+          git archive "$ref" proto >"$baseline/base.tar"
+          tar -xf "$baseline/base.tar" -C "$baseline"
+          "$generator" gen proto --check --against "$baseline/proto"
+        fi
+      elif [ -n "${DDSTARTER_PROTO_BASE:-}" ] || [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+        echo '缺少协议基线提交，请补全 Git 历史或提供 DDSTARTER_PROTO_BASE' >&2
+        exit 2
+      fi
     fi
-    if [ -d web_nextjs ]; then
-      (cd web_nextjs && pnpm install --frozen-lockfile && node prepare.mjs && pnpm check)
-    fi
-    if [ -d proto ]; then ddstarter gen proto --check; fi
+    if [ -d admin_react ]; then (cd admin_react && pnpm tsc && pnpm test --runInBand); fi
+    if [ -d web_nextjs ]; then (cd web_nextjs && node prepare.mjs && pnpm check); fi
     if [ -d api_go ]; then
-      (cd api_go && export GOTOOLCHAIN=go1.24.13 && go test -race ./... && go vet ./...)
+      (cd api_go && export GOWORK=off GOTOOLCHAIN=go1.24.13 && go test -race ./... && go vet ./...)
     fi
     if [ -f agent_go/go.mod ]; then
-      (cd agent_go && go test -race ./... && go vet ./...)
+      (cd agent_go && export GOWORK=off && go test -race ./... && go vet ./...)
     fi
     if [ "$action" = verify ]; then exit 0; fi
     ;;

@@ -1,5 +1,5 @@
 import { msg } from '@/i18n';
-import type { User } from '@/gen/system/v1/system_pb';
+import type { User } from '@ddstarter/proto/system/v1/system_pb';
 import { id, numberOf, pagination, result, users } from './rpc';
 
 /** 将账号和角色投影为表单数据，不回填密码。 */

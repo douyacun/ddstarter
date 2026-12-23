@@ -4,7 +4,7 @@ import (
 	"context"
 	"log/slog"
 
-	pb "ddstarter/api_go/gen/system/v1"
+	pb "ddstarter/proto/gen/go/system/v1"
 	"ddstarter/api_go/internal/access"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
@@ -15,8 +15,8 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// doListMenus 按条件查询菜单树，角色编辑可请求写操作分类。
-func doListMenus(ctx context.Context, query *pb.ListMenusRequest) (*pb.ListMenusResponse, error) {
+// ListMenus 按条件查询菜单树，角色编辑可请求写操作分类。
+func (systemActions) ListMenus(ctx context.Context, query *pb.ListMenusRequest) (*pb.ListMenusResponse, error) {
 	menuList, err := dao.AdminMenu.Search(ctx, middleware.CtxUserId(ctx), middleware.CtxIsAdmin(ctx), query)
 	if err != nil {
 		slog.ErrorContext(ctx, "AdminMenuList.err", "error", err)
@@ -50,8 +50,8 @@ func doListMenus(ctx context.Context, query *pb.ListMenusRequest) (*pb.ListMenus
 	return &pb.ListMenusResponse{Items: tree(etyList)}, nil
 }
 
-// doGetMenu 读取菜单详情及其资源绑定。
-func doGetMenu(ctx context.Context, req *pb.GetMenuRequest) (*pb.GetMenuResponse, error) {
+// GetMenu 读取菜单详情及其资源绑定。
+func (systemActions) GetMenu(ctx context.Context, req *pb.GetMenuRequest) (*pb.GetMenuResponse, error) {
 	id := req.Id
 	if id <= 0 {
 		return nil, bad()
@@ -84,14 +84,14 @@ func doGetMenu(ctx context.Context, req *pb.GetMenuRequest) (*pb.GetMenuResponse
 	return &pb.GetMenuResponse{Item: ety}, nil
 }
 
-// doCreateMenu 创建菜单并在同一事务保存资源。
-func doCreateMenu(ctx context.Context, req *pb.CreateMenuRequest) (*pb.CreateMenuResponse, error) {
+// CreateMenu 创建菜单并在同一事务保存资源。
+func (systemActions) CreateMenu(ctx context.Context, req *pb.CreateMenuRequest) (*pb.CreateMenuResponse, error) {
 	ety := &pb.UpdateMenuRequest{Code: req.Code, Name: req.Name, Description: req.Description, Sequence: req.Sequence, Status: req.Status, Type: req.Type, ParentId: req.ParentId, Path: req.Path, ParentPath: req.ParentPath, Resources: req.Resources}
 	ctx, tx, authErr := middleware.BeginWrite(ctx)
 	if authErr != nil {
 		return nil, authErr
 	}
-	defer tx.Rollback()
+	defer middleware.RollbackWrite(ctx, tx)
 	if err := guardMenu(ctx, tx, ety.Id, ety.Resources); err != nil {
 		return nil, err
 	}
@@ -115,15 +115,15 @@ func doCreateMenu(ctx context.Context, req *pb.CreateMenuRequest) (*pb.CreateMen
 		}
 	}
 
-	if err := tx.Commit().Error; err != nil {
+	if err := middleware.CommitWrite(ctx, tx); err != nil {
 		return nil, internalError()
 	}
 
 	return &pb.CreateMenuResponse{}, nil
 }
 
-// doUpdateMenu 更新菜单及资源绑定。
-func doUpdateMenu(ctx context.Context, ety *pb.UpdateMenuRequest) (*pb.UpdateMenuResponse, error) {
+// UpdateMenu 更新菜单及资源绑定。
+func (systemActions) UpdateMenu(ctx context.Context, ety *pb.UpdateMenuRequest) (*pb.UpdateMenuResponse, error) {
 
 	if ety.Id <= 0 {
 		return nil, bad()
@@ -132,7 +132,7 @@ func doUpdateMenu(ctx context.Context, ety *pb.UpdateMenuRequest) (*pb.UpdateMen
 	if authErr != nil {
 		return nil, authErr
 	}
-	defer tx.Rollback()
+	defer middleware.RollbackWrite(ctx, tx)
 	if err := guardMenu(ctx, tx, ety.Id, ety.Resources); err != nil {
 		return nil, err
 	}
@@ -186,8 +186,8 @@ func doUpdateMenu(ctx context.Context, ety *pb.UpdateMenuRequest) (*pb.UpdateMen
 	return &pb.UpdateMenuResponse{}, commitBindings(ctx, tx)
 }
 
-// doDeleteMenu 软删除菜单并移除资源。
-func doDeleteMenu(ctx context.Context, req *pb.DeleteMenuRequest) (*pb.DeleteMenuResponse, error) {
+// DeleteMenu 软删除菜单并移除资源。
+func (systemActions) DeleteMenu(ctx context.Context, req *pb.DeleteMenuRequest) (*pb.DeleteMenuResponse, error) {
 	id := req.Id
 	if id <= 0 {
 		return nil, bad()
@@ -196,7 +196,7 @@ func doDeleteMenu(ctx context.Context, req *pb.DeleteMenuRequest) (*pb.DeleteMen
 	if authErr != nil {
 		return nil, authErr
 	}
-	defer tx.Rollback()
+	defer middleware.RollbackWrite(ctx, tx)
 	if err := guardMenu(ctx, tx, req.Id, nil); err != nil {
 		return nil, err
 	}
@@ -213,8 +213,8 @@ func doDeleteMenu(ctx context.Context, req *pb.DeleteMenuRequest) (*pb.DeleteMen
 	return &pb.DeleteMenuResponse{}, commitBindings(ctx, tx)
 }
 
-// doListRoles 分页查询未删除角色，返回摘要和符合条件的总数。
-func doListRoles(ctx context.Context, query *pb.ListRolesRequest) (*pb.ListRolesResponse, error) {
+// ListRoles 分页查询未删除角色，返回摘要和符合条件的总数。
+func (systemActions) ListRoles(ctx context.Context, query *pb.ListRolesRequest) (*pb.ListRolesResponse, error) {
 	total, list, err := dao.AdminRole.Search(ctx, middleware.CtxUserId(ctx), middleware.CtxIsAdmin(ctx), query)
 	if err != nil {
 		slog.ErrorContext(ctx, "AdminRoleList.err", "error", err)
@@ -224,8 +224,8 @@ func doListRoles(ctx context.Context, query *pb.ListRolesRequest) (*pb.ListRoles
 	return &pb.ListRolesResponse{Items: list.Message(), Total: total}, nil
 }
 
-// doGetRole 读取角色绑定、关联账号数及编辑版本。
-func doGetRole(ctx context.Context, req *pb.GetRoleRequest) (*pb.GetRoleResponse, error) {
+// GetRole 读取角色绑定、关联账号数及编辑版本。
+func (systemActions) GetRole(ctx context.Context, req *pb.GetRoleRequest) (*pb.GetRoleResponse, error) {
 	id := req.Id
 	if id <= 0 {
 		return nil, bad()
@@ -263,14 +263,14 @@ func doGetRole(ctx context.Context, req *pb.GetRoleRequest) (*pb.GetRoleResponse
 	return &pb.GetRoleResponse{Item: ety}, nil
 }
 
-// doCreateRole 创建角色与菜单绑定，编码冲突返回 AlreadyExists。
-func doCreateRole(ctx context.Context, req *pb.CreateRoleRequest) (*pb.CreateRoleResponse, error) {
+// CreateRole 创建角色与菜单绑定，编码冲突返回 AlreadyExists。
+func (systemActions) CreateRole(ctx context.Context, req *pb.CreateRoleRequest) (*pb.CreateRoleResponse, error) {
 	ety := &pb.UpdateRoleRequest{Code: req.Code, Name: req.Name, Description: req.Description, Sequence: req.Sequence, Status: req.Status, Menus: req.Menus}
 	ctx, tx, authErr := middleware.BeginWrite(ctx)
 	if authErr != nil {
 		return nil, authErr
 	}
-	defer tx.Rollback()
+	defer middleware.RollbackWrite(ctx, tx)
 	if err := guardRole(ctx, tx, ety.Id, ety.Menus); err != nil {
 		return nil, err
 	}
@@ -295,7 +295,7 @@ func doCreateRole(ctx context.Context, req *pb.CreateRoleRequest) (*pb.CreateRol
 			})
 		}
 		if err := dao.AdminRoleMenu.BatchCreate(ctx, menus); err != nil {
-			tx.Rollback()
+			middleware.RollbackWrite(ctx, tx)
 			slog.ErrorContext(ctx, "AdminRoleAdd.err", "error", err)
 			return nil, internalError()
 		}
@@ -304,8 +304,8 @@ func doCreateRole(ctx context.Context, req *pb.CreateRoleRequest) (*pb.CreateRol
 	return &pb.CreateRoleResponse{}, commitBindings(ctx, tx)
 }
 
-// doUpdateRole 按版本替换角色与菜单绑定，版本失效返回 Aborted，编码重复返回 AlreadyExists。
-func doUpdateRole(ctx context.Context, ety *pb.UpdateRoleRequest) (*pb.UpdateRoleResponse, error) {
+// UpdateRole 按版本替换角色与菜单绑定，版本失效返回 Aborted，编码重复返回 AlreadyExists。
+func (systemActions) UpdateRole(ctx context.Context, ety *pb.UpdateRoleRequest) (*pb.UpdateRoleResponse, error) {
 	id := ety.Id
 	if id <= 0 {
 		return nil, bad()
@@ -317,7 +317,7 @@ func doUpdateRole(ctx context.Context, ety *pb.UpdateRoleRequest) (*pb.UpdateRol
 	if authErr != nil {
 		return nil, authErr
 	}
-	defer tx.Rollback()
+	defer middleware.RollbackWrite(ctx, tx)
 	if err := applyRoleUpdate(ctx, tx, ety); err != nil {
 		return nil, err
 	}
@@ -398,8 +398,8 @@ func applyRoleUpdate(ctx context.Context, tx *gorm.DB, ety *pb.UpdateRoleRequest
 	return nil
 }
 
-// doDeleteRole 软删除角色并撤销其菜单绑定。
-func doDeleteRole(ctx context.Context, req *pb.DeleteRoleRequest) (*pb.DeleteRoleResponse, error) {
+// DeleteRole 软删除角色并撤销其菜单绑定。
+func (systemActions) DeleteRole(ctx context.Context, req *pb.DeleteRoleRequest) (*pb.DeleteRoleResponse, error) {
 	id := req.Id
 	if id <= 0 {
 		return nil, bad()
@@ -409,18 +409,18 @@ func doDeleteRole(ctx context.Context, req *pb.DeleteRoleRequest) (*pb.DeleteRol
 	if authErr != nil {
 		return nil, authErr
 	}
-	defer tx.Rollback()
+	defer middleware.RollbackWrite(ctx, tx)
 	if err := guardRole(ctx, tx, req.Id, nil); err != nil {
 		return nil, err
 	}
 
 	if err := dao.AdminRole.Delete(ctx, id); err != nil {
-		tx.Rollback()
+		middleware.RollbackWrite(ctx, tx)
 		slog.ErrorContext(ctx, "AdminRoleDelete.err", "error", err)
 		return nil, internalError()
 	}
 	if err := dao.AdminRoleMenu.DeleteByRoleId(ctx, id); err != nil {
-		tx.Rollback()
+		middleware.RollbackWrite(ctx, tx)
 		slog.ErrorContext(ctx, "AdminRoleDelete.err", "error", err)
 		return nil, internalError()
 	}
@@ -450,7 +450,7 @@ func lockRoleMenus(tx *gorm.DB, menus []*pb.RoleMenu) error {
 
 // commitBindings 提交授权变更与同一事务内的业务数据，失败时不返回成功回执。
 func commitBindings(ctx context.Context, tx *gorm.DB) error {
-	if err := tx.Commit().Error; err != nil {
+	if err := middleware.CommitWrite(ctx, tx); err != nil {
 		slog.ErrorContext(ctx, "提交授权变更失败", "error", err)
 		return internalError()
 	}

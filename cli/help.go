@@ -24,7 +24,7 @@ const usage = `DDStarter ` + version + `  ·  多端项目脚手架
   start [--targets 列表]    准备本地数据服务并直接启动应用，详见 ddstarter help start
   dev [--targets 列表]      启动开发服务，助手需显式指定 --targets agent，多平台移动端用 --platforms 选一个
   build [--targets 列表]    构建应用，可用 --platforms 限定移动平台
-  verify [--targets 列表]   按端校验协议、测试和构建，--dry-run 仅预览
+  verify [--targets 列表]   按端生成并校验协议、测试和构建，--dry-run 仅预览
   gen proto [--check]      生成协议代码，--check 只比较，--against 旧协议目录检查兼容性
   gen model [--check]      读取开发库并比较模型，确认后用 --apply 摘要写回
 
@@ -96,7 +96,7 @@ const createUsage = `ddstarter create [ID] [选项]  ·  在当前目录下新�
   --sha256 摘要         模板 ZIP 的 64 位小写十六进制 SHA-256。自建站需同时提供
                        --template-version 和 --sha256，Codeup 自动校验内置摘要。
                        使用本地目录时不要传版本和归档摘要。
-  --skip-deps           创建后跳过依赖安装，稍后执行 ddstarter setup --mode deps --yes。离线创建自动跳过。
+  --skip-deps           创建后跳过依赖安装和协议生成，稍后执行 ddstarter setup --mode deps --yes。离线创建自动跳过。
   --offline             远程模板只用本机缓存，缺失或损坏时报错。首次联网可运行
                        ddstarter doctor --template-version ` + templateVersion + ` 预热缓存。
                        此选项不负责安装项目依赖。
@@ -156,7 +156,7 @@ var commandHelp = map[string]string{
   --mode docker  启动项目独立 MySQL 和 Redis，首次生成 API 配置并初始化空库
   同选 api 和 agent 时，docker 和 shared 模式另用项目 agent-db，指定 AGENT_DSN 时不自动建助手表。
   --mode manual  补齐 API 私有配置样例，自行填写连接后用 --init-db
-  --mode deps    仅安装锁定依赖。--targets 限定应用，多个用逗号分隔
+  --mode deps    安装锁定依赖并生成所需协议。--targets 限定应用，多个用逗号分隔
   --infra        仅启动独立容器并补齐配置，可与 --init-db 同用，不与 --mode 同用
   --init-db      明确初始化目标空库，非空拒绝。单独使用时按 API 配置及环境变量连接
                  admin 密码默认随机生成到 .env.admin，可通过 DDSTARTER_ADMIN_PASSWORD 指定

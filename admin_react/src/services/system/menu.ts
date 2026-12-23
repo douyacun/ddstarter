@@ -1,5 +1,5 @@
 import { msg } from '@/i18n';
-import type { Menu } from '@/gen/system/v1/system_pb';
+import type { Menu } from '@ddstarter/proto/system/v1/system_pb';
 import { id, menus, numberOf, result } from './rpc';
 
 /** 递归转换菜单及资源，保留未返回写入分类时的缺省值。 */

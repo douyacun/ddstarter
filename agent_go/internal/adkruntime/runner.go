@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	pb "ddstarter/agent_go/gen/agent/v1"
+	pb "ddstarter/proto/gen/go/agent/v1"
 	"ddstarter/agent_go/internal/agents"
 	"ddstarter/agent_go/internal/config"
 	"ddstarter/agent_go/internal/contract"

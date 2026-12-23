@@ -1,5 +1,5 @@
 import { msg } from '@/i18n';
-import type { Run } from '@/gen/agent/v1/agent_pb';
+import type { Run } from '@ddstarter/proto/agent/v1/agent_pb';
 
 const two = (value: number) => String(value).padStart(2, '0');
 const clock = (date: Date) =>

@@ -1,7 +1,7 @@
 import { msg } from '@/i18n';
 import { getLocale } from '@umijs/max';
 import { Button, Tag } from 'antd';
-import type { OnlineSession } from '@/gen/system/v1/system_pb';
+import type { OnlineSession } from '@ddstarter/proto/system/v1/system_pb';
 import { operations, numberOf } from '@/services/system/rpc';
 import Records, { columns } from './Records';
 

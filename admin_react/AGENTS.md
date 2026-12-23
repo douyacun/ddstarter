@@ -10,9 +10,11 @@
 
 ## 管理端验证
 
-- `admin_react/src/gen/` 由协议生成，不手动编辑。
+- 通过 @ddstarter/proto 按需导入共享类型和服务，不在应用内保留生成代码。
 - 管理端在 `admin_react/` 执行 `pnpm tsc`、`pnpm test --runInBand` 和 `pnpm build`。
 
 ## 管理助手
 
-在 `admin_react/src/pages/Assistant/` 用 Ant Design X 维护 Chat 和 Workspace，共用运行状态与事件去重。A2UI v0.9 仅渲染受信目录中的 RoleResult、MenuDiff，未知组件或版本回退纯文本。禁止执行模型输出的 HTML、脚本或自定义动作。提交动作携带原运行和修订号，草案须独立确认。回归模式切换、过期卡片、撤权和重复点击。
+在 `admin_react/src/pages/Assistant/` 用 Ant Design X 维护 Chat 和 Workspace，共用运行状态与事件去重。A2UI v0.9 仅渲染受信目录中的 RoleResult、MenuDiff、AdminQuery，未知组件或版本回退纯文本。禁止执行模型输出的 HTML、脚本或自定义动作。提交动作携带原运行和修订号，草案须独立确认。回归模式切换、过期卡片、撤权和重复点击。
+
+从生成的系统方法注解识别只读卡片，新增普通查询不维护第二份工具名列表。工具标题、字段名称和确认提示同步维护中英文。审批沿用 Review 与 ConfirmRun，密码和验证码只在确认弹窗输入，口令加密后直达 API，禁止进入对话、日志、持久化草稿或模型。验证触屏、键盘及切换语言后的草稿保留。

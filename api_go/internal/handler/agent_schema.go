@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 
-	mcp "ddstarter/api_go/gen/mcp/v1"
+	mcp "ddstarter/proto/gen/go/mcp/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
@@ -27,13 +27,17 @@ func schemaFields(msg protoreflect.MessageDescriptor, stack map[protoreflect.Ful
 	for i := 0; i < fields.Len(); i++ {
 		f := fields.Get(i)
 		rule, _ := proto.GetExtension(f.Options(), mcp.E_Rule).(*mcp.FieldRule)
+		// 系统消息还用于公开 RPC，只有标注 rule 的字段能进入模型参数。
+		if msg.ParentFile().Package() != "mcp.v1" && rule == nil {
+			continue
+		}
 		name := string(f.Name())
 		if rule.GetRequired() {
 			required = append(required, name)
 		}
 		schema := object{}
 		switch f.Kind() {
-		case protoreflect.Int64Kind:
+		case protoreflect.Int32Kind, protoreflect.Int64Kind:
 			schema["type"] = "integer"
 			if rule != nil && rule.Minimum != nil {
 				schema["minimum"] = rule.GetMinimum()
@@ -47,8 +51,10 @@ func schemaFields(msg protoreflect.MessageDescriptor, stack map[protoreflect.Ful
 		default:
 			panic("不支持的 MCP 字段 " + string(f.FullName()))
 		}
-		if f.IsMap() || f.ContainingOneof() != nil || (rule != nil && rule.Minimum != nil && f.Kind() != protoreflect.Int64Kind) ||
-			(!f.IsList() && (rule.GetMaxItems() > 0 || rule.GetUniqueItems())) || (f.IsList() && f.Kind() != protoreflect.Int64Kind) {
+		numericRule := rule != nil && rule.Minimum != nil || rule.GetUniqueItems()
+		if f.IsMap() || (f.ContainingOneof() != nil && !f.ContainingOneof().IsSynthetic()) ||
+			(!f.IsList() && (rule.GetMaxItems() > 0 || rule.GetUniqueItems())) ||
+			(numericRule && schema["type"] != "integer") {
 			panic("无效的 MCP 字段约束 " + string(f.FullName()))
 		}
 		if f.IsList() {
@@ -76,8 +82,25 @@ func validToolJSON(schema object, raw json.RawMessage) bool {
 	}
 	switch schema["type"] {
 	case "object":
-		var values map[string]json.RawMessage
-		if json.Unmarshal(raw, &values) != nil {
+		// 禁止同名字段重复，避免预览和业务解码对重复对象的合并语义不同。
+		d := json.NewDecoder(bytes.NewReader(raw))
+		if tok, e := d.Token(); e != nil || tok != json.Delim('{') {
+			return false
+		}
+		values := map[string]json.RawMessage{}
+		for d.More() {
+			key, e := d.Token()
+			name, ok := key.(string)
+			if e != nil || !ok || values[name] != nil {
+				return false
+			}
+			var value json.RawMessage
+			if d.Decode(&value) != nil {
+				return false
+			}
+			values[name] = value
+		}
+		if tok, e := d.Token(); e != nil || tok != json.Delim('}') || d.InputOffset() != int64(len(bytes.TrimRight(raw, " \n\t\r"))) {
 			return false
 		}
 		required, _ := schema["required"].([]string)
@@ -95,8 +118,8 @@ func validToolJSON(schema object, raw json.RawMessage) bool {
 		}
 		return true
 	case "array":
-		// 当前数组只支持 int64。用指针保留 null，不能把它解码为合法零值。
-		var items []*int64
+		// 逐项校验嵌套的绑定对象，保留整数精度。
+		var items []json.RawMessage
 		if json.Unmarshal(raw, &items) != nil {
 			return false
 		}
@@ -105,14 +128,15 @@ func validToolJSON(schema object, raw json.RawMessage) bool {
 		}
 		seen := map[int64]bool{}
 		for _, item := range items {
-			if !validToolInteger(schema["items"].(object), item) {
+			if !validToolJSON(schema["items"].(object), item) {
 				return false
 			}
 			if schema["uniqueItems"] == true {
-				if seen[*item] {
+				var v int64
+				if json.Unmarshal(item, &v) != nil || seen[v] {
 					return false
 				}
-				seen[*item] = true
+				seen[v] = true
 			}
 		}
 		return true

@@ -12,6 +12,7 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
+    "@ddstarter/proto": "workspace:*",
     "vue": "3.4.21",
     "@dcloudio/uni-app": "3.0.0-5030920261208003",
     "@dcloudio/uni-components": "3.0.0-5030920261208003",

@@ -12,7 +12,7 @@
 |---|---|
 | 沿用 Google ADK Go、DeepSeek、MCP 和 ConnectRPC | 模型负责理解意图，MCP 承载业务工具，现有 RPC 传输界面事件。沿用 API 到独立引擎的内网调用，无需新增网关、AG-UI 或第二套会话 SDK |
 | 采用受限的 A2UI 组件目录 | 同一份意图可以适配多端。各端需要实现组件、输入校验和无障碍交互，业务服务只依赖稳定的数据与动作契约 |
-| 管理端采用 X Card | 复用 Ant Design 主题和组件。仅注册 RoleResult 和 MenuDiff，使用本地组件和固定数据路径。两种模式共用渲染适配层 |
+| 管理端采用 X Card | 复用 Ant Design 主题和组件。注册 RoleResult、MenuDiff 和系统查询卡片 AdminQuery，使用本地组件和固定数据路径。两种模式共用渲染适配层 |
 | 首期固定 v0.9 兼容范围 | [X Card 文档](https://x.ant.design/x-cards/introduce/)明确列出 v0.8 和 v0.9。[A2UI 官网](https://a2ui.org/)已展示 v1.0。B30 用实际样例锁定版本与能力，升级需重跑兼容测试，禁止假设跨版本直接互通 |
 
 ## 2. 用户如何切换模式

@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	pb "ddstarter/agent_go/gen/agent/v1"
+	pb "ddstarter/proto/gen/go/agent/v1"
 )
 
 // treeFixture 使用两个后台入口及一个内部节点，模拟业务项目自定义配置。
@@ -67,6 +67,8 @@ func TestTreeIsolation(t *testing.T) {
 		child + "sub_agents: [{file: admin}]",
 		child + "mcps: [unknown]\ntools: [read_role]",
 		child + "tools: [read_role,read_role]",
+		child + `tools: ["*"]`,
+		child + `tools: ["*", read_role]`,
 		child + "skills: [missing]",
 		child + "extra: 1",
 		child + "local_tools: [unknown]",

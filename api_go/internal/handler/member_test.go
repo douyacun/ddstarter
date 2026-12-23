@@ -4,7 +4,7 @@ import (
 	"connectrpc.com/connect"
 	"context"
 	"crypto/rand"
-	pb "ddstarter/api_go/gen/member/v1"
+	pb "ddstarter/proto/gen/go/member/v1"
 	"ddstarter/api_go/internal/dao"
 	"testing"
 )

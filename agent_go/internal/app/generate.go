@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	pb "ddstarter/agent_go/gen/agent/v1"
+	pb "ddstarter/proto/gen/go/agent/v1"
 	"ddstarter/agent_go/internal/adkruntime"
 	"ddstarter/agent_go/internal/contract"
 )

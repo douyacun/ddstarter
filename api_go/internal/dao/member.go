@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	pb "ddstarter/api_go/gen/member/v1"
+	pb "ddstarter/proto/gen/go/member/v1"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/i18n"
 	"ddstarter/api_go/internal/model"

@@ -3,10 +3,10 @@ package handler
 import (
 	"connectrpc.com/connect"
 	"context"
-	agent "ddstarter/api_go/gen/agent/v1"
-	common "ddstarter/api_go/gen/common/v1"
-	member "ddstarter/api_go/gen/member/v1"
-	system "ddstarter/api_go/gen/system/v1"
+	agent "ddstarter/proto/gen/go/agent/v1"
+	common "ddstarter/proto/gen/go/common/v1"
+	member "ddstarter/proto/gen/go/member/v1"
+	system "ddstarter/proto/gen/go/system/v1"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"testing"
 )

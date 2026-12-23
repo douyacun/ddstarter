@@ -3,8 +3,8 @@ package app
 import (
 	"testing"
 
-	pb "ddstarter/agent_go/gen/agent/v1"
-	common "ddstarter/agent_go/gen/common/v1"
+	pb "ddstarter/proto/gen/go/agent/v1"
+	common "ddstarter/proto/gen/go/common/v1"
 	"ddstarter/agent_go/internal/delegation"
 )
 

@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"connectrpc.com/connect"
-	common "ddstarter/agent_go/gen/common/v1"
+	common "ddstarter/proto/gen/go/common/v1"
 	"google.golang.org/protobuf/proto"
 )
 

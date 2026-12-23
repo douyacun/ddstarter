@@ -3,11 +3,10 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"slices"
 	"time"
 
 	"connectrpc.com/connect"
-	pb "ddstarter/agent_go/gen/agent/v1"
+	pb "ddstarter/proto/gen/go/agent/v1"
 	"ddstarter/agent_go/internal/a2ui"
 	"ddstarter/agent_go/internal/contract"
 	"ddstarter/agent_go/internal/mcps"
@@ -79,7 +78,7 @@ func (s *Engine) SubmitUIAction(ctx context.Context, q *connect.Request[pb.Submi
 		return nil, e
 	}
 	assistant := s.cfg.Find(c.Agent)
-	if !assistant.Visible(u) || !slices.Contains(assistant.Tools, a.Name) {
+	if !assistant.Visible(u) || !assistant.AllowsTool(a.Name) {
 		return nil, contract.Denied
 	}
 	args := map[string]any{"id": v.ID}

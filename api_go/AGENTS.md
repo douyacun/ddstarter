@@ -8,13 +8,13 @@
 - 列表分页只使用 Page。成功响应和每帧事件必须包含 BaseResp，代理拒绝缺失公共结果的下游响应。bcrypt 只提供口令摘要生成与校验。
 - 统一使用 Connect 状态和业务错误元数据。未知错误使用安全的通用提示。验证业务错误、包装错误、未知错误、实际状态和完整响应。
 - Connect 和 gRPC 共用业务逻辑和鉴权。客户端提供的账号、权限或菜单可见性不能作为授权依据。敏感写入在事务内复核账号状态、操作权限和可管理范围，校验失败不得写入。
-- 不直接编辑 `api_go/gen/` 或 `api_go/internal/model/*.gen.go`。修改协议、表结构或生成配置后重新生成并检查差异。
+- 通过工作区使用共享协议，禁止提交协议产物。不要直接编辑 `api_go/internal/model/*.gen.go`。修改协议、表结构或生成配置后重新生成并检查差异。
 
 ## 角色管理示例
 
 1. 从 `proto/system/v1/system.proto` 的 RoleService 查找 ListRoles、GetRole、CreateRole、UpdateRole、DeleteRole。字段编号由契约维护，响应显式选字段。菜单资源只存 RPC 完整方法名，权限编码由服务端推导，只读方法显式声明 read_only。
 2. 对照 `api_go/internal/http.go` 的服务注册、`api_go/internal/access/catalog.go` 的方法声明和 `api_go/internal/middleware/permission.go` 的鉴权。当前系统目录读取 system.v1 描述符并校验授权资源。独立业务包要显式接入描述符、服务及生成目标，不能只写 Proto 或为了过检查伪造路由。新操作默认不授权。
-3. 沿 `api_go/internal/handler/system.go` 的 UpdateRole 进入 `api_go/internal/handler/rbac.go` 的 doUpdateRole 和 applyRoleUpdate，对照 `api_go/internal/handler/scope.go` 的 guardRole 与 `api_go/internal/handler/role_version.go` 的版本计算。事务内重新核对操作者、目标、可分配范围及版本。不要照搬角色特有的菜单同步逻辑。
+3. 沿 `api_go/internal/handler/system.go` 的 UpdateRole 进入 `api_go/internal/handler/rbac.go` 的 systemActions.UpdateRole 和 applyRoleUpdate，对照 `api_go/internal/handler/scope.go` 的 guardRole 与 `api_go/internal/handler/role_version.go` 的版本计算。事务内重新核对操作者、目标、可分配范围及版本。不要照搬角色特有的菜单同步逻辑。
 4. 查询参考 `api_go/internal/dao/admin_role.go`，检查列表和总数使用相同条件。新表同步维护 `api_go/scripts/init.sql`、独立升级脚本和 `api_go/command/gen_model.go` 的表清单。新菜单与操作绑定另核对 `api_go/scripts/seed.sql`，既有角色授权须显式决定。
 5. 回归参考 `api_go/command/connect_test.go` 与 `api_go/internal/handler/role_permissions_test.go`。至少覆盖成功、重复值、无权或越范围、撤权、过期版本和失败后数据保持。权限或并发改动另在 api_go 执行 `go test -race ./...`。
 
@@ -40,10 +40,11 @@
 
 ## 管理助手
 
-- MCP 工具契约以 `proto/mcp/v1/role_tools.proto` 为例。方法选项声明名称、用途和全部授权方法，纯查询标注 NO_SIDE_EFFECTS。字段选项声明必填、下限、数组长度和去重。工具消息不承载公共请求头、身份或凭据，不注册为公开 RPC。
-- 在 `api_go/internal/handler/agent_tools.go` 显式绑定描述符和强类型函数，由 `api_go/internal/handler/agent_registry.go` 注册。输入结构使用生成类型，输入和输出 Schema 由 `api_go/internal/handler/agent_schema.go` 生成，禁止手写副本。修改后验证未知字段、空数组、输出白名单和权限回归。
-- 用强类型 Schema 和 toolHandler 校验参数。列举和调用均按当前身份及 procedures 授权，工具可见性不代替执行授权。操作者来自可信委托。仅返回必要字段，复用手工操作的范围检查和事务。
-- 查询与草案分开。写入先冻结目标、版本和变更摘要，由用户显式确认。沿 `api_go/internal/handler/agent.go` 核对 ConfirmRun 与签名回调，提交前复核权限、版本及幂等回执。测试撤权、跨用户、过期、重复确认及回执丢失。
+- 在 `proto/system/v1/system.proto` 的系统 RPC 声明 `common.v1.access`。适合对话调用时添加 `mcp.v1.tool` 的名称和用途。系统方法自动绑定自身权限，`procedures` 只追加必须同时具备的查询等权限。公开方法禁止开放给助手。未标注工具的操作不参与发现。
+- 只读由 `access.read_only` 决定。允许模型填写的字段逐个加 `(mcp.v1.rule)`，允许返回的字段逐个加 `(mcp.v1.output) = true`，嵌套消息同样处理。禁止暴露公共请求头、操作者、会话摘要或凭据。重复字段和未声明参数必须拒绝。
+- 在 `api_go/internal/handler` 为 `systemActions` 实现与 RPC 同名的业务方法，签名为 `(context.Context, *pb.XRequest) (*pb.XResponse, error)`，Connect 入口通过 `invoke` 调用同一方法。启动时 `agent_bindings.go` 校验签名并自动注册。不要再维护通用 MCP 服务、手写 Schema、工具绑定表或后台 Agent 工具名列表。角色菜单快捷操作保留独立契约和处理逻辑。
+- 写操作只创建草案，默认二次验证。业务方法必须在事务内复核权限、对象范围和版本，使用 BeginWrite、CommitWrite、RollbackWrite 保持回执、审计和业务写入原子性。需要原值对照时补充 adminSnapshot。审计只记录工具、操作者、目标、运行编号和结果。
+- 添加测试覆盖发现、输入和输出边界、越权、撤权、过期、重复提交及回执丢失。独立空库 `prime_role_test` 和隔离 Redis 分别设置 `PRIME_ROLE_TEST_DSN`、`DDSTARTER_TEST_REDIS_PORT`。
 
 ## 会员助手
 

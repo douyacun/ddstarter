@@ -1,6 +1,6 @@
 import { msg } from '@/i18n';
 import { collect, type View } from './surface';
-import type { Run, RunEvent } from '@/gen/agent/v1/agent_pb';
+import type { Run, RunEvent } from '@ddstarter/proto/agent/v1/agent_pb';
 
 // 快照可以直接恢复，增量必须连续。重复、迟到或来自其他任务的事件不能覆盖现有回复。
 export function mergeEvent(run: View, event: RunEvent): View {

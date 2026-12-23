@@ -14,6 +14,8 @@
 
 ## 管理助手
 
+后台主入口 `tools: ["*"]` 按本轮签名 MCP 会话的 tools/list 自动发现授权工具。通配符必须单独使用，禁止配置在子助手或会员入口。显式名称列表可收窄能力。新增系统工具不需要手改后台工具列表，业务步骤与澄清规则写入 `agent_go/skills/admin/SKILL.md`。仅本轮实际发现的 MCP 工具可以生成审批和卡片，禁止内部移交或子助手冒用工具名。
+
 在 `agent_go/skills/roles/SKILL.md` 定义角色查询与菜单草案流程。先用 read_role 核实目标和版本，再用 draft_role_menus 创建草案。改口后重新生成草案。没有确认回执不得宣称提交成功。业务 API 负责工具契约与授权。
 
 ## 会员助手
@@ -27,7 +29,7 @@
 
 ## 引擎结构
 
-- 根目录的 Go 文件只允许入口 `main.go` 和 `architecture_test.go`。引擎实现在 `internal/`，协议生成物在 `gen/`，数据库脚本在 `scripts/`。
+- 根目录的 Go 文件只允许入口 `main.go` 和 `architecture_test.go`。引擎实现在 `internal/`，仅引用共享协议中的 agent 和 common 消息及对应客户端，禁止复制生成物到引擎，数据库脚本在 `scripts/`。
 - `internal/transport/` 接入协议和探针，`app/` 编排任务，`storage/` 管理持久化，`mcps/` 调用工具，`delegation/` 处理委托签名，`contract/` 定义公共错误和摘要。
 - 修改目录或依赖后在模块内运行 `go test -count=1 ./...`，核查目录和包依赖。
 

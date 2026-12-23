@@ -191,6 +191,9 @@ func buildArgs(j imageJob, push bool, meta, revision string) []string {
 	} else {
 		args = append(args, "--load")
 	}
+	if _, err := os.Stat(filepath.Join(j.dir, "Dockerfile.dockerignore")); err == nil {
+		return append(args, "-f", j.dir+"/Dockerfile", ".")
+	}
 	return append(args, j.dir)
 }
 

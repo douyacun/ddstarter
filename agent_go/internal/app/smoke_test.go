@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	pb "ddstarter/agent_go/gen/agent/v1"
+	pb "ddstarter/proto/gen/go/agent/v1"
 	"ddstarter/agent_go/internal/contract"
 	"ddstarter/agent_go/internal/delegation"
 )
@@ -44,17 +44,30 @@ func TestDeepSeek(t *testing.T) {
 	}
 	s := testEngine(t, "assistant")
 	t.Setenv("DEEPSEEK_API_KEY", key)
+	s.cfg.Assistants[0].Tools = []string{"sample_number"}
 	checkSampleTool(t, s)
 }
 
 // TestToolSelection 通过真实 ADK 和 MCP、合成模型验证工具过滤和单轮调用预算，禁止访问外部模型。
 func TestToolSelection(t *testing.T) {
+	t.Run("explicit", func(t *testing.T) { checkToolSelection(t, false) })
+	t.Run("discovery", func(t *testing.T) { checkToolSelection(t, true) })
+}
+
+func checkToolSelection(t *testing.T, discover bool) {
 	s := testEngine(t, "assistant")
+	if discover {
+		if !s.cfg.Assistants[0].AllowsTool("sample_number") {
+			t.Fatal("后台入口未开启自动发现")
+		}
+	} else {
+		s.cfg.Assistants[0].Tools = []string{"sample_number"}
+	}
 	s.cfg.Runtime.MaxLLMCalls = 2
 	var calls atomic.Int32
 	s.modelTransport = transport(func(req *http.Request) (*http.Response, error) {
 		b, err := io.ReadAll(req.Body)
-		if err != nil || bytes.Contains(b, []byte("hidden_number")) || !bytes.Contains(b, []byte("sample_number")) {
+		if err != nil || bytes.Contains(b, []byte("second_number")) != discover || !bytes.Contains(b, []byte("sample_number")) {
 			t.Error("模型可用工具不符合配置")
 			return nil, contract.Invalid
 		}
@@ -106,7 +119,7 @@ func checkSampleTool(t *testing.T, s *Engine) {
 		case "initialize":
 			out = obj{"protocolVersion": m.Params.ProtocolVersion, "capabilities": obj{"tools": obj{}}, "serverInfo": obj{"name": "synthetic", "version": "1.0.0"}}
 		case "tools/list":
-			out = obj{"tools": []obj{{"name": "hidden_number", "description": "未授权工具", "inputSchema": obj{"type": "object", "properties": obj{}}}, {"name": "sample_number", "description": "Return the example number", "inputSchema": obj{"type": "object", "properties": obj{}}}}}
+			out = obj{"tools": []obj{{"name": "second_number", "description": "第二个可用工具", "inputSchema": obj{"type": "object", "properties": obj{}}}, {"name": "sample_number", "description": "Return the example number", "inputSchema": obj{"type": "object", "properties": obj{}}}}}
 		case "tools/call":
 			if m.Params.Name != "sample_number" {
 				t.Error("调用了未选择工具")
@@ -123,7 +136,6 @@ func checkSampleTool(t *testing.T, s *Engine) {
 	}))
 	defer srv.Close()
 	t.Setenv("AGENT_API", srv.URL)
-	s.cfg.Assistants[0].Tools = []string{"sample_number"}
 	s.cfg.Assistants[0].Instruction = "只调用一次 sample_number 工具，用返回的数字回答。"
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()

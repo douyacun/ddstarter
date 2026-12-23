@@ -3,7 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
-	"go/format"
+
 	"os"
 	"path/filepath"
 	"strings"
@@ -63,14 +63,10 @@ func TestCreateProjects(t *testing.T) {
 		if !bytes.Contains(guide, []byte("pnpm tsc")) || bytes.Contains(guide, []byte("cli/bin/")) {
 			t.Fatal("管理端指南范围错误")
 		}
-		bindings, err := read(id, "api_go/gen/system/v1/systemv1connect/system.connect.go")
-		must(t, err)
-		formatted, err := format.Source(bindings)
-		must(t, err)
-		if !bytes.Equal(bindings, formatted) {
-			t.Fatal("生成项目的导入排序与插件不一致")
+		if _, e := os.Stat(filepath.Join(id, "proto/gen")); !os.IsNotExist(e) {
+			t.Fatal("模板不应分发生成物")
 		}
-		for _, p := range []string{"agent_go/config/config.yaml", "agent_go/skills/roles/SKILL.md", "deploy/agent.compose.yml", "api_go/gen/agent/v1/agent.pb.go", "proto/mcp/v1/role_tools.proto", "api_go/gen/mcp/v1/role_tools.pb.go", "api_go/internal/handler/agent_schema.go"} {
+		for _, p := range []string{"agent_go/config/config.yaml", "agent_go/skills/roles/SKILL.md", "deploy/agent.compose.yml", "go.work", "proto/mcp/v1/role_tools.proto", "proto/go.mod", "api_go/internal/handler/agent_schema.go"} {
 			if _, e := os.Stat(filepath.Join(id, p)); e != nil {
 				t.Fatal(e)
 			}
@@ -192,7 +188,7 @@ func TestAssistantSelection(t *testing.T) {
 	} {
 		var r result
 		must(t, run([]string{"create", tc.id, "--targets", tc.targets, "--source", src, "--git", "none", "--module", "example.com/" + tc.id, "--skip-deps", "--yes"}, &r))
-		for _, file := range []string{"main.go", "go.mod", "go.sum", "Dockerfile", "architecture_test.go", "buf.gen.yaml", "scripts/init.sql", "internal/app/testdata/a2ui-v0.9.jsonl", "internal/app/engine.go", "gen/agent/v1/agent.pb.go"} {
+		for _, file := range []string{"main.go", "go.mod", "go.sum", "Dockerfile", "architecture_test.go", "scripts/init.sql", "internal/app/testdata/a2ui-v0.9.jsonl", "internal/app/engine.go"} {
 			b, err := read(tc.id, "agent_go/"+file)
 			must(t, err)
 			if bytes.Contains(b, []byte("ddstarter/agent_go")) {
@@ -210,7 +206,7 @@ func TestAssistantSelection(t *testing.T) {
 				}
 			}
 		}
-		for skill, expected := range map[string]bool{"common": true, "member": tc.member, "roles": tc.admin} {
+		for skill, expected := range map[string]bool{"common": true, "member": tc.member, "roles": tc.admin, "admin": tc.admin} {
 			_, err := read(tc.id, "agent_go/skills/"+skill+"/SKILL.md")
 			if (err == nil) != expected {
 				t.Fatalf("%s 技能裁剪不一致 %s", tc.id, skill)
@@ -234,14 +230,14 @@ func TestAgentSourceAdd(t *testing.T) {
 	if _, err := os.Stat("agent_go/.git"); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"api_go", "proto/mcp", "deploy/compose.agent.yml"} {
+	for _, path := range []string{"api_go", "api_go/gen/mcp", "deploy/compose.agent.yml"} {
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
 			t.Fatal("混入自建 API 文件", path)
 		}
 	}
 	for path, want := range map[string]string{
 		"agent_go/go.mod":               "module example.com/desk/agent_go",
-		"agent_go/buf.gen.yaml":         "example.com/desk/agent_go/gen/",
+		"proto/buf.agent.yaml":          "example.com/desk/proto/gen/go/",
 		"agent_go/architecture_test.go": `const project = "example.com/desk"`,
 		"deploy/agent.compose.yml":      "image: desk-agent:local",
 	} {

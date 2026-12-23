@@ -18,7 +18,7 @@ cd mall
 ddstarter check
 ~~~
 
-预期得到 `mall/ddstarter.yaml`、`mall/api_go/`、`mall/admin_react/` 和启动说明。后端 Module 为 `example.com/mall/api_go`。项目包含 proto/ 和生成源码，默认使用 ConnectRPC 与轻量 RBAC。`create` 只生成项目并提示下一步。开发版 `setup` 复用生成项目的锁文件、开发 Compose 和 API 空库初始化入口。依赖恢复、启动基础服务和写库分别由参数控制，已有配置独占保护，非空库拒绝初始化。
+预期得到 `mall/ddstarter.yaml`、`mall/api_go/`、`mall/admin_react/` 和启动说明。后端 Module 为 `example.com/mall/api_go`。项目包含 proto/ 契约和生成配置，默认使用 ConnectRPC 与轻量 RBAC。`create` 默认安装依赖后生成协议代码。开发版 `setup` 复用生成项目的锁文件、开发 Compose 和 API 空库初始化入口。依赖恢复、启动基础服务和写库分别由参数控制，已有配置独占保护，非空库拒绝初始化。
 
 项目内 `info` 只读项目声明，`doctor` 根据目标检查结构、工具版本和私有配置存在性。CLI 自身升级与应用部署回退分开，`self` 使用安装器的目录和互斥锁，经可信摘要和版本验证后切换链接。Bash 与 Zsh 共用补全候选项。详见 [B26、B27 验收](progress/2026-12-B26-B27-history.md)。
 
@@ -65,7 +65,7 @@ ddstarter create --config mall.yaml --source ./ddstarter --yes
 
 仅生成客户端并复用现有服务时，使用 `--api-url` 指定无凭据的服务地址，选择与服务匹配的契约版本。只输出所需客户端和配置示例，已有服务负责 Agent 部署。客户端统一访问业务 API。服务地址不能证明契约兼容，未做联调时明确标记待验证。
 
-`--git mono` 默认初始化一个本地仓库，`none` 跳过初始化。`separate` 按子项目初始化，根仓保存契约，各端携带生成代码并已通过独立检出构建。创建项目时每个新仓在 master 上提交「项目初始化」，随后按锁文件安装依赖。CLI 不创建远程仓库或推送。
+`--git mono` 默认初始化一个本地仓库，`none` 跳过初始化。`separate` 按子项目初始化，根仓保存契约，分仓时需按原相对路径检出根仓和所用应用。创建项目时每个新仓在 master 上提交「项目初始化」，随后按锁文件安装依赖。CLI 不创建远程仓库或推送。
 
 ## 3. 命令与职责
 
@@ -74,7 +74,7 @@ ddstarter create --config mall.yaml --source ./ddstarter --yes
 | `version` | 显示 CLI 版本、支持的配置格式及当前项目模板版本 |
 | `doctor` | 按目标和操作检查环境。生成只检查模板来源、目录和所选 Git 能力，构建再检查对应 Go、Node、包管理器、Rust 或移动端工具。区分缺失、未检测和不适用 |
 | `create` | 根据配置生成新目录。目标已存在时停止，重跑不会覆盖业务代码 |
-| `check` | 只读核对配置、模块路径、所选目录、禁入文件、契约和生成物一致性。项目已修改的普通源码不与模板逐字比较 |
+| `check` | 只读核对配置、模块路径及所选目录。协议一致性使用 gen proto --check。项目已修改的普通源码不与模板逐字比较 |
 | `verify` | B20 开发版在生成项目中复用结构检查、协议比较和各端原生命令。预览、失败和缺项说明见 [Codex 开发指南](Codex开发指南.md) |
 | `gen model` | 在隔离副本的 `api_go/` 运行现有 `go run . gen_model`，沿用当前表清单与字段规则，展示模型差异后仅更新确认的生成文件。数据库连接由运行环境提供 |
 | `gen proto` | 模板具备协议和生成配置后调用 Buf。按目标输出 Go、管理端和网站 TS 客户端、移动端轻量 ProtoJSON 类型及请求函数，桌面按实际接入方式选择。缺少协议时给出原因 |

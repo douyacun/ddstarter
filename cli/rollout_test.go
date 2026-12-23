@@ -13,7 +13,7 @@ func TestContainerSelection(t *testing.T) {
 	src := testRoot(t)
 	for _, mode := range []string{"none", "docker"} {
 		must(t, run([]string{"create", mode, "--targets", "web", "--source", src, "--deploy", mode, "--skip-deps", "--yes", "--git", "none"}, &result{}))
-		for _, f := range []string{"deploy/flow.yml", "deploy/scripts/flow.sh", "web_nextjs/Dockerfile", "web_nextjs/.dockerignore"} {
+		for _, f := range []string{"deploy/flow.yml", "deploy/scripts/flow.sh", "web_nextjs/Dockerfile", "web_nextjs/Dockerfile.dockerignore"} {
 			_, err := os.Stat(filepath.Join(mode, f))
 			if mode == "none" && !os.IsNotExist(err) || mode == "docker" && err != nil {
 				t.Fatal(mode, f, err)

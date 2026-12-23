@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"regexp"
+	"slices"
 
-	mcp "ddstarter/api_go/gen/mcp/v1"
+	mcp "ddstarter/proto/gen/go/mcp/v1"
+	rpc "ddstarter/proto/gen/go/system/v1/systemv1connect"
 	"ddstarter/api_go/internal/access"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/middleware"
@@ -22,6 +24,7 @@ type businessTool struct {
 	output      object
 	readOnly    bool
 	procedures  []string // 必须同时满足的业务操作，由服务端提供
+	apply       func(context.Context, json.RawMessage, approvalProof) error
 	handle      func(context.Context, string, json.RawMessage) (object, error)
 }
 
@@ -35,11 +38,11 @@ func registerTools(groups ...[]businessTool) toolRegistry {
 	var all toolRegistry
 	for _, group := range groups {
 		for _, t := range group {
-			if !valid.MatchString(t.name) || names[t.name] || t.description == "" || t.input == nil || t.output == nil || len(t.procedures) == 0 || t.handle == nil {
+			if !valid.MatchString(t.name) || names[t.name] || t.description == "" || t.input == nil || t.output == nil || len(t.procedures) == 0 || t.handle == nil || t.readOnly != (t.apply == nil) {
 				panic("助手工具名称重复或定义不完整")
 			}
 			for _, procedure := range t.procedures {
-				if access.System.Methods[procedure].Permission == "" {
+				if op, ok := access.System.Methods[procedure]; !ok || op.Public {
 					panic("工具未绑定受保护的业务方法 " + procedure)
 				}
 			}
@@ -50,7 +53,7 @@ func registerTools(groups ...[]businessTool) toolRegistry {
 	return all
 }
 
-var businessTools = registerTools(roleTools())
+var businessTools = registerTools(roleTools(), adminTools())
 
 // toolHandler 仅把编译期指定的函数绑定到契约，禁止从模型参数解析身份或动态选择 RPC。
 func toolHandler[I any, P interface {
@@ -77,15 +80,7 @@ func toolHandler[I any, P interface {
 			if !validToolJSON(input, raw) || json.Unmarshal(raw, in) != nil {
 				return nil, bad()
 			}
-			out, err := fn(ctx, run, in)
-			if err != nil {
-				return nil, err
-			}
-			data, err := json.Marshal(out)
-			if err != nil || !validToolJSON(output, data) {
-				return nil, internalError()
-			}
-			return out, nil
+			return fn(ctx, run, in)
 		},
 	}
 }
@@ -107,8 +102,25 @@ func (t businessTool) authorize(ctx context.Context) (context.Context, error) {
 // list 只公开当前操作者可用的工具，不向模型发送内部 RPC 名称。
 func (reg toolRegistry) list(ctx context.Context) []object {
 	out := []object{}
+	// 一次取出本人有效权限，避免工具数量增加导致每次模型调用重复查询。实际执行仍逐项复核。
+	ctx, err := middleware.Authorize(ctx, rpc.AccountServiceGetCurrentUserProcedure, cli.Session(ctx), false)
+	if err != nil {
+		return out
+	}
+	permissions, err := middleware.EffectivePermissions(ctx)
+	if err != nil || !slices.Contains(permissions, "agent.assistant.use") {
+		return out
+	}
 	for _, t := range reg {
-		if _, err := t.authorize(ctx); err == nil {
+		allowed := true
+		for _, method := range t.procedures {
+			code := access.System.Methods[method].Permission
+			if code != "" && !slices.Contains(permissions, code) {
+				allowed = false
+				break
+			}
+		}
+		if allowed {
 			out = append(out, object{
 				"name": t.name, "description": t.description,
 				"inputSchema": t.input, "outputSchema": t.output,
@@ -124,11 +136,31 @@ func (reg toolRegistry) call(ctx context.Context, run, name string, args json.Ra
 	for _, t := range reg {
 		if t.name == name {
 			ctx, err := t.authorize(ctx)
-			if err != nil {
-				return nil, err
+			var out object
+			if err == nil {
+				if len(args) == 0 {
+					args = json.RawMessage("{}")
+				}
+				out, err = t.handle(ctx, run, args)
+				if err == nil {
+					data, e := json.Marshal(out)
+					if e != nil || !validToolJSON(t.output, data) {
+						err = internalError()
+					}
+				}
 			}
-			return t.handle(ctx, run, args)
+			result := "read"
+			if err != nil {
+				result = "denied"
+			} else if out["approval"] != nil {
+				result = "draft"
+			}
+			if e := auditTool(ctx, run, t.name, result, targetID(args)); e != nil {
+				return nil, e
+			}
+			return out, err
 		}
 	}
+	_ = auditTool(ctx, run, "unknown", "denied", 0)
 	return nil, bad()
 }

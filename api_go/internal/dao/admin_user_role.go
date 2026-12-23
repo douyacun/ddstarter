@@ -3,7 +3,7 @@ package dao
 import (
 	"context"
 
-	pb "ddstarter/api_go/gen/system/v1"
+	pb "ddstarter/proto/gen/go/system/v1"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/model"
 

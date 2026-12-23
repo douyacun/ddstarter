@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@ddstarter/proto':
+        specifier: workspace:*
+        version: link:../proto
       '@bufbuild/protobuf':
         specifier: 2.5.1
         version: 2.5.1

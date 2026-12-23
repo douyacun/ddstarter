@@ -23,7 +23,7 @@ import {
   AgentService,
   type Conversation,
   type FileRef,
-} from '@/gen/agent/v1/agent_pb';
+} from '@ddstarter/proto/agent/v1/agent_pb';
 import { transport } from '@/services/system/rpc';
 import { getToken } from '@/utils/auth';
 import type { Submission } from './surface';

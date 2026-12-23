@@ -1,8 +1,8 @@
 'use client';
 import { createClient, ConnectError, Code } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
-import { MemberService, type FileInfo } from '@/src/gen/member/v1/member_pb';
-import { AgentService, type Run } from '@/src/gen/agent/v1/agent_pb';
+import { MemberService, type FileInfo } from '@ddstarter/proto/member/v1/member_pb';
+import { AgentService, type Run } from '@ddstarter/proto/agent/v1/agent_pb';
 import { useEffect, useState, useRef } from 'react';
 import project from '@/project.json';
 import MemberResult from './MemberResult';

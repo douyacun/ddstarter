@@ -1,5 +1,5 @@
 import project from '../project.json';
-import type { Calls } from '../gen/rpc';
+import type { Calls } from '@ddstarter/proto/mobile';
 let token = '',
   generation = 0;
 // 设备凭据只放进程内存。换号后迟到的结果不能重建旧身份。

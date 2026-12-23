@@ -13,12 +13,16 @@ func FreezeDecision(db *gorm.DB, x *model.AdminAgentConfirmation) error {
 	return db.Raw("SELECT approval,expires FROM admin_agent_confirmation WHERE run_id=? AND actor=? AND digest=? AND committed=0", x.RunID, x.Actor, x.Digest).Row().Scan(&x.Approval, &x.Expires)
 }
 
-// LockDecision 只允许在角色写入事务中读取回执，等待前一次决议提交或回滚。
-func LockDecision(tx *gorm.DB, x *model.AdminAgentConfirmation) error {
-	return tx.Raw("SELECT committed,expires,payload FROM admin_agent_confirmation WHERE run_id=? AND actor=? AND approval=? AND digest=? FOR UPDATE", x.RunID, x.Actor, x.Approval, x.Digest).Row().Scan(&x.Committed, &x.Expires, &x.Payload)
+// ReadDecision 按本人和完整引用读取。提交时加锁等待前一次决议完成。
+func ReadDecision(tx *gorm.DB, x *model.AdminAgentConfirmation, lock bool) error {
+	suffix := ""
+	if lock {
+		suffix = " FOR UPDATE"
+	}
+	return tx.Raw("SELECT committed,expires,payload FROM admin_agent_confirmation WHERE run_id=? AND actor=? AND approval=? AND digest=?"+suffix, x.RunID, x.Actor, x.Approval, x.Digest).Row().Scan(&x.Committed, &x.Expires, &x.Payload)
 }
 
-// MarkDecision 修改已锁定的回执。调用方在同一事务内更新角色绑定并提交。
+// MarkDecision 修改已锁定的回执。调用方在同一事务内更新业务数据并提交。
 func MarkDecision(tx *gorm.DB, run string) error {
 	return tx.Exec("UPDATE admin_agent_confirmation SET committed=1 WHERE run_id=?", run).Error
 }

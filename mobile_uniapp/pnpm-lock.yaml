@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@ddstarter/proto':
+        specifier: workspace:*
+        version: link:../proto
       '@dcloudio/uni-app':
         specifier: 3.0.0-5030920261208003
         version: 3.0.0-5030920261208003(@dcloudio/types@3.4.32)(postcss@8.5.35)(rollup@4.71.1)(vite@5.2.8(terser@5.51.4))(vue@3.4.21(typescript@5.9.3))

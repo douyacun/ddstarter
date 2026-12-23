@@ -125,6 +125,11 @@ func Authorize(ctx context.Context, procedure string, db *gorm.DB, lock bool) (c
 // BeginWrite 只允许已通过服务鉴权的调用。事务内再查身份与操作，失败时不产生写入。
 func BeginWrite(ctx context.Context) (context.Context, *gorm.DB, error) {
 	name, _ := ctx.Value(actionKey{}).(string)
+	if ctx.Value(approvalKey{}) == true {
+		tx := cli.Session(ctx)
+		ctx, e := Authorize(ctx, name, tx, true)
+		return ctx, tx, e
+	}
 	ctx, tx := cli.Begin(ctx)
 	if tx.Error != nil {
 		return ctx, tx, unavailable()
@@ -194,4 +199,26 @@ func AllowAgent(ctx context.Context, db *gorm.DB, lock bool) bool {
 	}
 	var yes int
 	return db.Raw(query, CtxUserId(ctx)).Scan(&yes).Error == nil && yes == 1
+}
+
+type approvalKey struct{}
+
+// ApprovalTransaction 只从已验证的审批凭证恢复会话，事务由决议入口统一管理。
+func ApprovalTransaction(ctx context.Context, digest string) context.Context {
+	return context.WithValue(context.WithValue(ctx, sessionKey{}, digest), approvalKey{}, true)
+}
+
+// CommitWrite 审批操作必须与回执和审计同时提交。
+func CommitWrite(ctx context.Context, tx *gorm.DB) error {
+	if ctx.Value(approvalKey{}) == true {
+		return nil
+	}
+	return tx.Commit().Error
+}
+
+// RollbackWrite 只回滚本层创建的事务。
+func RollbackWrite(ctx context.Context, tx *gorm.DB) {
+	if ctx.Value(approvalKey{}) != true {
+		tx.Rollback()
+	}
 }

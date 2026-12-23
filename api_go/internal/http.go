@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	rpc "ddstarter/api_go/gen/system/v1/systemv1connect"
+	rpc "ddstarter/proto/gen/go/system/v1/systemv1connect"
 	"ddstarter/api_go/internal/handler"
 
 	"connectrpc.com/connect"

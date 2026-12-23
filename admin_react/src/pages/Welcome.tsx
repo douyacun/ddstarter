@@ -22,7 +22,7 @@ import {
   HistoryOutlined,
 } from "@ant-design/icons";
 import { operations } from "@/services/system/rpc";
-import type { OverviewResponse } from "@/gen/system/v1/system_pb";
+import type { OverviewResponse } from "@ddstarter/proto/system/v1/system_pb";
 
 /** 工作台仅展示本人有权查看的统计与快捷入口。 */
 export default function Welcome() {

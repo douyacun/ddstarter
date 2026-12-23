@@ -23,7 +23,9 @@ extend google.protobuf.MethodOptions {
   Tool tool = 51002;
 }
 extend google.protobuf.FieldOptions {
+  // 系统 RPC 只向模型开放显式标注 rule 的输入及 output 的返回字段。
   FieldRule rule = 51003;
+  bool output = 51004;
 }
 
 // RoleToolsService 只提供描述符，不注册 RPC。身份、运行编号由签名委托注入。
@@ -82,4 +84,13 @@ message Approval {
   string digest = 2 [(rule).required = true];
   int64 expires_at = 3 [(rule).required = true];
   string summary = 4 [(rule).required = true];
+}
+
+// 通用工具只返回筛选后的 JSON 或审批引用。
+message QueryResult {
+  string result = 1 [(rule).required = true];
+}
+
+message PendingChange {
+  Approval approval = 1 [(rule).required = true];
 }

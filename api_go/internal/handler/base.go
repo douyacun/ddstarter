@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
-	common "ddstarter/api_go/gen/common/v1"
+	common "ddstarter/proto/gen/go/common/v1"
 	"ddstarter/api_go/internal/i18n"
 	"google.golang.org/protobuf/proto"
 )

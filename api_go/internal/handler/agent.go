@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	pb "ddstarter/api_go/gen/agent/v1"
-	rpc "ddstarter/api_go/gen/agent/v1/agentv1connect"
-	common "ddstarter/api_go/gen/common/v1"
-	system "ddstarter/api_go/gen/system/v1/systemv1connect"
+	pb "ddstarter/proto/gen/go/agent/v1"
+	rpc "ddstarter/proto/gen/go/agent/v1/agentv1connect"
+	common "ddstarter/proto/gen/go/common/v1"
+	system "ddstarter/proto/gen/go/system/v1/systemv1connect"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
 	"ddstarter/api_go/internal/delegation"
@@ -177,7 +177,7 @@ func (g gateway) ListAgents(ctx context.Context, q *connect.Request[pb.ListAgent
 	for _, a := range res.Msg.Items {
 		allowed := a.SkillActions[:0]
 		for _, name := range a.SkillActions {
-			if authorizeRoleTool(ctx, q.Header(), name) == nil {
+			if authorizeTool(ctx, q.Header(), name) == nil {
 				allowed = append(allowed, name)
 			}
 		}
@@ -221,7 +221,18 @@ func (g gateway) CancelRun(ctx context.Context, q *connect.Request[pb.CancelRunR
 
 // ConfirmRun 经统一授权对原确认引用提交决议，服务端核对版本与权限后生效。
 func (g gateway) ConfirmRun(ctx context.Context, q *connect.Request[pb.ConfirmRunRequest]) (*connect.Response[pb.ConfirmRunResponse], error) {
-	return relay(ctx, q, g.client.ConfirmRun)
+	if q.Msg.GetApprove() {
+		if e := verifyApproval(ctx, q); e != nil {
+			return nil, e
+		}
+	}
+	res, e := relay(ctx, q, g.client.ConfirmRun)
+	if e == nil && !q.Msg.GetApprove() && res.Msg.GetRun().GetState() == "rejected" {
+		if e = recordRejection(ctx, q); e != nil {
+			return nil, e
+		}
+	}
+	return res, e
 }
 
 // UploadFile 经统一授权在本人会话下保存文本附件。
@@ -281,43 +292,41 @@ func authorizeUI(ctx context.Context, h http.Header, name string) error {
 	if !uiEnabled(ctx) {
 		return forbidden()
 	}
-	return authorizeRoleTool(ctx, h, name)
+	return authorizeTool(ctx, h, name)
 }
 
-// authorizeHistory 角色草案要求读写两项权限，普通查询只需读。单页复用一次最严格的检查。
-// 关闭 UI 后仍核对已发出的卡片所属运行，防止从历史快照读到已撤权的业务摘要。
+// authorizeHistory 纯文本和卡片都可能含业务结果，同一页按工具去重复核。
 func authorizeHistory(ctx context.Context, h http.Header, runs ...*pb.Run) error {
-	name := ""
+	checked := map[string]bool{}
 	for _, run := range runs {
-		if run.GetUi() == nil {
-			continue
-		}
 		if ctx.Value(memberChannel{}) == true {
-			if run.Ui.CatalogId != memberTextCatalog || run.Ui.Version != "v0.9" || len(run.Tools) > 0 || run.Approval != nil {
+			if len(run.GetTools()) > 0 || run.GetApproval() != nil {
 				return forbidden()
 			}
-			if !memberUIEnabled(ctx) {
-				run.Ui = nil
+			if ui := run.GetUi(); ui != nil {
+				if ui.CatalogId != memberTextCatalog || ui.Version != "v0.9" {
+					return forbidden()
+				}
+				if !memberUIEnabled(ctx) {
+					run.Ui = nil
+				}
 			}
 			continue
 		}
-		for _, tool := range run.Tools {
-			if tool.Name == "draft_role_menus" {
-				return authorizeRoleTool(ctx, h, tool.Name)
-			}
-			if tool.Name == "read_role" {
-				name = tool.Name
+		for _, tool := range run.GetTools() {
+			if !checked[tool.GetName()] {
+				if e := authorizeTool(ctx, h, tool.GetName()); e != nil {
+					return e
+				}
+				checked[tool.GetName()] = true
 			}
 		}
 	}
-	if name == "" {
-		return nil
-	}
-	return authorizeRoleTool(ctx, h, name)
+	return nil
 }
 
-// authorizeRoleTool 使用本次请求的后台身份，避免会员账号与同编号管理员混用。
-func authorizeRoleTool(ctx context.Context, h http.Header, name string) error {
+// authorizeTool 使用本次请求的后台身份，避免会员账号与同编号管理员混用。
+func authorizeTool(ctx context.Context, h http.Header, name string) error {
 	if ctx.Value(memberChannel{}) == true {
 		return forbidden()
 	}
@@ -326,7 +335,7 @@ func authorizeRoleTool(ctx context.Context, h http.Header, name string) error {
 		return e
 	}
 	for _, tool := range businessTools {
-		if tool.name == name && (name == "read_role" || name == "draft_role_menus") {
+		if tool.name == name {
 			_, e = tool.authorize(ctx)
 			return e
 		}
@@ -336,7 +345,11 @@ func authorizeRoleTool(ctx context.Context, h http.Header, name string) error {
 
 // SubmitUIAction 只转发受限交互。实际调用工具仍需重新校验委托，写入仍须 ConfirmRun。
 func (g gateway) SubmitUIAction(ctx context.Context, q *connect.Request[pb.SubmitUIActionRequest]) (*connect.Response[pb.SubmitUIActionResponse], error) {
-	if e := authorizeUI(ctx, q.Header(), q.Msg.GetAction().GetName()); e != nil {
+	name := q.Msg.GetAction().GetName()
+	if name != "read_role" && name != "draft_role_menus" {
+		return nil, forbidden()
+	}
+	if e := authorizeUI(ctx, q.Header(), name); e != nil {
 		return nil, e
 	}
 	return relay(ctx, q, g.client.SubmitUIAction)

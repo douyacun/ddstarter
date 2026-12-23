@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	pb "ddstarter/agent_go/gen/agent/v1"
-	rpc "ddstarter/agent_go/gen/agent/v1/agentv1connect"
+	pb "ddstarter/proto/gen/go/agent/v1"
+	rpc "ddstarter/proto/gen/go/agent/v1/agentv1connect"
 	"ddstarter/agent_go/internal/a2ui"
 	"ddstarter/agent_go/internal/contract"
 	"ddstarter/agent_go/internal/delegation"
@@ -35,6 +35,11 @@ func TestUICatalog(t *testing.T) {
 		t.Fatal("能力协商越界")
 	}
 	run := &pb.Run{RunId: "demo", Ui: uiCapability()}
+	query, _ := json.Marshal(map[string]string{"result": `{"items":[{"name":"Demo","id":"42"}],"total":"1"}`})
+	frames := a2ui.CardMessages(run, "list_users", query)
+	if len(frames) != 3 || !bytes.Contains(frames[1].Payload, []byte("AdminQuery")) || bytes.Contains(frames[1].Payload, []byte("event")) || a2ui.CardMessages(run, "draft_create_user", query) != nil {
+		t.Fatal("系统查询只能生成只读卡片")
+	}
 	good := a2ui.RoleView{ID: 88, Name: "示例", Menus: []int64{3}, Version: strings.Repeat("a", 64)}
 	raw, _ := json.Marshal(good)
 	draft, _ := json.Marshal(map[string]any{"before": []int{3}, "after": []int{8}, "approval": &pb.Approval{Id: "example", Digest: good.Version, ExpiresAt: time.Now().Add(time.Minute).UnixMilli()}})

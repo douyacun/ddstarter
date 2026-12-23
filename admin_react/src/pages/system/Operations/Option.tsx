@@ -1,6 +1,6 @@
 import { msg } from '@/i18n';
 import { Badge, Form, Input } from 'antd';
-import type { OptionItem } from '@/gen/system/v1/system_pb';
+import type { OptionItem } from '@ddstarter/proto/system/v1/system_pb';
 import { operations } from '@/services/system/rpc';
 import Records, { columns, enabledColumn, required } from './Records';
 

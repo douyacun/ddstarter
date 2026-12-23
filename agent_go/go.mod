@@ -2,7 +2,10 @@ module ddstarter/agent_go
 
 go 1.26.10
 
+replace ddstarter/proto => ../proto
+
 require (
+	ddstarter/proto v0.0.0
 	connectrpc.com/connect v1.18.1
 	github.com/go-sql-driver/mysql v1.9.3
 	github.com/modelcontextprotocol/go-sdk v1.8.0

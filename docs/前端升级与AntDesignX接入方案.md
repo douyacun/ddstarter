@@ -23,7 +23,7 @@ M6 保留 Ant Design X 管理对话。Chat 和 Workspace 使用同一份任务�
 - [package.json](../admin_react/package.json) 使用 React 19、Umi Max、Ant Design Pro。以 pnpm 锁文件为准。M2 已按锁文件恢复 React 19.2.8，系统请求已接入 Connect-Web，详见 [M2 验收](progress/2026-12-M2-history.md)。
 - [M1 验收](progress/2026-12-M1-history.md)已修复原有 4 个类型错误。[access.ts](../admin_react/src/access.ts) 移除了后端未提供的 access 字段判断，原有菜单与 API 鉴权继续生效。无引用且依赖缺失的 OssUpload 已移除。AI 附件优先复用文件服务。
 - 角色权限单测使用 Node 环境。新增助手组件测试前需先核对 Jest 与 jsdom 的大版本兼容性。
-- 生成客户端位于 `src/gen/agent/v1/`，助手页面按路由加载。界面可用测试夹具验证，正式运行缺少服务时应提供明确的不可用提示，不能生成模拟回复或伪造操作成功。
+- 生成客户端位于 `proto/gen/ts/agent/v1/`，助手页面按路由加载。界面可用测试夹具验证，正式运行缺少服务时应提供明确的不可用提示，不能生成模拟回复或伪造操作成功。
 
 ## 3. 页面设计审查
 
@@ -68,7 +68,7 @@ Ant Design X 组件
 
 X 提供交互和展示。React 不直接连接模型、Agent 内网地址或 MCP Server。沿用总体架构的 Connect 客户端，不为会话另引 X SDK、私有 SSE 格式或第二套任务调度。旧 Umi 请求封装依赖 success/data/errorCode，不能直接套到 Connect 响应上。复用身份来源和登录失效流程，按 RPC 状态及稳定业务原因展示结果。
 
-建议代码以 `src/pages/Assistant/` 为页面入口，组件放在同目录的 `components/`，运行事件转换与测试放在 `runEvents.ts` 和对应测试文件。生成代码放在 `src/gen/`，Agent 客户端放在 `src/clients/agent.ts`。先使用 React 现有状态能力，暂不引入新状态管理库。
+建议代码以 `src/pages/Assistant/` 为页面入口，组件放在同目录的 `components/`，运行事件转换与测试放在 `runEvents.ts` 和对应测试文件。生成代码放在 `proto/gen/ts/`，Agent 客户端放在 `src/clients/agent.ts`。先使用 React 现有状态能力，暂不引入新状态管理库。
 
 | 用户动作或事件 | 页面处理 | 验收重点 |
 |---|---|---|

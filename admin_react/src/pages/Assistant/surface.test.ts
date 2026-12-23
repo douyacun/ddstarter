@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { mergeEvent } from './events';
 import { capability, restore, submission, type View } from './surface';
-import type { RunEvent } from '../../gen/agent/v1/agent_pb';
+import type { RunEvent } from '@ddstarter/proto/agent/v1/agent_pb';
 
 // 生成工程不包含维护仓 docs，内嵌首版目录的两组固定指令。
 const golden = [
@@ -159,3 +159,23 @@ test('历史回复副本不占用附件，保留用户同名上传',async()=>{
   }
  }
 })
+
+test('通用查询只接受匹配工具的只读卡片', async () => {
+  const tool = 'list_users';
+  const surfaceId = 'demo-' + tool;
+  const data = { tool, result: JSON.stringify({ items: [{ id: '42', name: 'Demo' }] }) };
+  const read = async (extra: object) => {
+    const root = { id: 'root', component: 'AdminQuery', value: { path: '/result' }, ...extra };
+    const events = frames([
+      { version: capability.version, createSurface: { surfaceId, catalogId: capability.catalogId } },
+      { version: capability.version, updateComponents: { surfaceId, components: [root] } },
+      { version: capability.version, updateDataModel: { surfaceId, path: '/result', value: data } },
+    ]);
+    for (const event of events) {
+      if (event.payload.case === 'ui') event.payload.value.toolName = tool;
+    }
+    return restore({ ...run, sequence: 3n }, async () => events);
+  };
+  expect((await read({})).cards?.[0].data).toEqual(data);
+  expect((await read({ event: { name: 'draft_delete_user' } })).incompatible).toBe(true);
+});

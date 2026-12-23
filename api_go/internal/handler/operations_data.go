@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
-	pb "ddstarter/api_go/gen/system/v1"
+	pb "ddstarter/proto/gen/go/system/v1"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
 	"ddstarter/api_go/internal/i18n"
@@ -23,8 +23,8 @@ func managedAccounts(ctx context.Context) *gorm.DB {
 	return dao.ManagedAccounts(ctx, middleware.CtxUserId(ctx), middleware.CtxIsAdmin(ctx))
 }
 
-// doOverview 未授权的指标不查询，前端按相同权限隐藏。
-func doOverview(ctx context.Context, _ *pb.OverviewRequest) (*pb.OverviewResponse, error) {
+// Overview 未授权的指标不查询，前端按相同权限隐藏。
+func (systemActions) Overview(ctx context.Context, _ *pb.OverviewRequest) (*pb.OverviewResponse, error) {
 	db := cli.Session(ctx)
 	out := &pb.OverviewResponse{}
 	var options []model.AdminOption
@@ -64,7 +64,7 @@ func doOverview(ctx context.Context, _ *pb.OverviewRequest) (*pb.OverviewRespons
 
 const displayTime = "DATE_FORMAT(t.created_at,'%Y-%m-%d %H:%i:%s') AS time"
 
-func doListLogins(ctx context.Context, q *pb.ListLoginsRequest) (*pb.ListLoginsResponse, error) {
+func (systemActions) ListLogins(ctx context.Context, q *pb.ListLoginsRequest) (*pb.ListLoginsResponse, error) {
 	db := cli.Session(ctx).Table("admin_user_login_log t").Joins("JOIN admin_user u ON u.id=t.user_id")
 	if !middleware.CtxIsAdmin(ctx) {
 		db = db.Where("t.user_id IN (?) OR t.user_id=?", managedAccounts(ctx), middleware.CtxUserId(ctx))
@@ -87,7 +87,7 @@ func auditQuery(ctx context.Context) *gorm.DB {
 	return db
 }
 
-func doListAudits(ctx context.Context, q *pb.ListAuditsRequest) (*pb.ListAuditsResponse, error) {
+func (systemActions) ListAudits(ctx context.Context, q *pb.ListAuditsRequest) (*pb.ListAuditsResponse, error) {
 	out := new(pb.ListAuditsResponse)
 	total, e := dao.ReadPage(auditQuery(ctx), q.Page, q.Keyword, "t.id,u.username,t.operation,t.target,t.result,t.trace,t.request_id,t.ip,"+displayTime, "u.username,t.operation,t.trace,t.request_id,t.result,t.ip", &out.Items)
 	if e != nil {
@@ -102,7 +102,7 @@ func sessionQuery(ctx context.Context) *gorm.DB {
 	return cli.Session(ctx).Table("admin_session t").Joins("JOIN admin_user u ON u.id=t.user_id AND u.status=1").Where("t.expires_at>UNIX_TIMESTAMP() AND t.user_id IN (?)", managedAccounts(ctx))
 }
 
-func doListSessions(ctx context.Context, q *pb.ListSessionsRequest) (*pb.ListSessionsResponse, error) {
+func (systemActions) ListSessions(ctx context.Context, q *pb.ListSessionsRequest) (*pb.ListSessionsResponse, error) {
 	out := new(pb.ListSessionsResponse)
 	var current int64
 	if cli.Session(ctx).Raw("SELECT id FROM admin_session WHERE digest=?", middleware.SessionDigest(ctx)).Scan(&current).Error != nil {
@@ -119,13 +119,13 @@ func doListSessions(ctx context.Context, q *pb.ListSessionsRequest) (*pb.ListSes
 	return out, nil
 }
 
-// doRevokeSession 目标须在可管理范围，当前设备走退出流程。
-func doRevokeSession(ctx context.Context, q *pb.RevokeSessionRequest) (*pb.RevokeSessionResponse, error) {
+// RevokeSession 目标须在可管理范围，当前设备走退出流程。
+func (systemActions) RevokeSession(ctx context.Context, q *pb.RevokeSessionRequest) (*pb.RevokeSessionResponse, error) {
 	ctx, tx, e := middleware.BeginWrite(ctx)
 	if e != nil {
 		return nil, e
 	}
-	defer tx.Rollback()
+	defer middleware.RollbackWrite(ctx, tx)
 	result := tx.Exec("DELETE FROM admin_session WHERE id=? AND digest<>? AND user_id IN (?)", q.Id, middleware.SessionDigest(ctx), managedAccounts(ctx))
 	if result.Error != nil {
 		return nil, internalError()
@@ -133,13 +133,13 @@ func doRevokeSession(ctx context.Context, q *pb.RevokeSessionRequest) (*pb.Revok
 	if result.RowsAffected != 1 {
 		return nil, forbidden()
 	}
-	if tx.Commit().Error != nil {
+	if middleware.CommitWrite(ctx, tx) != nil {
 		return nil, internalError()
 	}
 	return &pb.RevokeSessionResponse{}, nil
 }
 
-func doListMembers(ctx context.Context, q *pb.ListMembersRequest) (*pb.ListMembersResponse, error) {
+func (systemActions) ListMembers(ctx context.Context, q *pb.ListMembersRequest) (*pb.ListMembersResponse, error) {
 	out := new(pb.ListMembersResponse)
 	total, e := dao.ReadPage(cli.Session(ctx).Table("member_account t").Where("t.status>=0"), q.Page, q.Keyword, "t.id,t.account,t.name,t.status AS enabled,t.assistant,EXISTS(SELECT 1 FROM member_identity i WHERE i.member_id=t.id) AS wechat,"+displayTime, "t.account,t.name", &out.Items)
 	if e != nil {
@@ -158,14 +158,14 @@ func memberVersion(item *pb.ManagedMember) string {
 	return dao.Fingerprint(b)
 }
 
-func doSaveMember(ctx context.Context, q *pb.SaveMemberRequest) (*pb.SaveMemberResponse, error) {
+func (systemActions) SaveMember(ctx context.Context, q *pb.SaveMemberRequest) (*pb.SaveMemberResponse, error) {
 	if q.Item == nil || q.Item.Id < 0 || strings.TrimSpace(q.Item.Name) == "" || utf8.RuneCountInString(q.Item.Name) > 48 {
 		return nil, bad()
 	}
 	return &pb.SaveMemberResponse{}, writeMember(ctx, q.Item, q.Password, false)
 }
 
-func doDeleteMember(ctx context.Context, q *pb.DeleteMemberRequest) (*pb.DeleteMemberResponse, error) {
+func (systemActions) DeleteMember(ctx context.Context, q *pb.DeleteMemberRequest) (*pb.DeleteMemberResponse, error) {
 	if q.Id <= 0 {
 		return nil, bad()
 	}
@@ -194,7 +194,7 @@ func writeMember(ctx context.Context, m *pb.ManagedMember, password string, remo
 	if e != nil {
 		return e
 	}
-	defer tx.Rollback()
+	defer middleware.RollbackWrite(ctx, tx)
 	if m.Id == 0 {
 		account := strings.ToLower(strings.TrimSpace(m.Account))
 		if !accountKey.MatchString(account) {
@@ -224,7 +224,7 @@ func writeMember(ctx context.Context, m *pb.ManagedMember, password string, remo
 			e = tx.Exec("DELETE FROM member_session WHERE member_id=?", m.Id).Error
 		}
 	}
-	if e != nil || tx.Commit().Error != nil {
+	if e != nil || middleware.CommitWrite(ctx, tx) != nil {
 		return internalError()
 	}
 	return nil
@@ -240,18 +240,18 @@ func optionsPage(ctx context.Context, system bool, p *pb.Page, key string) ([]*p
 	}
 	return items, total, nil
 }
-func doListSettings(ctx context.Context, q *pb.ListSettingsRequest) (*pb.ListSettingsResponse, error) {
+func (systemActions) ListSettings(ctx context.Context, q *pb.ListSettingsRequest) (*pb.ListSettingsResponse, error) {
 	items, total, e := optionsPage(ctx, true, q.Page, q.Keyword)
 	return &pb.ListSettingsResponse{Items: items, Total: total}, e
 }
-func doListDictionary(ctx context.Context, q *pb.ListDictionaryRequest) (*pb.ListDictionaryResponse, error) {
+func (systemActions) ListDictionary(ctx context.Context, q *pb.ListDictionaryRequest) (*pb.ListDictionaryResponse, error) {
 	items, total, e := optionsPage(ctx, false, q.Page, q.Keyword)
 	return &pb.ListDictionaryResponse{Items: items, Total: total}, e
 }
-func doSaveSetting(ctx context.Context, q *pb.SaveSettingRequest) (*pb.SaveSettingResponse, error) {
+func (systemActions) SaveSetting(ctx context.Context, q *pb.SaveSettingRequest) (*pb.SaveSettingResponse, error) {
 	return &pb.SaveSettingResponse{}, writeOption(ctx, q.Item, true, q.Remove)
 }
-func doSaveDictionary(ctx context.Context, q *pb.SaveDictionaryRequest) (*pb.SaveDictionaryResponse, error) {
+func (systemActions) SaveDictionary(ctx context.Context, q *pb.SaveDictionaryRequest) (*pb.SaveDictionaryResponse, error) {
 	return &pb.SaveDictionaryResponse{}, writeOption(ctx, q.Item, false, q.Remove)
 }
 
@@ -269,7 +269,7 @@ func writeOption(ctx context.Context, m *pb.OptionItem, system, remove bool) err
 	if e != nil {
 		return e
 	}
-	defer tx.Rollback()
+	defer middleware.RollbackWrite(ctx, tx)
 	values := map[string]any{"label": m.Label, "content": m.Content, "enabled": m.Enabled}
 	if m.Id == 0 {
 		if remove {
@@ -295,7 +295,7 @@ func writeOption(ctx context.Context, m *pb.OptionItem, system, remove bool) err
 			return stale()
 		}
 	}
-	if e != nil || tx.Commit().Error != nil {
+	if e != nil || middleware.CommitWrite(ctx, tx) != nil {
 		return internalError()
 	}
 	return nil

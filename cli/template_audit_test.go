@@ -12,6 +12,9 @@ import (
 func TestTemplateBoundary(t *testing.T) {
 	seen := map[string]bool{}
 	for _, p := range strings.Fields(manifest) {
+		if strings.Contains(p, "/gen/") {
+			t.Fatalf("不得将协议产物加入模板清单 %s", p)
+		}
 		if seen[p] {
 			t.Fatalf("清单重复 %s", p)
 		}
@@ -27,11 +30,11 @@ func TestTemplateBoundary(t *testing.T) {
 				rel := strings.TrimPrefix(p, "agent_go/")
 				switch rel {
 				case "internal/app/testdata/a2ui-v0.9.jsonl", "internal/app/testdata/a2ui-v0.9-cases.json", "internal/app/testdata/member-text-v0.9.jsonl",
-					"AGENTS.md", "main.go", "architecture_test.go", "Dockerfile", ".dockerignore", ".gitignore", "buf.gen.yaml", "go.mod", "go.sum", "scripts/init.sql",
+					"AGENTS.md", "main.go", "architecture_test.go", "Dockerfile", "Dockerfile.dockerignore", ".gitignore", "go.mod", "go.sum", "scripts/init.sql",
 					"scripts/20261221_01_会话软删除.sql", "scripts/20261221_02_会话分支.sql":
 					continue
 				}
-				if !bundleFile(p) && !((strings.HasPrefix(rel, "internal/") || strings.HasPrefix(rel, "gen/")) && strings.HasSuffix(rel, ".go")) {
+				if !bundleFile(p) && !(strings.HasPrefix(rel, "internal/") && strings.HasSuffix(rel, ".go")) {
 					t.Errorf("引擎文件越界 %s", p)
 				}
 			case ".git", "dist", "target", "node_modules", ".next", ".umi":

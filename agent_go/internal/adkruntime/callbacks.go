@@ -7,11 +7,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"slices"
 	"sync"
 	"time"
 
-	pb "ddstarter/agent_go/gen/agent/v1"
+	pb "ddstarter/proto/gen/go/agent/v1"
 	"ddstarter/agent_go/internal/a2ui"
 	"ddstarter/agent_go/internal/agents"
 	"ddstarter/agent_go/internal/config"
@@ -78,8 +77,23 @@ func buildTree(cfgProject *config.Config, ctx context.Context, u string, r *pb.R
 			}
 			return nil, nil
 		}}
+		// 仅信任本次签名会话发现的工具。禁止子助手以同名结果伪造审批。
+		var discovered sync.Map
+		trusted := func(t tool.Tool) bool { _, ok := discovered.Load(t.Name()); return ok }
 		if len(a.Tools) > 0 {
-			set, closer, err := mcps.Tools(u, r.RunId, a.Tools)
+			set, closer, err := mcps.Tools(u, r.RunId, func(_ agent.ReadonlyContext, t tool.Tool) bool {
+				name := t.Name()
+				if name == "transfer_to_agent" || !a.AllowsTool(name) {
+					return false
+				}
+				for _, child := range a.SubAgents {
+					if child.Name == name {
+						return false
+					}
+				}
+				discovered.Store(name, true)
+				return true
+			})
 			if err != nil {
 				return llmagent.Config{}, err
 			}
@@ -88,7 +102,7 @@ func buildTree(cfgProject *config.Config, ctx context.Context, u string, r *pb.R
 			toolIDs := map[string]string{}
 			cfg.BeforeToolCallbacks = []llmagent.BeforeToolCallback{func(ac agent.Context, t tool.Tool, _ map[string]any) (map[string]any, error) {
 				// 仅信任当前节点注册的业务工具，子助手返回值不能生成审批和卡片。
-				if !slices.Contains(a.Tools, t.Name()) {
+				if !trusted(t) {
 					return nil, nil
 				}
 				mu.Lock()
@@ -105,7 +119,7 @@ func buildTree(cfgProject *config.Config, ctx context.Context, u string, r *pb.R
 			}}
 			cfg.AfterToolCallbacks = []llmagent.AfterToolCallback{func(ac agent.Context, t tool.Tool, _, result map[string]any, err error) (map[string]any, error) {
 				// 仅信任当前节点注册的业务工具，子助手返回值不能生成审批和卡片。
-				if !slices.Contains(a.Tools, t.Name()) {
+				if !trusted(t) {
 					return nil, nil
 				}
 				mu.Lock()

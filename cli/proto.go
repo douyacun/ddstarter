@@ -23,6 +23,9 @@ func snapshot(root string, dirs []string) (files, error) {
 			if e != nil {
 				return e
 			}
+			if d.IsDir() && d.Name() == "node_modules" {
+				return fs.SkipDir
+			}
 			if d.IsDir() {
 				return nil
 			}
@@ -46,8 +49,13 @@ func protoGen(o options, r *result) error {
 	if _, err := os.Stat("proto/buf.yaml"); err != nil {
 		return invalid("请在包含 proto 的项目根目录运行")
 	}
+	shared := sharedProto()
 	available := map[string]bool{}
-	for name, path := range map[string]string{"agent": "agent_go/buf.gen.yaml", "api": "api_go/go.mod", "admin": "admin_react/package.json", "web": "web_nextjs/package.json", "mobile": "mobile_uniapp/package.json"} {
+	agentMarker := "agent_go/buf.gen.yaml"
+	if shared {
+		agentMarker = "agent_go/go.mod"
+	}
+	for name, path := range map[string]string{"agent": agentMarker, "api": "api_go/go.mod", "admin": "admin_react/package.json", "web": "web_nextjs/package.json", "mobile": "mobile_uniapp/package.json"} {
 		_, e := os.Stat(path)
 		available[name] = e == nil
 		if name == "mobile" || name == "web" {
@@ -67,9 +75,19 @@ func protoGen(o options, r *result) error {
 	}
 	dirs := []string{}
 	templates := []string{}
-	for _, t := range strings.Split(o.targets, ",") {
+	selected := strings.Split(o.targets, ",")
+	engineTemplate := "agent_go/buf.gen.yaml"
+	mobileDir := "mobile_uniapp/src/gen"
+	if shared {
+		engineTemplate = "proto/buf.agent.yaml"
+		mobileDir = "proto/gen/mobile"
+	}
+	for _, t := range selected {
 		if !available[t] {
 			return invalid("当前项目不包含目标 " + t)
+		}
+		if shared {
+			continue
 		}
 		switch t {
 		case "agent":
@@ -82,9 +100,8 @@ func protoGen(o options, r *result) error {
 			dirs = append(dirs, "web_nextjs/src/gen")
 			templates = append(templates, "proto/buf.site.yaml")
 		case "mobile":
-			dirs = append(dirs, "mobile_uniapp/src/gen")
+			dirs = append(dirs, mobileDir)
 		case "admin":
-
 			dirs = append(dirs, "admin_react/src/gen")
 			templates = append(templates, "proto/buf.web.yaml")
 		default:
@@ -92,8 +109,29 @@ func protoGen(o options, r *result) error {
 		}
 	}
 	// 维护仓和完整源码项目均可单独重建引擎协议，旧版配置项目无此目标。
-	const engineTemplate = "agent_go/buf.gen.yaml"
-	if available["agent"] && (slices.Contains(dirs, "api_go/gen") || slices.Contains(strings.Split(o.targets, ","), "agent")) {
+	if shared {
+		// 共享目录按语言重建。选中任一消费者时保留同语言其他端需要的协议。
+		if slices.Contains(selected, "api") || slices.Contains(selected, "agent") {
+			dirs = append(dirs, "proto/gen/go")
+			if available["api"] {
+				templates = append(templates, "proto/buf.gen.yaml")
+			} else {
+				templates = append(templates, engineTemplate)
+			}
+		}
+		if slices.Contains(selected, "admin") || slices.Contains(selected, "web") {
+			dirs = append(dirs, "proto/gen/ts")
+			if available["admin"] {
+				templates = append(templates, "proto/buf.web.yaml")
+			}
+			if available["web"] {
+				templates = append(templates, "proto/buf.site.yaml")
+			}
+		}
+		if slices.Contains(selected, "mobile") {
+			dirs = append(dirs, mobileDir)
+		}
+	} else if available["agent"] && (slices.Contains(dirs, "api_go/gen") || slices.Contains(selected, "agent")) {
 		dirs = append(dirs, "agent_go/gen")
 		templates = append(templates, engineTemplate)
 	}
@@ -103,9 +141,12 @@ func protoGen(o options, r *result) error {
 		r.Message = "预览协议生成目录"
 		return nil
 	}
-	inputs := append(slices.Clone(dirs), "proto")
-	if slices.Contains(templates, engineTemplate) {
-		inputs = append(inputs, engineTemplate)
+	inputs := []string{"proto"}
+	if !shared {
+		inputs = append(inputs, dirs...)
+		if slices.Contains(templates, engineTemplate) {
+			inputs = append(inputs, engineTemplate)
+		}
 	}
 	before, e := snapshot(".", inputs)
 	if e != nil {
@@ -130,9 +171,17 @@ func protoGen(o options, r *result) error {
 	if e != nil {
 		buf = filepath.Join(tools, "buf")
 	}
+	path := strings.Join([]string{tools, web, site, os.Getenv("PATH")}, string(os.PathListSeparator))
+	if shared {
+		// 固定生成器版本。优先使用随 CLI 安装或项目锁定的工具。
+		buf, path, e = protoTools(path, slices.Contains(dirs, "proto/gen/go"), slices.Contains(dirs, "proto/gen/ts"))
+		if e != nil {
+			return e
+		}
+	}
 	runBuf := func(args ...string) error {
 		cmd := exec.Command(buf, args...)
-		cmd.Env = append(os.Environ(), "PATH="+strings.Join([]string{tools, web, site, os.Getenv("PATH")}, string(os.PathListSeparator)))
+		cmd.Env = append(os.Environ(), "PATH="+path)
 		cmd.Stderr = os.Stderr
 		cmd.Stdout = os.Stderr
 		if err := cmd.Run(); err != nil {
@@ -167,11 +216,11 @@ func protoGen(o options, r *result) error {
 			return e
 		}
 	}
-	if slices.Contains(dirs, "mobile_uniapp/src/gen") {
+	if slices.Contains(dirs, mobileDir) {
 		if e = runBuf("build", "proto", "--as-file-descriptor-set", "-o", filepath.Join(stage, "schema.json")); e != nil {
 			return e
 		}
-		if e = mobileTypes(stage); e != nil {
+		if e = mobileTypes(stage, mobileDir); e != nil {
 			return e
 		}
 	}
@@ -179,18 +228,25 @@ func protoGen(o options, r *result) error {
 	if e != nil {
 		return e
 	}
-	if len(after) == 0 {
-		return invalid("未生成协议代码")
+	outputs := sortedNames(after)
+	for _, dir := range dirs {
+		if !slices.ContainsFunc(outputs, func(name string) bool { return strings.HasPrefix(name, dir+"/") }) {
+			return invalid("未生成协议代码 " + dir)
+		}
 	}
-	for p, b := range before {
-		if strings.HasPrefix(p, "proto/") {
+	for _, p := range sortedNames(before) {
+		b := before[p]
+		if !slices.ContainsFunc(dirs, func(dir string) bool { return strings.HasPrefix(p, dir+"/") }) {
 			continue
 		}
 		if _, found := after[p]; !found && generated(b) {
-			return conflict("请核对并移除旧生成物 " + p)
+			if !shared {
+				return conflict("请核对并移除旧生成物 " + p)
+			}
+			r.Changes = append(r.Changes, p)
 		}
 	}
-	for _, p := range sortedNames(after) {
+	for _, p := range outputs {
 		if bytes.Equal(before[p], after[p]) {
 			continue
 		}

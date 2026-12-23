@@ -47,7 +47,7 @@ func (t signedTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 // Tools 为当前节点绑定操作者和运行编号，只开放声明且已授权的业务工具。
-func Tools(u, id string, names []string) (tool.Toolset, io.Closer, error) {
+func Tools(u, id string, filter tool.Predicate) (tool.Toolset, io.Closer, error) {
 	mc := Client()
 	mc.Transport = signedTransport{u, id}
 	set, err := mcptoolset.New(mcptoolset.Config{Transport: &mcp.StreamableClientTransport{
@@ -57,7 +57,7 @@ func Tools(u, id string, names []string) (tool.Toolset, io.Closer, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	return tool.FilterToolset(set, tool.StringPredicate(names)), set.(io.Closer), nil
+	return tool.FilterToolset(set, filter), set.(io.Closer), nil
 }
 
 // CallUI 使用与 ADK 相同的项目签名和内部 MCP 入口。禁止重定向、重试和透传外部请求头。

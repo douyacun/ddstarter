@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	pb "ddstarter/api_go/gen/system/v1"
+	pb "ddstarter/proto/gen/go/system/v1"
 	"ddstarter/api_go/internal/dao"
 	"ddstarter/api_go/internal/middleware"
 	"ddstarter/api_go/internal/model"
@@ -13,8 +13,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// doListUsers 分页查询未删除账号并合并各自角色。
-func doListUsers(ctx context.Context, q *pb.ListUsersRequest) (*pb.ListUsersResponse, error) {
+// ListUsers 分页查询未删除账号并合并各自角色。
+func (systemActions) ListUsers(ctx context.Context, q *pb.ListUsersRequest) (*pb.ListUsersResponse, error) {
 	total, users, err := dao.AdminUser.Search(ctx, middleware.CtxUserId(ctx), middleware.CtxIsAdmin(ctx), q)
 	if err != nil {
 		return nil, internalError()
@@ -38,8 +38,8 @@ func doListUsers(ctx context.Context, q *pb.ListUsersRequest) (*pb.ListUsersResp
 	return out, nil
 }
 
-// doGetUser 读取账号及角色绑定，不返回密码摘要。
-func doGetUser(ctx context.Context, q *pb.GetUserRequest) (*pb.GetUserResponse, error) {
+// GetUser 读取账号及角色绑定，不返回密码摘要。
+func (systemActions) GetUser(ctx context.Context, q *pb.GetUserRequest) (*pb.GetUserResponse, error) {
 	var n int64
 	if managedAccounts(ctx).Where("id=?", q.Id).Count(&n).Error != nil {
 		return nil, internalError()
@@ -83,7 +83,7 @@ func saveUser(ctx context.Context, q *pb.UpdateUserRequest, create, remove bool)
 	if e != nil {
 		return e
 	}
-	defer tx.Rollback()
+	defer middleware.RollbackWrite(ctx, tx)
 	if !create {
 		var target model.AdminUser
 		if e = tx.Raw("SELECT id,is_admin FROM admin_user WHERE id=? AND status>=0 FOR UPDATE", q.Id).Scan(&target).Error; e != nil {
@@ -147,7 +147,7 @@ func saveUser(ctx context.Context, q *pb.UpdateUserRequest, create, remove bool)
 	if e = replaceGroups(tx, q.Id, q.Roles); e != nil {
 		return internalError()
 	}
-	if tx.Commit().Error != nil {
+	if middleware.CommitWrite(ctx, tx) != nil {
 		return internalError()
 	}
 	return nil
@@ -166,20 +166,20 @@ func replaceGroups(tx *gorm.DB, id int64, roles []*pb.UserRole) error {
 	return nil
 }
 
-// doCreateUser 创建账号与角色分组，登录名冲突返回 AlreadyExists。
-func doCreateUser(ctx context.Context, q *pb.CreateUserRequest) (*pb.CreateUserResponse, error) {
+// CreateUser 创建账号与角色分组，登录名冲突返回 AlreadyExists。
+func (systemActions) CreateUser(ctx context.Context, q *pb.CreateUserRequest) (*pb.CreateUserResponse, error) {
 	e := saveUser(ctx, &pb.UpdateUserRequest{Username: q.Username, Name: q.Name, Email: q.Email, Phone: q.Phone, Remark: q.Remark, Status: q.Status, Roles: q.Roles, Password: q.Password}, true, false)
 	return &pb.CreateUserResponse{}, e
 }
 
-// doUpdateUser 更新账号资料并替换角色，密码留空时保留原摘要。
-func doUpdateUser(ctx context.Context, q *pb.UpdateUserRequest) (*pb.UpdateUserResponse, error) {
+// UpdateUser 更新账号资料并替换角色，密码留空时保留原摘要。
+func (systemActions) UpdateUser(ctx context.Context, q *pb.UpdateUserRequest) (*pb.UpdateUserResponse, error) {
 	e := saveUser(ctx, q, false, false)
 	return &pb.UpdateUserResponse{}, e
 }
 
-// doDeleteUser 软删除账号并移除角色分组，保留登录名。
-func doDeleteUser(ctx context.Context, q *pb.DeleteUserRequest) (*pb.DeleteUserResponse, error) {
+// DeleteUser 软删除账号并移除角色分组，保留登录名。
+func (systemActions) DeleteUser(ctx context.Context, q *pb.DeleteUserRequest) (*pb.DeleteUserResponse, error) {
 	e := saveUser(ctx, &pb.UpdateUserRequest{Id: q.Id}, false, true)
 	return &pb.DeleteUserResponse{}, e
 }

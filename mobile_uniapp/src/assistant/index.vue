@@ -3,7 +3,7 @@ import { ref, computed } from 'vue';
 import { onShow, onHide, onUnload } from '@dcloudio/uni-app';
 import { capability, counts, cursor, readSurface } from './memberSurface';
 import { call, key, epoch, decodeText } from '../platform/api';
-import type { AgentRun } from '../gen/rpc';
+import type { AgentRun } from '@ddstarter/proto/mobile';
 const text = ref(''),
   run = ref<AgentRun>(),
   busy = ref(false),

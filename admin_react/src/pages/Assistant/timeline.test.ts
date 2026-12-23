@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { timeLabel, timestamp, canRegenerate } from './timeline';
-import type { Run } from '@/gen/agent/v1/agent_pb';
+import type { Run } from '@ddstarter/proto/agent/v1/agent_pb';
 
 const now = new Date(2026, 11, 21, 12);
 function turn(h: number, m: number) {

@@ -2,5 +2,5 @@
 version: v2
 plugins:
   - local: protoc-gen-es
-    out: web_nextjs/src/gen
+    out: proto/gen/ts
     opt: target=ts

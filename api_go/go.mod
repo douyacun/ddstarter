@@ -2,7 +2,10 @@ module ddstarter/api_go
 
 go 1.24.2
 
+replace ddstarter/proto => ../proto
+
 require (
+	ddstarter/proto v0.0.0
 	github.com/dchest/captcha v1.1.0
 	github.com/go-sql-driver/mysql v1.9.3
 	github.com/pkg/errors v0.9.1

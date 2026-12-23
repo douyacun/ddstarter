@@ -9,7 +9,7 @@ import (
 )
 
 // mobileTypes 从 Buf 描述生成按方法约束的轻量请求表。ProtoJSON 的 int64 不能转换为 JS number。
-func mobileTypes(stage string) error {
+func mobileTypes(stage, output string) error {
 	var desc struct {
 		File []struct {
 			Name        string
@@ -82,7 +82,7 @@ func mobileTypes(stage string) error {
 		}
 	}
 	out.WriteString("export interface Calls {\n" + methods.String() + "}\n")
-	dir := filepath.Join(stage, "mobile_uniapp/src/gen")
+	dir := filepath.Join(stage, output)
 	if e = os.MkdirAll(dir, 0755); e != nil {
 		return e
 	}

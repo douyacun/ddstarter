@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"ddstarter/api_go/config"
-	pb "ddstarter/api_go/gen/system/v1"
+	pb "ddstarter/proto/gen/go/system/v1"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/middleware"
 	"ddstarter/api_go/internal/utils/sensitive"

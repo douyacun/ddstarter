@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	rpc "ddstarter/agent_go/gen/agent/v1/agentv1connect"
+	rpc "ddstarter/proto/gen/go/agent/v1/agentv1connect"
 )
 
 // Serve 注册 Connect 生成的处理器，限制为内部 gRPC 和只读探针。

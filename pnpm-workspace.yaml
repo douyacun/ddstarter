@@ -1,0 +1,8 @@
+packages:
+  - proto
+  - admin_react
+  - web_nextjs
+  - mobile_uniapp
+  - desktop_tauri
+sharedWorkspaceLockfile: false
+recursiveInstall: false

@@ -2,7 +2,7 @@
 
 2026-12-18 · 维护版已将项目配置和运行时合入 `agent_go/`。一个 Go 模块、一份镜像可提供多个对话入口。默认使用 Google ADK Go 和 DeepSeek，保留 [A2UI 双模式](A2UI与Chat及Workspace双模式方案.md)、[权限设计](ConnectRPC权限设计.md)及原有会话协议。启用步骤见 [后台助手使用说明](M3后台助手使用说明.md)。
 
-**版本边界**　模板 2.2.0 配套 Agent 0.6.0。升级已有助手库前按[发行说明](releases/2.2.0/README.md)检查软删除和会话分支字段。模板 1.5.0 配套 Agent 0.5.0 和配置 v3。正式版模板 1.4.2 配套 Agent 0.4.0，继续使用旧目录和配置。请勿将 v3 配置挂载到旧镜像。
+**版本边界**　模板 2.3.0 配套 Agent 0.7.0。升级已有助手库前按[发行说明](releases/2.3.0/README.md)检查软删除和会话分支字段。模板 1.5.0 配套 Agent 0.5.0 和配置 v3。正式版模板 1.4.2 配套 Agent 0.4.0，继续使用旧目录和配置。请勿将 v3 配置挂载到旧镜像。
 
 ## 1. 交付方式
 
@@ -29,11 +29,10 @@ agent_go/
     models/  mcps/               DeepSeek 模型适配和 MCP 客户端
     delegation/  contract/       委托签名、公共错误和摘要
     storage/  a2ui/              数据与文件存储、可信界面投影
-  gen/                           生成的协议代码
   scripts/init.sql               引擎数据库初始化
 ~~~
 
-生成项目携带源码、依赖锁、架构检查、测试样例、协议生成配置、建表脚本和开发指南。按受众裁剪助手与技能。启用 Docker 时同时交付 Dockerfile 和编排。配置、助手和技能分别只读挂载到 `/config`、`/agents` 和 `/skills`，模型凭证由部署环境提供。各项目独立配置数据库账号、存储目录、模型用量和委托范围。可以共用 MySQL 实例，但 Agent 不直接读写业务库。
+引擎通过共享 Go 模块引用 proto/gen/go 下的助手与公共协议。生成项目携带源码、依赖锁、架构检查、测试样例、协议生成配置、建表脚本和开发指南。按受众裁剪助手与技能。启用 Docker 时同时交付 Dockerfile 和编排。配置、助手和技能分别只读挂载到 `/config`、`/agents` 和 `/skills`，模型凭证由部署环境提供。各项目独立配置数据库账号、存储目录、模型用量和委托范围。可以共用 MySQL 实例，但 Agent 不直接读写业务库。
 
 ## 2. 调用链与职责
 
@@ -210,17 +209,13 @@ stateDiagram-v2
 
 ### 新增业务工具
 
-[角色工具契约](../proto/mcp/v1/role_tools.proto) 是工具元数据和输入输出字段的唯一来源。API 启动时读取编译进程序的描述符，生成 `inputSchema`、`outputSchema` 和只读提示。模型看不到授权方法列表。工具方法只描述 MCP 数据，不提供独立 RPC 入口，身份和运行编号来自签名委托。
+[后台入口](../agent_go/agents/admin.yaml)使用 `tools: ["*"]`，每轮从签名 MCP 会话发现当前账号有权调用的工具。星号仅允许后台根入口单独使用。固定工具列表仍可收窄范围。会员入口禁止管理工具。当前[系统契约](../proto/system/v1/system.proto)声明 15 个查询和 17 个写入草案，另保留[角色菜单快捷工具](../proto/mcp/v1/role_tools.proto) `read_role` 和 `draft_role_menus`。
 
-| 工具 | 授权方法 | 行为 |
-|---|---|---|
-| `read_role` | GetRole | 返回角色编号、名称、菜单编号与版本 |
-| `draft_role_menus` | GetRole 和 UpdateRole | 目标不变时返回 unchanged，有变化时返回 before、after 与 approval，确认后才提交 |
-
-1. 在 `proto/mcp/v1/` 定义工具方法和专用消息。用 `(tool)` 声明名称、描述和全部 procedures，纯查询标记 `NO_SIDE_EFFECTS`。用 `(rule)` 声明 required、minimum、max_items 和 unique_items。菜单必须显式提供，空数组表示清空，最多 200 个互异正整数。MCP 沿用原有 JSON 整数格式和蛇形字段名。当前支持 int64、字符串、布尔、嵌套对象与 int64 数组，其他类型需先扩展[生成和校验逻辑](../api_go/internal/handler/agent_schema.go)。
-2. 新文件在 [Buf 配置](../proto/buf.gen.yaml) 增加 Go 包映射，新工具服务加入 Connect 插件的 exclude_types。执行 `ddstarter gen proto --targets api`，按照 [roleTools](../api_go/internal/handler/agent_tools.go) 用 `toolHandler` 显式绑定描述符与处理函数，在[注册表](../api_go/internal/handler/agent_registry.go) 组合工具。禁止按外部名称反射调用任意 RPC。运行 `ddstarter gen proto --check --targets api`，模板新增文件记入 `cli/files.txt`。
-3. 在后台节点的 `tools` 列表中选择工具，在对应技能中说明适用场景和所需参数。测试授权、未授权、列举后撤权和重复调用。配置校验不联网，工具是否已注册、用户是否获权由运行时业务 API 决定。
-4. 现有写入确认只实现角色菜单变更。新增写业务需明确该业务的冻结内容、确认分发、版本与幂等回执，复用手工服务和事务。不得复用角色消息解释其他类型的写入，不能把最终提交注册为模型工具。
+1. **声明范围**。在已编译的 `system.v1` 单次请求 RPC 上声明 `common.v1.access` 和 `mcp.v1.tool`。工具名唯一，描述写清用途。查询设置 `read_only: true`。工具自动要求本方法权限，`procedures` 仅追加必要的关联权限。未标注的 RPC 不发布，公开接口禁止标注。
+2. **限定数据**。用 `(mcp.v1.rule)` 指定模型可填写的字段及约束，用 `(mcp.v1.output) = true` 指定可返回字段。嵌套字段逐层标注，复用消息时检查所有引用。禁止开放身份、凭据和公共头。API 根据描述符生成 JSON Schema 并过滤数据。
+3. **复用业务方法**。Connect 通过 `invoke` 调用同名的 `systemActions` 方法。[启动绑定](../api_go/internal/handler/agent_bindings.go)只匹配已声明的方法和准确的输入输出类型，签名不符时启动失败。无需手写第二份工具表或修改默认 Agent 配置。
+4. **保护写入**。写工具只生成草案。按业务需要在 [adminSnapshot](../api_go/internal/handler/agent_admin.go) 读取原值，提交时在同一事务内检查对象范围、版本并写入业务数据、审计和回执。禁止把最终提交开放为模型工具。
+5. **生成并验证**。在项目根执行 `ddstarter gen proto` 和 `ddstarter gen proto --check`，重新构建并重启 API。新一轮对话检查授权账号可见、未授权账号不可见、撤权后调用失败、未开放字段被拒绝或过滤、重复确认只写一次。新建服务仍需完成 Connect 路由、菜单资源与业务授权配置。
 
 ### 执行流程
 

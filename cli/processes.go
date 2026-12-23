@@ -154,6 +154,15 @@ func processes(cmd string, o options, r *result) error {
 	if e != nil {
 		return e
 	}
+	if !o.dry {
+		apps, err := applications(c, o.targets)
+		if err != nil {
+			return err
+		}
+		if err = ensureProto(".", protocolTargets(c, apps), true); err != nil {
+			return err
+		}
+	}
 	if start && slices.ContainsFunc(jobs, func(j task) bool { return j.label == "api" }) {
 		if e = prepareLocalAPI(c, o, r); e != nil {
 			return e
