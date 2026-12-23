@@ -7,25 +7,46 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
-	pb "ddstarter/proto/gen/go/agent/v1"
 	"ddstarter/agent_go/internal/a2ui"
 	"ddstarter/agent_go/internal/agents"
 	"ddstarter/agent_go/internal/config"
 	"ddstarter/agent_go/internal/contract"
 	"ddstarter/agent_go/internal/mcps"
 	"ddstarter/agent_go/internal/models"
+	pb "ddstarter/proto/gen/go/agent/v1"
 	"google.golang.org/adk/v2/agent"
 	"google.golang.org/adk/v2/agent/llmagent"
 	"google.golang.org/adk/v2/model"
 	"google.golang.org/adk/v2/tool"
+	"google.golang.org/genai"
 )
+
+// withBeijingTime 仅复制本轮最近的用户文本，避免修改历史、附件和工具回执。
+func withBeijingTime(history []*genai.Content, now time.Time) []*genai.Content {
+	for i := len(history) - 1; i >= 0; i-- {
+		c := history[i]
+		if c.Role == "user" && len(c.Parts) == 1 && c.Parts[0].Text != "" {
+			out := slices.Clone(history)
+			stamp := now.Format("\n\n系统时间：2006-01-02 15:04:05\n时区：Asia/Shanghai (UTC-07:00)")
+			out[i] = genai.NewContentFromText(c.Parts[0].Text+stamp, genai.RoleUser)
+			return out
+		}
+	}
+	return history
+}
 
 // buildTree 为每个节点装配独立模型和工具，整轮共享预算、审批状态与事件写入。
 // register 在构建期间登记客户端，后续节点装配失败也由调用方关闭已创建的连接。
 func buildTree(cfgProject *config.Config, ctx context.Context, u string, r *pb.Run, root *agents.Definition, client *http.Client, update Update, register func(io.Closer)) (agent.Agent, error) {
+	zone, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().In(zone)
 	var mu sync.Mutex
 	var approval *pb.Approval
 	toolStarts := map[string]time.Time{}
@@ -48,7 +69,7 @@ func buildTree(cfgProject *config.Config, ctx context.Context, u string, r *pb.R
 			if approval != nil || call >= cfgProject.Runtime.MaxLLMCalls {
 				return nil, contract.Conflict
 			}
-			req.Contents = compact(req.Contents, cfgProject.Runtime.ContextTurns)
+			req.Contents = withBeijingTime(compact(req.Contents, cfgProject.Runtime.ContextTurns), now)
 			started = time.Now()
 			call++
 			sequence = call

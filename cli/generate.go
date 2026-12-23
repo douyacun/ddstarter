@@ -78,9 +78,15 @@ var chatManifest string
 var chatGuide string
 
 //go:embed snapshots/2.3.0/files.txt
-var currentManifest string
+var sharedProtoManifest string
 
 //go:embed snapshots/2.3.0/project.md.tmpl
+var sharedProtoGuide string
+
+//go:embed snapshots/2.4.0/files.txt
+var currentManifest string
+
+//go:embed snapshots/2.4.0/project.md.tmpl
 var currentGuide string
 
 // templateInputs 仅对摘要匹配的正式归档选用发行清单，本地源码和开发包使用当前清单。
@@ -90,6 +96,9 @@ func templateInputs(sha string) (string, string) {
 	}
 	if sha == officialSHA {
 		return currentManifest, currentGuide
+	}
+	if sha == sharedProtoSHA {
+		return sharedProtoManifest, sharedProtoGuide
 	}
 	if sha == chatSHA {
 		return chatManifest, chatGuide
@@ -432,6 +441,12 @@ func prepare(root string, c *config) (files, error) {
 		}
 	}
 	if agentSource(*c) {
+		if f["agent_go/internal/config/langfuse.go"] != nil {
+			guide += "\n助手按北京时间理解日期。可选 Langfuse 运行追踪默认关闭，配置 LANGFUSE_BASE_URL、LANGFUSE_PUBLIC_KEY 和 LANGFUSE_SECRET_KEY 后重启助手。仅导出运行元数据。\n"
+			if has(*c, "api") && has(*c, "admin") {
+				guide += "后台使用侧栏布局，工作台默认开启。设置 DDSTARTER_AGENT_A2UI=0 并重启 API 可关闭。\n"
+			}
+		}
 		if has(*c, "api") {
 			guide += "\n本地开发在终端导出 DEEPSEEK_API_KEY 后执行 ddstarter start，API 和助手自动联启。未提供模型密钥时跳过助手进程。"
 			if c.Deploy != "none" {

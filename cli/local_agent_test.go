@@ -44,6 +44,7 @@ esac
 	if plan := preview("start"); !strings.Contains(plan, "缺少 DEEPSEEK_API_KEY") || strings.Contains(plan, "agent · go run") {
 		t.Fatal(plan)
 	}
+	t.Setenv("LANGFUSE_SECRET_KEY", "trace-test-secret")
 	t.Setenv("deepseek_api_key", "model-test-secret")
 	plan := preview("start")
 	for _, s := range []string{"api · go run . server", "admin · pnpm dev", "agent · go run .", "agent-db"} {
@@ -63,6 +64,9 @@ esac
 	must(t, err)
 	second, err := prepareAgent(c, false, &result{})
 	must(t, err)
+	if !slices.Contains(first.engine, "LANGFUSE_SECRET_KEY=trace-test-secret") || strings.Contains(strings.Join(append(localProcessEnv(), first.api...), " ")+plan, "trace-test-secret") {
+		t.Fatal("追踪凭据未隔离")
+	}
 	if !slices.Equal(first.api, second.api) || !slices.Equal(first.engine, second.engine) {
 		t.Fatal("重复启动更改了凭据")
 	}

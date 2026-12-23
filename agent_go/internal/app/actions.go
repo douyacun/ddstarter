@@ -6,10 +6,11 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	pb "ddstarter/proto/gen/go/agent/v1"
 	"ddstarter/agent_go/internal/a2ui"
 	"ddstarter/agent_go/internal/contract"
 	"ddstarter/agent_go/internal/mcps"
+	"ddstarter/agent_go/internal/observability"
+	pb "ddstarter/proto/gen/go/agent/v1"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -96,6 +97,9 @@ func (s *Engine) SubmitUIAction(ctx context.Context, q *connect.Request[pb.Submi
 	}
 	r := res.Msg.Run
 	if fresh {
+		ctx, finish := s.tracing.Run(ctx, "ui_action", u, s.cfg.Revision, r)
+		observability.Metadata(ctx, "agent", c.Agent)
+		observability.Metadata(ctx, "source_run_id", source.RunId)
 		raw, err := mcps.CallUI(ctx, u, r.RunId, a.Name, args)
 		// 调用者断开也必须收尾，未知结果只允许查看原运行，不重放草案。
 		end, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
@@ -133,6 +137,7 @@ func (s *Engine) SubmitUIAction(ctx context.Context, q *connect.Request[pb.Submi
 			}
 			return true, nil
 		}, messages...)
+		finish(r, e)
 		if e != nil {
 			logLostResult(end, s, u, runID)
 			return nil, e

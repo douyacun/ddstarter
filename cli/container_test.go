@@ -38,6 +38,9 @@ func TestContainerTemplates(t *testing.T) {
 			continue
 		}
 		env := string(plan["deploy/.env.example"])
+		if strings.Contains(env, "LANGFUSE_SECRET_KEY=") != has(c, "agent") || strings.Contains(env, "DDSTARTER_AGENT_A2UI=1") != has(c, "agent") {
+			t.Fatal("助手默认配置未按目标分发")
+		}
 		if !strings.Contains(env, "COMPOSE_PROJECT_NAME=alpha\n") || strings.Contains(env, "DEEPSEEK_API_KEY=") != has(c, "agent") || strings.Contains(env, "DDSTARTER_MEMBER_ENABLED=1") != has(c, "member") {
 			t.Fatal("端配置未按声明隔离", tc.targets)
 		}

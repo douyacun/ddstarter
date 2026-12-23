@@ -198,7 +198,7 @@ func sharedConfigs(c config) (files, error) {
 	script := exec.Command(filepath.Join(infraRoot(), "mysql/create-db.sh"), name)
 	for _, kv := range os.Environ() {
 		key, _, _ := strings.Cut(kv, "=")
-		if !strings.HasPrefix(key, "DDSTARTER_") && !strings.EqualFold(key, "DEEPSEEK_API_KEY") {
+		if !strings.HasPrefix(key, "LANGFUSE_") && !strings.HasPrefix(key, "DDSTARTER_") && !strings.EqualFold(key, "DEEPSEEK_API_KEY") {
 			script.Env = append(script.Env, kv)
 		}
 	}

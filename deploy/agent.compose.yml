@@ -16,6 +16,9 @@ services:
       DDSTARTER_AGENT_KEY: ${DDSTARTER_AGENT_KEY:?请指定项目独立签名密钥}
       DDSTARTER_AGENT_PROJECT: ${DDSTARTER_AGENT_PROJECT:?请指定项目编号}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:?请指定模型密钥}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
     volumes:
       - ../agent_go/config:/config:ro
       - ../agent_go/agents:/agents:ro

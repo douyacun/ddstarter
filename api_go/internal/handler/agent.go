@@ -8,15 +8,15 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	pb "ddstarter/proto/gen/go/agent/v1"
-	rpc "ddstarter/proto/gen/go/agent/v1/agentv1connect"
-	common "ddstarter/proto/gen/go/common/v1"
-	system "ddstarter/proto/gen/go/system/v1/systemv1connect"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
 	"ddstarter/api_go/internal/delegation"
 	"ddstarter/api_go/internal/i18n"
 	"ddstarter/api_go/internal/middleware"
+	pb "ddstarter/proto/gen/go/agent/v1"
+	rpc "ddstarter/proto/gen/go/agent/v1/agentv1connect"
+	common "ddstarter/proto/gen/go/common/v1"
+	system "ddstarter/proto/gen/go/system/v1/systemv1connect"
 )
 
 // gateway 仅复用内网连接，不在客户端上缓存用户或会话。
@@ -268,7 +268,8 @@ func memberUIEnabled(ctx context.Context) bool {
 
 // uiEnabled 仅允许管理端启用角色卡与业务动作。
 func uiEnabled(ctx context.Context) bool {
-	return ctx.Value(memberChannel{}) != true && os.Getenv("DDSTARTER_AGENT_A2UI") == "1"
+	mode := os.Getenv("DDSTARTER_AGENT_A2UI")
+	return ctx.Value(memberChannel{}) != true && (mode == "" || mode == "1")
 }
 
 // authorizeUIEvent 补发与直播使用同一判定，关闭后保留原序号，禁止重放旧卡片。

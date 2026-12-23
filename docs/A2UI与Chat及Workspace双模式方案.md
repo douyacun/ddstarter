@@ -6,7 +6,7 @@
 
 保留 Ant Design X，使用 A2UI 描述可交互的任务界面。Chat 在消息中展示结果和操作，Workspace 给同一任务提供更大的操作空间。首期在管理端现有 `/assistant` 入口完成两种模式，随后按客户端适配。原有业务管理页面继续独立可用。
 
-当前管理端使用 `@ant-design/x@2.10.0` 的 Conversations、Bubble、Sender、Attachments、Welcome 和 Prompts。[现有契约](../proto/agent/v1/agent.proto)已支持能力协商、UI 事件和受控交互。后台角色卡片由 API 的 `DDSTARTER_AGENT_A2UI=1` 开启。会员文本卡片独立使用 `DDSTARTER_MEMBER_A2UI=1`。旧客户端仍走文本。管理端已接入 X Card 2.10.0，见[操作步骤](M3后台助手使用说明.md)和[集成记录](progress/2026-12-B32-B33-history.md)。详见[协议与验收记录](progress/2026-12-B30-B31-history.md)。
+当前管理端使用 `@ant-design/x@2.10.0` 的 Conversations、Bubble、Sender、Attachments、Welcome 和 Prompts。[现有契约](../proto/agent/v1/agent.proto)已支持能力协商、UI 事件和受控交互。当前源码模板的后台角色卡片默认开启，API 设置 `DDSTARTER_AGENT_A2UI=0` 可关闭。会员文本卡片独立使用 `DDSTARTER_MEMBER_A2UI=1`。旧客户端仍走文本。管理端已接入 X Card 2.10.0，见[操作步骤](M3后台助手使用说明.md)和[集成记录](progress/2026-12-B32-B33-history.md)。详见[协议与验收记录](progress/2026-12-B30-B31-history.md)。
 
 | 决策 | 原因与代价 |
 |---|---|
@@ -102,7 +102,7 @@ B30 固定目录 `urn:ddstarter:admin:roles:1`，只发送 RoleResult 和 MenuDi
 | B34 网站与桌面（已本地验收） | 按实际入口权限适配 React 组件目录和双模式布局。网站保持静态导出与 SSR 隔离，桌面验证离线降级和原生能力边界。不得把后台角色工具开放给会员 |
 | B35 统一移动端（已本地验收） | uni-app + Vue 3 按白名单渲染，窄屏工作台独立视图，复用已有分页补发。验证微信主包 2 MB 预算、分包、弱网、Android 和 iOS 构建。真机与签名随 B19 独立记录 |
 
-**上线顺序**。先发布兼容旧端且默认关闭 UI 的契约、API 和引擎，再部署客户端，按项目开放只读卡片、工作台和草案操作。每步记录渲染失败率、降级原因、首卡耗时、模型用量及包体积变化。必要时先禁用动作和 UI 输出，再回退客户端或引擎。保留旧字段、文本事件和确认回执。
+**旧项目分阶段上线顺序**。先发布兼容旧端且默认关闭 UI 的契约、API 和引擎，再部署客户端，按项目开放只读卡片、工作台和草案操作。每步记录渲染失败率、降级原因、首卡耗时、模型用量及包体积变化。必要时先禁用动作和 UI 输出，再回退客户端或引擎。保留旧字段、文本事件和确认回执。
 
 **范围**。M6 以管理端两条业务路径为验收边界。B34、B35 单独验证各端，不阻塞 M6。无 Agent 的项目不加载渲染器、目录或助手资源。新增依赖、数据库变更及正式版本发布在对应实施批次评估。
 

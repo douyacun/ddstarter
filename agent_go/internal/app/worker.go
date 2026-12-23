@@ -11,10 +11,11 @@ import (
 	"os"
 	"time"
 
-	pb "ddstarter/proto/gen/go/agent/v1"
 	"ddstarter/agent_go/internal/contract"
 	"ddstarter/agent_go/internal/delegation"
 	"ddstarter/agent_go/internal/mcps"
+	"ddstarter/agent_go/internal/observability"
+	pb "ddstarter/proto/gen/go/agent/v1"
 )
 
 // recoverRuns 单实例取得数据库互斥锁后才执行。模型请求不盲重放，已同意的决议保留待查。
@@ -121,14 +122,18 @@ func (s *Engine) work(ctx context.Context) {
 				if err != nil || r.State != "running" {
 					return
 				}
-				err = s.generate(run, t.u, r)
+				traced, finish := s.tracing.Run(run, "dialogue", t.u, s.cfg.Revision, r)
+				err = s.generate(traced, t.u, r)
+				if run.Err() == context.DeadlineExceeded {
+					observability.Metadata(traced, "error", "timeout")
+				}
 				if err != nil && run.Err() == nil {
 					// 等待确认也会提前停止后续模型调用。只在最终仍需标记失败时记录，禁止打印供应商原始错误。
 					if x, _, readErr := s.Load(ctx, t.u, t.id, nil); readErr == nil && x.State == "running" {
 						slog.Warn("模型或工具调用失败", "run", t.id)
 					}
 				}
-				_, finishErr := s.change(ctx, t.u, t.id, "", func(current *pb.Run, _ string) (bool, error) {
+				final, finishErr := s.change(ctx, t.u, t.id, "", func(current *pb.Run, _ string) (bool, error) {
 					if current.State != "running" {
 						return false, nil
 					}
@@ -139,6 +144,7 @@ func (s *Engine) work(ctx context.Context) {
 					}
 					return true, nil
 				})
+				finish(final, finishErr)
 				// 单实例内不能让暂时写失败的终态永久卡在 running。
 				if finishErr != nil && ctx.Err() == nil {
 					logLostResult(ctx, s, t.u, t.id)
@@ -176,6 +182,9 @@ func (s *Engine) decide(ctx context.Context, u, id string) {
 	if e != nil || r.State != "deciding" {
 		return
 	}
+	ctx, finish := s.tracing.Run(ctx, "decision", u, s.cfg.Revision, r)
+	outcome := "unknown"
+	defer func() { observability.Metadata(ctx, "decision", outcome); finish(r, e) }()
 	b, _ := json.Marshal(map[string]string{"id": r.Approval.Id, "digest": r.Approval.Digest})
 	const path = "/internal/agent/decision"
 	req, e := http.NewRequestWithContext(ctx, "POST", os.Getenv("AGENT_API")+path, bytes.NewReader(b))
@@ -192,15 +201,17 @@ func (s *Engine) decide(ctx context.Context, u, id string) {
 	if e != nil || res.StatusCode != 200 {
 		return
 	}
-	_, _ = s.change(ctx, u, id, "", func(r *pb.Run, _ string) (bool, error) {
+	r, e = s.change(ctx, u, id, "", func(r *pb.Run, _ string) (bool, error) {
 		if r.State != "deciding" {
 			return false, nil
 		}
 		switch string(body) {
 		case "committed":
+			outcome = "committed"
 			r.State = "completed"
 			r.Text += "\n操作已提交。"
 		case "denied":
+			outcome = "denied"
 			r.State = "failed"
 			r.Reason = "授权、有效期或业务版本已变化，未执行操作"
 		default:

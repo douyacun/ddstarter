@@ -15,18 +15,19 @@ import (
 func TestAgentImportDirection(t *testing.T) {
 	const project = "ddstarter"
 	allowed := map[string]map[string]bool{
-		".":                   {"internal/app": true, "internal/config": true, "internal/transport": true},
-		"internal/a2ui":       {"gen/agent/v1": true, "internal/contract": true},
-		"internal/adkruntime": {"gen/agent/v1": true, "internal/a2ui": true, "internal/agents": true, "internal/config": true, "internal/contract": true, "internal/mcps": true, "internal/models": true},
-		"internal/agents":     {},
-		"internal/app":        {"gen/agent/v1": true, "gen/common/v1": true, "internal/a2ui": true, "internal/adkruntime": true, "internal/config": true, "internal/contract": true, "internal/delegation": true, "internal/mcps": true, "internal/models": true, "internal/storage": true},
-		"internal/config":     {"internal/agents": true, "internal/contract": true},
-		"internal/contract":   {},
-		"internal/delegation": {},
-		"internal/mcps":       {"internal/contract": true, "internal/delegation": true},
-		"internal/models":     {"internal/contract": true},
-		"internal/storage":    {"gen/agent/v1": true, "internal/contract": true},
-		"internal/transport":  {"gen/agent/v1/agentv1connect": true, "gen/common/v1": true},
+		".":                      {"internal/app": true, "internal/config": true, "internal/transport": true},
+		"internal/a2ui":          {"gen/agent/v1": true, "internal/contract": true},
+		"internal/adkruntime":    {"gen/agent/v1": true, "internal/a2ui": true, "internal/agents": true, "internal/config": true, "internal/contract": true, "internal/mcps": true, "internal/models": true},
+		"internal/agents":        {},
+		"internal/app":           {"internal/observability": true, "gen/agent/v1": true, "gen/common/v1": true, "internal/a2ui": true, "internal/adkruntime": true, "internal/config": true, "internal/contract": true, "internal/delegation": true, "internal/mcps": true, "internal/models": true, "internal/storage": true},
+		"internal/config":        {"internal/agents": true, "internal/contract": true},
+		"internal/contract":      {},
+		"internal/delegation":    {},
+		"internal/mcps":          {"internal/contract": true, "internal/delegation": true},
+		"internal/models":        {"internal/contract": true},
+		"internal/observability": {"internal/config": true, "gen/agent/v1": true},
+		"internal/storage":       {"gen/agent/v1": true, "internal/contract": true},
+		"internal/transport":     {"gen/agent/v1/agentv1connect": true, "gen/common/v1": true},
 	}
 	// 业务目录只接收加载器支持的文件，内部包直接复用依赖表，避免两份名单漂移。
 	key := "[a-z][a-z0-9]*(_[a-z0-9]+)*"

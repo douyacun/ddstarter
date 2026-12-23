@@ -167,6 +167,11 @@ func prepareAgent(c config, dry bool, r *result) (localAgent, error) {
 		}
 	}
 	env.engine = append(common, "AGENT_API="+api, "AGENT_DSN="+dsn, "DEEPSEEK_API_KEY="+model, "AGENT_LISTEN=127.0.0.1:9081")
+	for _, name := range []string{"LANGFUSE_BASE_URL", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"} {
+		if v := os.Getenv(name); v != "" {
+			env.engine = append(env.engine, name+"="+v)
+		}
+	}
 	return env, nil
 }
 
@@ -174,6 +179,6 @@ func prepareAgent(c config, dry bool, r *result) (localAgent, error) {
 func localProcessEnv() []string {
 	return slices.DeleteFunc(os.Environ(), func(kv string) bool {
 		k, _, _ := strings.Cut(kv, "=")
-		return strings.EqualFold(k, "DEEPSEEK_API_KEY") || strings.HasPrefix(k, "AGENT_DB_") || k == "AGENT_DSN" || k == "DDSTARTER_AGENT_KEY" || k == "DDSTARTER_AGENT_SETUP" || k == "DDSTARTER_AGENT_URL" || k == "DDSTARTER_ADMIN_PASSWORD"
+		return strings.HasPrefix(k, "LANGFUSE_") || strings.EqualFold(k, "DEEPSEEK_API_KEY") || strings.HasPrefix(k, "AGENT_DB_") || k == "AGENT_DSN" || k == "DDSTARTER_AGENT_KEY" || k == "DDSTARTER_AGENT_SETUP" || k == "DDSTARTER_AGENT_URL" || k == "DDSTARTER_ADMIN_PASSWORD"
 	})
 }

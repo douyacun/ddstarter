@@ -165,10 +165,14 @@ agent_go/internal/app/ui_test.go
 agent_go/internal/app/worker.go
 agent_go/internal/config/config.go
 agent_go/internal/config/config_test.go
+agent_go/internal/config/langfuse.go
 agent_go/internal/contract/values.go
 agent_go/internal/delegation/sign.go
 agent_go/internal/mcps/client.go
 agent_go/internal/models/deepseek.go
+agent_go/internal/observability/export.go
+agent_go/internal/observability/export_test.go
+agent_go/internal/observability/run.go
 agent_go/internal/storage/store.go
 agent_go/internal/transport/base.go
 agent_go/internal/transport/server.go

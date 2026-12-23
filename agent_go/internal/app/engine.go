@@ -16,12 +16,14 @@ import (
 	"ddstarter/agent_go/internal/contract"
 	"ddstarter/agent_go/internal/delegation"
 	"ddstarter/agent_go/internal/models"
+	"ddstarter/agent_go/internal/observability"
 	"ddstarter/agent_go/internal/storage"
 )
 
 // Engine 在单项目内协调请求、异步任务与中断恢复。
 type Engine struct {
 	*storage.Store
+	tracing        *observability.Tracer
 	cfg            config.Config
 	active         sync.Map
 	modelTransport http.RoundTripper
@@ -58,6 +60,12 @@ func Open() (*Engine, error) {
 
 // Start 单实例持有助手库的命名锁，完成中断恢复后再启动进程内任务池。
 func (s *Engine) Start(ctx context.Context, serve func() error) error {
+	shutdown, tracing, err := observability.Start(ctx)
+	if err != nil {
+		return err
+	}
+	defer shutdown()
+	s.tracing = tracing
 	conn, err := s.DB.Conn(ctx)
 	if err != nil {
 		return err

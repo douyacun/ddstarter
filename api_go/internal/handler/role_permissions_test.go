@@ -15,14 +15,14 @@ import (
 	"time"
 
 	"ddstarter/api_go/config"
-	agentpb "ddstarter/proto/gen/go/agent/v1"
-	mcp "ddstarter/proto/gen/go/mcp/v1"
-	pb "ddstarter/proto/gen/go/system/v1"
 	"ddstarter/api_go/internal/cli"
 	"ddstarter/api_go/internal/dao"
 	"ddstarter/api_go/internal/delegation"
 	"ddstarter/api_go/internal/middleware"
 	"ddstarter/api_go/internal/model"
+	agentpb "ddstarter/proto/gen/go/agent/v1"
+	mcp "ddstarter/proto/gen/go/mcp/v1"
+	pb "ddstarter/proto/gen/go/system/v1"
 
 	"connectrpc.com/connect"
 	"gorm.io/driver/mysql"
@@ -329,6 +329,10 @@ func checkAgentTools(t *testing.T, exec func(string, ...any)) {
 	h := http.Header{"Authorization": []string{"Bearer " + token}}
 	ui := func() *agentpb.RunEvent {
 		return &agentpb.RunEvent{Sequence: 7, Payload: &agentpb.RunEvent_Ui{Ui: &agentpb.UIMessage{ToolName: "read_role"}}}
+	}
+	t.Setenv("DDSTARTER_AGENT_A2UI", "")
+	if !uiEnabled(t.Context()) || uiEnabled(context.WithValue(t.Context(), memberChannel{}, true)) {
+		t.Fatal("仅后台默认开启工作台")
 	}
 	t.Setenv("DDSTARTER_AGENT_A2UI", "0")
 	event := ui()

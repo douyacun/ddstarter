@@ -440,7 +440,7 @@ func runSetup(root string, j task, local bool, password string) error {
 	p.Dir = filepath.Join(root, j.dir)
 	for _, kv := range os.Environ() {
 		key, _, _ := strings.Cut(kv, "=")
-		if key == "AGENT_DSN" || strings.HasPrefix(key, "AGENT_DB_") || key == "DDSTARTER_ADMIN_PASSWORD" || strings.EqualFold(key, "DEEPSEEK_API_KEY") || j.label != "init" && strings.HasPrefix(key, "DDSTARTER_") {
+		if strings.HasPrefix(key, "LANGFUSE_") || key == "AGENT_DSN" || strings.HasPrefix(key, "AGENT_DB_") || key == "DDSTARTER_ADMIN_PASSWORD" || strings.EqualFold(key, "DEEPSEEK_API_KEY") || j.label != "init" && strings.HasPrefix(key, "DDSTARTER_") {
 			continue
 		}
 		if local && (strings.HasPrefix(key, "DDSTARTER_MYSQL_") || strings.HasPrefix(key, "DDSTARTER_REDIS_") || strings.HasPrefix(key, "MYSQL_") || strings.HasPrefix(key, "REDIS_") || strings.HasPrefix(key, "COMPOSE_")) {
