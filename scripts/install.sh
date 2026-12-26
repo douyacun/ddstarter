@@ -1,15 +1,15 @@
 #!/bin/sh
-# 使用 Codeup 的固定标签和已验收二进制摘要。先在临时目录构建，校验通过才切换用户入口。
+# 使用 GitHub 固定标签（历史版本保留 Codeup）和已验收二进制摘要。先在临时目录构建，校验通过才切换用户入口。
 set -eu
 umask 077
 repo=git@codeup.aliyun.com:601282d657a5c7b95a42b958/douyacun/ddstarter.git
 prefix=$HOME/.local
-version=2.4.0
+version=0.1.1
 offline=no
 rollback=no
 selected=no
 fail() { printf '%s\n' "$*" >&2; exit 1; }
-usage() { echo '用法 sh scripts/install.sh [--prefix 绝对路径] [--version 2.4.0|2.3.0|2.2.0|2.1.0|2.0.0|1.5.1|1.5.0|1.4.2|1.4.1|1.3.1|1.3.0|1.2.2|1.2.1 | --rollback] [--offline]'; }
+usage() { echo '用法 sh scripts/install.sh [--prefix 绝对路径] [--version 0.1.1|2.4.0|2.3.0|2.2.0|2.1.0|2.0.0|1.5.1|1.5.0|1.4.2|1.4.1|1.3.1|1.3.0|1.2.2|1.2.1 | --rollback] [--offline]'; }
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --prefix) [ "$#" -ge 2 ] || fail '缺少安装目录'; prefix=$2; shift;;
@@ -50,6 +50,9 @@ fi
 
 # 摘要随安装入口固定，不能拿同一次下载的未核验内容替代。
 case "$version/$platform" in
+  0.1.1/darwin-arm64) expected=24afd9c401dcc3c48f78f890881cbc392b8d89a33d583be26c772ff1718b3084;;
+  0.1.1/linux-amd64) expected=3b5c856fd588c7ff9d8dcd3b84bdfb3b9f2a27ececd911ed228b7e1ef5d08151;;
+  0.1.1/linux-arm64) expected=d054ab139769ecc06b69b8ca0bae7e34bf66e6c1663d6afe3338149a881073d9;;
   1.2.1/darwin-arm64) expected=a61fda8f872a61d00222be370d848aca0f1430bcf7dc5b1d872f730004ac5bf6;;
   1.2.1/linux-amd64) expected=fac251a4c14f9b8dfb992db77e7fb0169040177c1c68e96d1b7580c6616cb6d9;;
   1.2.1/linux-arm64) expected=1719cc7887ee68d95ce3566280b900d6d965c3d8dec044a8cdbe6220cfd829ad;;
@@ -99,7 +102,7 @@ current=
 if [ -L "$entry" ]; then
   target=$(readlink "$entry")
   case "$target" in
-    "$root"/1.2.1/ddstarter|"$root"/1.2.2/ddstarter|"$root"/1.3.0/ddstarter|"$root"/1.3.1/ddstarter|"$root"/1.4.1/ddstarter|"$root"/1.4.2/ddstarter|"$root"/1.5.0/ddstarter|"$root"/1.5.1/ddstarter|"$root"/2.0.0/ddstarter|"$root"/2.1.0/ddstarter|"$root"/2.2.0/ddstarter|"$root"/2.3.0/ddstarter|"$root"/2.4.0/ddstarter) current=$(basename "$(dirname "$target")");;
+    "$root"/1.2.1/ddstarter|"$root"/1.2.2/ddstarter|"$root"/1.3.0/ddstarter|"$root"/1.3.1/ddstarter|"$root"/1.4.1/ddstarter|"$root"/1.4.2/ddstarter|"$root"/1.5.0/ddstarter|"$root"/1.5.1/ddstarter|"$root"/2.0.0/ddstarter|"$root"/2.1.0/ddstarter|"$root"/2.2.0/ddstarter|"$root"/2.3.0/ddstarter|"$root"/2.4.0/ddstarter|"$root"/0.1.1/ddstarter) current=$(basename "$(dirname "$target")");;
     *) fail "保留非本安装器管理的链接 $entry";;
   esac
 elif [ -e "$entry" ]; then
@@ -114,7 +117,13 @@ else
   # 只取标准库 CLI 源码。关闭工作区、依赖下载和 VCS 注入，确保跨目录构建仍能复现发行摘要。
   export GOWORK=off GOENV=off GOFLAGS='' GOTOOLCHAIN=local CGO_ENABLED=0 GOPROXY=off
   [ "$(go env GOVERSION)" = go1.27.5 ] || fail '按正式发行参数构建需要本机 Go 1.27.5'
-  git archive --remote="$repo" --format=tar "refs/tags/cli/v$version" cli >"$work/cli.tar" || fail '无法下载 CLI，请核对 Codeup SSH 读权限和版本标签'
+  if [ "$version" = 0.1.1 ]; then
+    git init -q --bare "$work/repo"
+    git -C "$work/repo" fetch -q --no-tags --depth=1 https://github.com/douyacun/ddstarter.git "refs/tags/v$version"
+    git -C "$work/repo" archive --format=tar FETCH_HEAD cli >"$work/cli.tar"
+  else
+    git archive --remote="$repo" --format=tar "refs/tags/cli/v$version" cli >"$work/cli.tar" || fail '无法下载 CLI，请核对 Codeup SSH 读权限和版本标签'
+  fi
   tar -xf "$work/cli.tar" -C "$work" cli
   (cd "$work/cli" && go build -mod=readonly -buildvcs=false -trimpath -ldflags '-s -w' -o "$work/ddstarter" .)
   [ "$(digest "$work/ddstarter")" = "$expected" ] || fail 'CLI 的 SHA-256 与发布清单不符，未切换版本'

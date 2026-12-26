@@ -9,9 +9,10 @@ import (
 
 // Langfuse 保存 ADK 追踪的导出端点和项目凭据。零值停用导出。
 type Langfuse struct {
-	TracesURL string
-	PublicKey string
-	SecretKey string
+	CaptureInput bool
+	TracesURL    string
+	PublicKey    string
+	SecretKey    string
 }
 
 // LoadLangfuse 三项均空时关闭，缺项或地址异常时拒绝启动。
@@ -33,5 +34,9 @@ func LoadLangfuse() (Langfuse, error) {
 	if u.Scheme == "http" && u.Hostname() != "localhost" && u.Hostname() != "127.0.0.1" && u.Hostname() != "::1" {
 		return Langfuse{}, fmt.Errorf("远程 Langfuse 必须使用 HTTPS")
 	}
-	return Langfuse{TracesURL: u.JoinPath("api/public/otel/v1/traces").String(), PublicKey: public, SecretKey: secret}, nil
+	capture := strings.ToLower(strings.TrimSpace(os.Getenv("LANGFUSE_TRACE_CAPTURE_INPUT")))
+	if capture != "" && capture != "true" && capture != "false" {
+		return Langfuse{}, fmt.Errorf("LANGFUSE_TRACE_CAPTURE_INPUT 仅支持 true 或 false")
+	}
+	return Langfuse{CaptureInput: capture == "true", TracesURL: u.JoinPath("api/public/otel/v1/traces").String(), PublicKey: public, SecretKey: secret}, nil
 }

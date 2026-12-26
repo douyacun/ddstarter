@@ -21,6 +21,15 @@ var cliRelease = regexp.MustCompile(`^(0|[1-9][0-9]{0,8})[.](0|[1-9][0-9]{0,8})[
 
 // olderCLI 按三段数字比较正式版本，允许同版本开发版切换到正式版。
 func olderCLI(target, current string) bool {
+	// GitHub 从 0.x 重新编号，旧 Codeup 1.x 和 2.x 只用于回退。
+	legacy := func(v string) bool { _, ok := releaseHashes[v]; return ok && v != templateVersion }
+	current = strings.TrimSuffix(current, "-dev")
+	if strings.HasPrefix(target, "0.") && legacy(current) {
+		return false
+	}
+	if strings.HasPrefix(current, "0.") && legacy(target) {
+		return true
+	}
 	a, b := strings.Split(target, "."), strings.Split(strings.TrimSuffix(current, "-dev"), ".")
 	for i, v := range a {
 		x, _ := strconv.Atoi(v)
@@ -34,7 +43,7 @@ func olderCLI(target, current string) bool {
 
 // buildCLI 仅展开固定标签中 cli 下的普通文件，复用安装器发行参数，构建过程关闭模块下载。
 func buildCLI(dir, tag string) (string, error) {
-	data, e := codeupTar("refs/tags/cli/v"+tag, "cli")
+	data, e := releaseTar(tag, "cli", "cli")
 	if e != nil {
 		return "", e
 	}

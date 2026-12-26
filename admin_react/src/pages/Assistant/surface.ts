@@ -20,6 +20,11 @@ export type Surface = {
   commands: Command[];
   data: Role | Diff | { result: string; tool: string };
 };
+/** 只读查询在聊天区保留入口，详情由工作台按需呈现。 */
+export function isQueryCard(card: Surface): card is Surface & { data: { tool: string; result: string } } {
+  return 'tool' in card.data;
+}
+
 export type View = Run & {
   versions?:TurnVersions;
   cards?: Surface[];

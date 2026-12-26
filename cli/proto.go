@@ -59,7 +59,7 @@ func protoGen(o options, r *result) error {
 		_, e := os.Stat(path)
 		available[name] = e == nil
 		if name == "mobile" || name == "web" {
-			if c, err := load(declaration); err == nil && !has(c, "member") {
+			if c, err := load(declaration); err == nil && !userLogin(c) {
 				available[name] = false
 			}
 		}

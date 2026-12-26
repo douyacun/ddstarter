@@ -56,17 +56,17 @@ func TestDistributionPins(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	c := config{}
 	c.Template.Version = "local"
-	if defaultSource(options{}, c) != codeupSource {
+	if defaultSource(options{}, c) != officialSource {
 		t.Fatal("工作区外应默认使用固定发布源")
 	}
 	must(t, os.WriteFile("cli", nil, 0600))
-	if defaultSource(options{}, c) != codeupSource {
+	if defaultSource(options{}, c) != officialSource {
 		t.Fatal("同名普通文件触发本地模板")
 	}
 	must(t, os.Remove("cli"))
 	must(t, os.Mkdir("cli", 0700))
 	must(t, os.WriteFile("cli/files.txt", nil, 0600))
-	if defaultSource(options{}, c) != "." || defaultSource(options{release: templateVersion}, c) != codeupSource {
+	if defaultSource(options{}, c) != "." || defaultSource(options{release: templateVersion}, c) != officialSource {
 		t.Fatal("本地来源选择错误")
 	}
 	for _, o := range []options{{release: "0.0.1"}, {release: previousVersion, sha: officialSHA}, {release: templateVersion, sha: previousSHA}, {release: legacyVersion, sha: officialSHA}, {release: templateVersion, sha: legacySHA}, {sha: strings.Repeat("0", 64)}} {
@@ -135,5 +135,16 @@ func TestTemplateInputs(t *testing.T) {
 		} else if list != manifest || guide != startGuide {
 			t.Fatal("本地清单混入旧版文件")
 		}
+	}
+}
+
+// TestGitHubRelease 核对发行快照和旧项目升级方向。
+func TestGitHubRelease(t *testing.T) {
+	if version != templateVersion || officialSource != "github://ddstarter" || olderCLI(version, "2.4.0-dev") || !olderCLI("2.4.0", version) {
+		t.Fatal("GitHub 版本切换错误")
+	}
+	list, guide := templateInputs(releaseHashes["2.4.0"])
+	if list != codeupLastManifest || guide != codeupLastGuide || list == currentManifest {
+		t.Fatal("旧版快照不匹配")
 	}
 }

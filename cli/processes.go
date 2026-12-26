@@ -101,40 +101,6 @@ func tasks(cmd string, c config, o options) ([]task, error) {
 	return jobs, nil
 }
 
-// prepareLocalAPI 仅初始化新项目。已有配置与本地容器一致时只恢复容器，其余连接由用户管理。
-func prepareLocalAPI(c config, o options, r *result) error {
-	if externalConnections() {
-		return nil
-	}
-	o.yes = true
-	o.targets = "api"
-	s := setupOptions{skip: true}
-	if apiConfigured() {
-		if _, err := os.Stat(localEnv); err != nil {
-			return nil
-		}
-		if _, err := localConfigs(c, true); err != nil {
-			return nil
-		}
-		s.infra = true
-	} else {
-		if os.Getenv("DDSTARTER_INFRA_DIR") != "" {
-			s.mode = "shared"
-		} else if _, err := exec.LookPath("docker"); err == nil && c.Deploy != "none" {
-			s.mode = "docker"
-		} else {
-			return invalid("未配置 API 连接，请先运行 ddstarter setup --mode manual --skip-deps --yes 并填写数据库配置")
-		}
-	}
-	if err := s.execute(c, o, r); err != nil {
-		return err
-	}
-	if !o.dry && !o.machine {
-		fmt.Fprintln(os.Stderr, r.Message)
-	}
-	return nil
-}
-
 func processes(cmd string, o options, r *result) error {
 	c, e := load(declaration)
 	if e != nil {
@@ -163,14 +129,27 @@ func processes(cmd string, o options, r *result) error {
 			return err
 		}
 	}
-	if start && slices.ContainsFunc(jobs, func(j task) bool { return j.label == "api" }) {
-		if e = prepareLocalAPI(c, o, r); e != nil {
+	apiStart := start && slices.ContainsFunc(jobs, func(j task) bool { return j.label == "api" })
+	agentStart := start && has(c, "api") && slices.ContainsFunc(jobs, func(j task) bool { return j.label == "agent" })
+	if apiStart || agentStart {
+		if e = checkStartDatabases(c, o, r, apiStart, agentStart && modelKey() != "" && os.Getenv("AGENT_DSN") == ""); e != nil {
+			return e
+		}
+	}
+	var ports startPorts
+	if start {
+		if agentStart && modelKey() == "" && len(jobs) > 1 {
+			// 缺少模型时跳过助手，不占用端口。
+			jobs = slices.DeleteFunc(jobs, func(j task) bool { return j.label == "agent" })
+		}
+		ports, e = allocatePorts(jobs)
+		if e != nil {
 			return e
 		}
 	}
 	var agent *localAgent
-	if start && has(c, "api") && slices.ContainsFunc(jobs, func(j task) bool { return j.label == "agent" }) {
-		env, err := prepareAgent(c, o.dry, r)
+	if agentStart {
+		env, err := startAgent(c, o.dry, r, ports)
 		if err != nil {
 			return err
 		}
@@ -186,7 +165,11 @@ func processes(cmd string, o options, r *result) error {
 		}
 	}
 	for _, j := range jobs {
-		r.Changes = append(r.Changes, j.label+" · "+strings.Join(j.args, " "))
+		line := j.label + " · " + strings.Join(j.args, " ")
+		if addr := ports.url(j.label); addr != "" {
+			line += " · " + addr
+		}
+		r.Changes = append(r.Changes, line)
 	}
 	if o.dry {
 		r.Status = "preview"
@@ -195,7 +178,7 @@ func processes(cmd string, o options, r *result) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if cmd == "dev" || start {
-		err := superviseWithAgent(ctx, jobs, agent)
+		err := superviseWithAgent(ctx, jobs, agent, c, ports, o)
 		if ctx.Err() != nil {
 			r.Message = "已停止本次开发进程"
 			return nil
@@ -221,10 +204,16 @@ func processes(cmd string, o options, r *result) error {
 
 // supervise 任一端退出或收到中断时只回收本次命令组。等待子进程收尾并限制管道等待时间。
 func supervise(ctx context.Context, jobs []task) error {
-	return superviseWithAgent(ctx, jobs, nil)
+	return superviseWithAgent(ctx, jobs, nil, config{}, nil, options{})
 }
 
-func superviseWithAgent(ctx context.Context, jobs []task, agent *localAgent) error {
+func superviseWithAgent(ctx context.Context, jobs []task, agent *localAgent, c config, ports startPorts, o options) error {
+	var logs []*serviceLog
+	defer func() {
+		for _, w := range logs {
+			w.Close()
+		}
+	}()
 	done := make(chan error, len(jobs))
 	var started []*exec.Cmd
 	defer func() {
@@ -259,6 +248,17 @@ func superviseWithAgent(ctx context.Context, jobs []task, agent *localAgent) err
 			}
 		}
 		if j.label == "api" && j.args[1] == "run" {
+			if c.UserAccounts {
+				if p.Env == nil {
+					p.Env = localProcessEnv()
+				}
+				if _, set := os.LookupEnv("DDSTARTER_MEMBER_ENABLED"); !set {
+					p.Env = append(p.Env, "DDSTARTER_MEMBER_ENABLED=1")
+				}
+				if _, set := os.LookupEnv("DDSTARTER_MEMBER_AI"); !set && userLogin(c) && has(c, "agent") {
+					p.Env = append(p.Env, "DDSTARTER_MEMBER_AI=1")
+				}
+			}
 			if err := injectSharedRedis(p); err != nil {
 				return err
 			}
@@ -274,7 +274,17 @@ func superviseWithAgent(ctx context.Context, jobs []task, agent *localAgent) err
 				p.Env = append(p.Env, "AGENT_FILES=files")
 			}
 		}
-		p.Stderr = tagged(j.label)
+		if ports != nil {
+			ports.configure(p, j.label)
+			w, err := openServiceLog(j.label, p.Env, o.verbose && !o.machine)
+			if err != nil {
+				return err
+			}
+			logs = append(logs, w)
+			p.Stderr = w
+		} else {
+			p.Stderr = tagged(j.label)
+		}
 		p.Stdout = p.Stderr
 		p.WaitDelay = time.Second
 		configureGroup(p)
@@ -285,10 +295,25 @@ func superviseWithAgent(ctx context.Context, jobs []task, agent *localAgent) err
 		go func() {
 			err := p.Wait()
 			if err != nil {
-				err = fmt.Errorf("%s 执行失败 %w", j.label, err)
+				if ports != nil {
+					err = fmt.Errorf("%s 退出，查看 logs/%s.log：%w", j.label, strings.ReplaceAll(j.label, "/", "-"), err)
+				} else {
+					err = fmt.Errorf("%s 执行失败 %w", j.label, err)
+				}
 			}
 			done <- err
 		}()
+	}
+	if ports != nil && !o.machine {
+		fmt.Fprintf(os.Stderr, "\nDDStarter · %s\n", c.Project.ID)
+		for _, j := range jobs {
+			addr := ports.url(j.label)
+			if addr == "" {
+				addr = "监听编译"
+			}
+			fmt.Fprintf(os.Stderr, "  %-15s %s\n", j.label, addr)
+		}
+		fmt.Fprintln(os.Stderr, "\n日志  logs/    Ctrl+C 停止")
 	}
 	select {
 	case <-ctx.Done():

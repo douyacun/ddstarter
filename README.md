@@ -2,7 +2,7 @@
 
 **用 Go 和 React 搭建带 AI 助手的业务系统。** 从 API 和管理后台起步，按需加入网站、微信小程序、Android、iOS 和桌面工具。CLI 生成可独立开发、构建和部署的项目源码。
 
-[GitHub v0.1.0](https://github.com/douyacun/ddstarter/releases/tag/v0.1.0) · [整体架构](#整体架构) · [AI Agent](#ai-agent) · [运行截图](#运行截图) · [快速开始](#快速开始) · [使用手册](docs/使用手册.md)
+[GitHub v0.1.1](https://github.com/douyacun/ddstarter/releases/tag/v0.1.1) · [整体架构](#整体架构) · [AI Agent](#ai-agent) · [运行截图](#运行截图) · [快速开始](#快速开始) · [使用手册](docs/使用手册.md)
 
 例如，管理员可以在对话中查询一个角色的菜单权限，在右侧工作台勾选要调整的范围，核对变更后再确认。**助手只能调用当前账号有权使用的工具，最终写入由业务 API 决定。**
 
@@ -15,7 +15,7 @@
 ```mermaid
 flowchart TB
     Admin["管理后台 · React"] -->|ConnectRPC| API
-    Clients["网站 / 移动端 / 桌面端"] -->|启用会员功能| API
+    Clients["网站 / 移动端 / 桌面端"] -->|用户登录| API
     API["api_go · 业务 API"] --> RBAC["身份认证 · RBAC · 业务规则"]
     RBAC --> DB[("业务 MySQL")]
     RBAC --> Cache[("Redis")]
@@ -28,7 +28,7 @@ flowchart TB
     Proto -. 生成通信类型 .-> Agent
 ```
 
-实线表示运行时调用，虚线表示代码生成或可选追踪。图中展示启用助手和会员后的组合。静态官网和离线桌面工具可以单独生成。
+实线表示运行时调用，虚线表示代码生成或可选追踪。图中展示启用助手后的组合。网站、移动端和桌面端默认支持用户登录。
 
 | 目录 | 技术与职责 |
 | --- | --- |
@@ -36,9 +36,10 @@ flowchart TB
 | [api_go](api_go/) | Go、ConnectRPC、GORM。管理用户、角色、菜单、审批与审计，持有业务数据 |
 | [agent_go](agent_go/) | Google ADK Go。一个运行时承载多个助手入口，独立保存会话、运行记录和事件 |
 | [admin_react](admin_react/) | React、Umi、Ant Design、Ant Design X。侧栏导航、系统管理、对话与工作台 |
-| [web_nextjs](web_nextjs/) | Next.js、Tailwind CSS、shadcn/ui。静态官网或带会员功能的动态站点 |
+| [web_nextjs](web_nextjs/) | Next.js、Tailwind CSS、shadcn/ui。带用户登录的动态站点 |
 | [mobile_uniapp](mobile_uniapp/) | uni-app、Vue 3。共用移动端源码，分别构建微信小程序、Android 和 iOS 资源 |
-| [desktop_tauri](desktop_tauri/) | Tauri、React、Rust。提供本地文件操作和可选的会员功能 |
+| [desktop_tauri](desktop_tauri/) | Tauri、React、Rust。提供本地文件操作和用户登录 |
+| [infra_docker](infra_docker/README.md) | 单机独立部署，初始化后在服务目录执行 make deploy |
 | [cli](cli/) 与 [deploy](deploy/) | 项目生成、增补应用、协议生成、验证与 Docker 部署 |
 
 ### 为什么统一协议
@@ -91,7 +92,7 @@ sequenceDiagram
 
 - **确认与授权分开。** 在聊天里回复“同意”不会写库。即使本人已确认，权限被撤销、版本冲突或草案过期仍会阻止提交。结果不明时先查原运行回执。
 - **显示与执行分开。** 后台工作台默认开启，设置 `DDSTARTER_AGENT_A2UI=0` 并重启 API 可关闭。会员工作台独立控制，默认关闭。
-- **时间与追踪。** 每轮模型请求附加北京时间，保留历史原文。Langfuse 默认关闭，启用后仅导出运行元数据。业务操作审计由 API 记录。
+- **时间与追踪。** 每轮模型请求附加北京时间，保留历史原文。Langfuse 可选，本机回环地址默认采集提示词、对话与工具调用，远程和部署环境默认只导出元数据。模型请求移除 ADK 自动添加的身份段落。只读查询在聊天中保留正文，点击入口查看工作台表格。开启正文采集时，ui_action 记录动作名、实际工具参数、公开结果与最终回复，写入结果未知时仅记录输出状态。每次卡片写入生成一个 a2ui.publish 子跨度，记录工具名、帧数和提交状态。开启正文采集时，输入为工具名和卡片公开数据，输出为按提交顺序排列的三帧 JSON 指令，写入失败仅输出失败标记。正文统一脱敏并限制长度。业务操作审计由 API 记录。
 
 [新增业务工具](docs/Agent架构与实施方案.md#新增业务工具) · [权限设计](docs/ConnectRPC权限设计.md) · [助手部署与追踪](docs/M3后台助手使用说明.md)
 
@@ -109,14 +110,14 @@ sequenceDiagram
 
 ## 快速开始
 
-以下命令使用 GitHub 私有仓库的源码，适用于有仓库读取权限的开发者。准备 Git、Go 1.27.5、Node.js 24、pnpm 10.11.0 和 Docker Compose。请在准备存放项目的父目录执行。
+以下命令使用 GitHub 正式标签。准备 Git、Python 3.9+、Go 1.27.5、Node.js 24、pnpm 10.11.0 和 Docker Compose。请在准备存放项目的父目录执行。
 
 ```sh
-git clone --branch v0.1.0 git@github.com:douyacun/ddstarter.git
+git clone --branch v0.1.1 https://github.com/douyacun/ddstarter.git
 (cd ddstarter/cli && go build -trimpath -o bin/ddstarter .)
 export PATH="$PWD/ddstarter/cli/bin:$PATH"
 
-ddstarter create demo --source "$PWD/ddstarter" \
+ddstarter create demo --template-version 0.1.1 \
   --module example.org/demo --targets api,admin,agent --yes
 cd demo
 ddstarter start
@@ -124,9 +125,9 @@ ddstarter start
 
 要体验 AI 对话，请在启动前通过终端环境提供 `DEEPSEEK_API_KEY`。未提供时跳过助手进程，API 和后台仍可使用。首次启动默认用 Docker 准备本地服务并初始化空库。
 
-打开 [管理后台](http://localhost:8000)，默认账号为 `admin`，随机初始密码见项目根目录的 `.env.admin`。登录后修改密码并移除该文件。可以先问助手“列出当前可用的角色”，验证只读查询。
+打开启动输出中 `admin` 对应的管理后台地址，默认账号为 `admin`，随机初始密码见项目根目录的 `.env.admin`。登录后修改密码并移除该文件。可以先问助手“列出当前可用的角色”，验证只读查询。
 
-GitHub 首版 `v0.1.0` 对应 CLI 和模板 `2.4.0`、Agent `0.8.0`。源码方式创建的项目请保留原模板目录，后续增补应用时继续传入 `--source`。已有 Codeup 读取权限的开发者也可使用[正式安装器](docs/使用手册.md#安装)。
+CLI、模板和 Agent 统一使用 GitHub 版本号。可从 [v0.1.1 发行页](https://github.com/douyacun/ddstarter/releases/tag/v0.1.1) 下载 CLI，查看[安装和升级说明](docs/releases/0.1.1/README.md)。使用本地源码创建的项目，补端时继续传入原目录的 `--source`。
 
 ## 继续开发
 

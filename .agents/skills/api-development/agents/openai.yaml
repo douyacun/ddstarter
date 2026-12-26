@@ -1,0 +1,3 @@
+interface:
+  display_name: "API Development"
+  short_description: "按 DDStarter 业务边界开发并验证 Go API"

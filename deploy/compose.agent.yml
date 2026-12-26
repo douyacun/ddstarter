@@ -23,6 +23,7 @@ services:
       LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_TRACE_CAPTURE_INPUT: ${LANGFUSE_TRACE_CAPTURE_INPUT:-false}
     volumes:
       - ../agent_go/config:/config:ro
       - ../agent_go/agents:/agents:ro

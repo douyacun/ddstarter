@@ -1,0 +1,3 @@
+interface:
+  display_name: "Agent Review"
+  short_description: "只读审查 DDStarter 助手权限、恢复、工具和职责边界"

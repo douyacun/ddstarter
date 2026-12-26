@@ -184,7 +184,7 @@ func TestAssistantSelection(t *testing.T) {
 		id, targets   string
 		admin, member bool
 	}{
-		{"panel", "api,admin,agent", true, false}, {"reader", "api,member,agent", false, true}, {"both", "api,admin,member,agent", true, true},
+		{"panel", "api,admin,agent", true, false}, {"reader", "api,web,agent", false, true}, {"both", "api,admin,web,agent", true, true},
 	} {
 		var r result
 		must(t, run([]string{"create", tc.id, "--targets", tc.targets, "--source", src, "--git", "none", "--module", "example.com/" + tc.id, "--skip-deps", "--yes"}, &r))
@@ -257,7 +257,7 @@ func TestAgentSourceAdd(t *testing.T) {
 	must(t, err)
 	custom := append(b, []byte("\n// 业务项目定制\n")...)
 	must(t, os.WriteFile(file, custom, 0644))
-	must(t, run([]string{"add", "member,web", "--source", src, "--yes"}, &result{}))
+	must(t, run([]string{"add", "web", "--source", src, "--yes"}, &result{}))
 	got, err := read(".", file)
 	must(t, err)
 	if !bytes.Equal(custom, got) {

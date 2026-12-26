@@ -1,11 +1,13 @@
 # {{ID}}
 
-创建时默认安装依赖。在项目根目录运行 `ddstarter start`，首次启动 API 时使用指定的共享服务或项目独立 Docker 初始化空库。已有连接不会被覆盖。需要手动选择服务时先运行 `ddstarter setup`。
+创建时默认安装依赖。在项目根目录运行 `ddstarter start`，检查已配置的共享库和独立 Docker 项目库，缺库或空库时确认后再初始化。未配置时先运行 `ddstarter setup` 选择共享服务、独立 Docker 或手动连接。
 
 - 独立 Docker 项目可用 `ddstarter setup --mode docker --yes` 启动 MySQL 和 Redis，首次自动创建项目库、账号和基础表。
 - 已启动共享 infra_docker 时用 `ddstarter setup --mode shared --yes`，默认读取相邻目录，其他位置请设置 DDSTARTER_INFRA_DIR。通过 `ddstarter dev` 向 API 注入共享 Redis 密码。
 - 自备数据库用 `ddstarter setup --mode manual --yes`，填写 api_go/config/config.yml 后，确认空库再运行 `ddstarter setup --skip-deps --init-db --yes`。
 - 只安装依赖用 `ddstarter setup --mode deps --yes`。
+
+`ddstarter start` 从 10001 逐个分配空闲端口，联启时自动连接 API。以控制台列出的地址为准。项目根目录 `logs/` 按服务保存日志，可用 `tail -F logs/api.log` 查看或用 `ddstarter start --verbose` 同步输出。
 
 CLI 初始化的管理员为 admin，初始密码见项目根目录 `.env.admin`，登录后请修改并移除文件。已设置 DDSTARTER_ADMIN_PASSWORD 时使用该值，不写密码文件。
 

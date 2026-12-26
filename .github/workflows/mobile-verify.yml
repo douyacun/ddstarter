@@ -1,0 +1,46 @@
+name: Mobile verification
+on: [pull_request, push]
+permissions:
+  contents: read
+jobs:
+  mobile-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '10.11.0'
+      - name: Install locked dependencies
+        run: |
+          (cd proto && pnpm install --frozen-lockfile)
+          (cd mobile_uniapp && pnpm install --frozen-lockfile)
+      - name: Check architecture and session isolation
+        working-directory: mobile_uniapp
+        run: |
+          pnpm arch:check
+          pnpm test
+      - uses: actions/setup-go@v5
+        if: hashFiles('cli/go.mod') != ''
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Generate and type-check the mobile contract
+        run: |
+          if [ -f cli/go.mod ]; then
+            (cd cli && go build -o "$RUNNER_TEMP/ddstarter" .)
+            export PATH="$RUNNER_TEMP:$PATH"
+          fi
+          if command -v ddstarter >/dev/null; then
+            ddstarter gen proto --targets mobile
+            (cd mobile_uniapp && pnpm exec tsc --noEmit)
+          else
+            echo "::warning::DDStarter CLI unavailable. Run pnpm verify with generated mobile types before merge."
+          fi
+      - name: Compile selected platforms and check WeChat budget
+        working-directory: mobile_uniapp
+        run: pnpm build:selected

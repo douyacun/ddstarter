@@ -18,7 +18,7 @@ import (
 	"unicode"
 )
 
-const version = "2.4.0"
+const version = "0.1.1"
 const declaration = "ddstarter.yaml"
 
 // config 描述项目身份、模板版本、生成目标和 Git 布局。
@@ -33,17 +33,19 @@ type config struct {
 		Name   string `json:"name"`
 		Module string `json:"module"`
 	} `json:"project"`
-	Deploy    string   `json:"deploy,omitempty"`
-	Platforms []string `json:"platforms,omitempty"`
-	APIURL    string   `json:"apiUrl,omitempty"`
-	Archive   string   `json:"archiveSHA256,omitempty"`
-	Targets   []string `json:"targets"`
-	Git       string   `json:"git"`
+	Deploy       string   `json:"deploy,omitempty"`
+	Platforms    []string `json:"platforms,omitempty"`
+	APIURL       string   `json:"apiUrl,omitempty"`
+	Archive      string   `json:"archiveSHA256,omitempty"`
+	UserAccounts bool     `json:"userAccounts,omitempty"`
+	Targets      []string `json:"targets"`
+	Git          string   `json:"git"`
 }
 
 // options 保存当前子命令的参数，预览和检查模式不得写入目标。
 type options struct {
 	skipDeps                                bool
+	services, langfuse                      string
 	platforms, apiURL, sha, release, output string
 	check                                   bool
 	against                                 string
@@ -74,6 +76,8 @@ type result struct {
 	Error       string      `json:"error,omitempty"`
 	// 只提供未配置的变量名，便于自动化区分检查成功和数据库集成覆盖完整。
 	MissingIntegration []string `json:"missingIntegration,omitempty"`
+	// 仅供成功后的终端展示，不能放入 Message、Changes 或 JSON。
+	initialPassword string
 }
 
 // failure 区分参数错误和写入冲突，供脚本依据退出码处理。
@@ -222,10 +226,18 @@ func run(args []string, r *result) error {
 	fs.BoolVar(&o.machine, "json", false, "")
 	fs.BoolVar(&o.verbose, "verbose", false, "")
 	fs.BoolVar(&o.noninteractive, "non-interactive", false, "")
+	if cmd == "reset-password" {
+		fs.BoolVar(&o.yes, "yes", false, "")
+		fs.BoolVar(&o.dry, "dry-run", false, "")
+	}
+	if cmd == "create" || cmd == "setup" {
+		fs.StringVar(&o.langfuse, "langfuse", "", "")
+	}
 	if cmd == "setup" {
 		fs.StringVar(&o.targets, "targets", "", "")
 		fs.BoolVar(&o.yes, "yes", false, "")
 		fs.BoolVar(&o.dry, "dry-run", false, "")
+		fs.BoolVar(&setup.reconfigure, "reconfigure", false, "")
 		fs.StringVar(&setup.mode, "mode", "", "")
 		fs.BoolVar(&setup.infra, "infra", false, "")
 		fs.BoolVar(&setup.initDB, "init-db", false, "")
@@ -253,6 +265,7 @@ func run(args []string, r *result) error {
 		fs.StringVar(&deployment, "deploy", "", "")
 	}
 	if cmd == "create" {
+		fs.StringVar(&o.services, "services", "", "")
 		fs.BoolVar(&o.skipDeps, "skip-deps", false, "")
 		fs.StringVar(&o.preset, "preset", "", "")
 		fs.StringVar(&o.file, "config", "", "")
@@ -310,7 +323,7 @@ func run(args []string, r *result) error {
 		return nil
 	case "gen proto":
 		return protoGen(o, r)
-	case "info", "setup", "verify", "check", "gen model":
+	case "info", "reset-password", "setup", "verify", "check", "gen model":
 		c, e := load(declaration)
 		if e != nil {
 			return e
@@ -324,6 +337,9 @@ func run(args []string, r *result) error {
 		}
 		if e = check(".", c); e != nil {
 			return e
+		}
+		if cmd == "reset-password" {
+			return resetPassword(c, o, r)
 		}
 		if cmd == "setup" {
 			return setup.execute(c, o, r)
@@ -360,6 +376,7 @@ func run(args []string, r *result) error {
 			return e
 		}
 	}
+	c.UserAccounts = true
 	if id != "" {
 		c.Project.ID = id
 	}
@@ -402,7 +419,7 @@ func run(args []string, r *result) error {
 		o.platforms = presetPlatforms(o.preset)
 	}
 	menu := choiceMenu{bufio.NewReader(os.Stdin), os.Stderr, true}
-	// 仅提供 ID 时仍允许选择预设。已给出完整选项的命令直接进入摘要，脚本绝不进入菜单。
+	// 仅提供 ID 时仍允许多选应用和功能。已给出完整选项的命令直接进入摘要，脚本绝不进入菜单。
 	namedWizard := !o.dry && o.targets == "" && o.preset == "" && o.module == ""
 	if cmd == "create" && o.interactive() && o.file == "" && (id == "" || namedWizard || (!o.dry && has(c, "api") && c.Project.Module == "")) {
 		return menu.create(c, o, p, r)
@@ -464,6 +481,54 @@ func finishProject(cmd string, c config, o options, r *result, menu choiceMenu) 
 	r.Changes = sortedNames(plan)
 	r.Message = fmt.Sprintf("%s · %s · %s · Git %s · %d 个文件 · %s", c.Project.ID, c.Project.Module, strings.Join(c.Targets, ","), c.Git, len(plan), c.Template.Digest)
 	install := !o.skipDeps && !o.offline
+	if o.services != "" && !has(c, "api") {
+		return invalid("--services 需要 API")
+	}
+	if has(c, "api") && o.services == "" && o.interactive() && !o.dry {
+		choices := []string{"setup-manual", "setup-later"}
+		_, dockerErr := exec.LookPath("docker")
+		if install && dockerErr == nil && c.Deploy != "none" {
+			choices = append([]string{"setup-docker"}, choices...)
+		}
+		// 创建时项目尚未落盘，共享目录位于当前父目录下。
+		root := os.Getenv("DDSTARTER_INFRA_DIR")
+		if root == "" {
+			root = "infra_docker"
+		}
+		if install && dockerErr == nil && sharedAt(c, root) {
+			choices = append([]string{"setup-shared"}, choices...)
+		}
+		choice, err := menu.one("本地 MySQL 和 Redis（仅本机，自动模式将初始化空库）", choices, choices[0])
+		if err != nil {
+			return err
+		}
+		o.services = strings.TrimPrefix(choice, "setup-")
+	}
+	trace, err := planLangfuse(c, o.langfuse, menu, o.services != "" && o.services != "later" && o.interactive() && !o.dry, true)
+	if err != nil {
+		return err
+	}
+	if trace != nil {
+		r.Message += " · Langfuse " + traceFile
+	}
+	if o.services == "" {
+		o.services = "later"
+	}
+	switch o.services {
+	case "docker":
+		if c.Deploy == "none" {
+			return invalid("Docker 服务需要 --deploy docker")
+		}
+	case "manual", "shared", "later":
+	default:
+		return invalid("--services 支持 shared、docker、manual、later")
+	}
+	if has(c, "api") {
+		r.Message += " · 本地服务 " + o.services
+	}
+	if (o.offline || o.skipDeps) && (o.services == "shared" || o.services == "docker") {
+		return invalid("离线或跳过依赖时请稍后运行 ddstarter setup")
+	}
 	if c.Git != "none" {
 		r.Message += " · master 首次提交「项目初始化」"
 	}
@@ -501,10 +566,36 @@ func finishProject(cmd string, c config, o options, r *result, menu choiceMenu) 
 			return fmt.Errorf("项目已创建，请进入 %s 执行 ddstarter gen proto 重试: %w", c.Project.ID, err)
 		}
 	}
+	if o.services != "later" {
+		// 复用项目根目录的 setup 流程，不把连接参数放入项目声明或 Git。
+		cwd, err := os.Getwd()
+		if err != nil {
+			return err
+		}
+		if err = os.Chdir(c.Project.ID); err != nil {
+			return err
+		}
+		var details result
+		err = (setupOptions{mode: o.services, skip: true}).execute(c, options{yes: true}, &details)
+		if back := os.Chdir(cwd); back != nil {
+			return back
+		}
+		if err != nil {
+			return fmt.Errorf("项目已创建，进入 %s 后用 ddstarter setup 核对配置：%w", c.Project.ID, err)
+		}
+		r.initialPassword = details.initialPassword
+		r.Message += "\n" + details.Message
+		r.Changes = append(r.Changes, details.Changes...)
+	}
+	if trace != nil {
+		if err := privateFile(filepath.Join(c.Project.ID, traceFile), trace); err != nil {
+			return err
+		}
+	}
 	if o.interactive() {
 		menu.success("项目创建完成")
 	}
-	r.Message += "\n" + nextSteps(c, install)
+	r.Message += "\n" + nextSteps(c, install, o.services)
 	return nil
 }
 func main() {
@@ -531,6 +622,18 @@ func main() {
 			}
 		}
 		fmt.Println(r.Message)
+		r.showInitialPassword()
 	}
 	os.Exit(code)
+}
+
+func (r result) showInitialPassword() {
+	if r.initialPassword != "" {
+		// 用实际输出描述符判断终端，重定向和管道只提示凭据文件位置。
+		tty := exec.Command("stty", "-g")
+		tty.Stdin = os.Stdout
+		if tty.Run() == nil {
+			fmt.Printf("\n后台账号：admin\n初始密码：%s\n请登录后修改密码。\n", r.initialPassword)
+		}
+	}
 }

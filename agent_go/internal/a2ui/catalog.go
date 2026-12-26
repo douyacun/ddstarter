@@ -8,8 +8,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	pb "ddstarter/proto/gen/go/agent/v1"
 	"ddstarter/agent_go/internal/contract"
+	pb "ddstarter/proto/gen/go/agent/v1"
 )
 
 // 后台支持角色详情、菜单对照和只读查询。由固定构造器产生指令，不接受模型提供的布局、URL 或可执行代码。
@@ -63,8 +63,14 @@ func (v RoleView) Valid() bool {
 // CardMessages 只把经过类型投影的 MCP 结果编译为固定深度的目录组件。
 // 每类结果仅首次展示，每份三条指令。整组通过后才能发布。
 func CardMessages(r *pb.Run, name string, raw []byte) []*pb.UIMessage {
+	messages, _ := ProjectCard(r, name, raw)
+	return messages
+}
+
+// ProjectCard 返回同一次校验生成的指令和公开数据，避免追踪直接读取原始工具响应。
+func ProjectCard(r *pb.Run, name string, raw []byte) ([]*pb.UIMessage, any) {
 	if r.GetUi().GetCatalogId() != CatalogID || len(raw) > 32<<10 {
-		return nil
+		return nil, nil
 	}
 	type obj = map[string]any
 	surface := r.RunId + "-" + name
@@ -75,7 +81,7 @@ func CardMessages(r *pb.Run, name string, raw []byte) []*pb.UIMessage {
 	case ReadTool:
 		var v RoleView
 		if json.Unmarshal(raw, &v) != nil || !v.Valid() {
-			return nil
+			return nil, nil
 		}
 		data = v
 		root["component"] = "RoleResult"
@@ -87,26 +93,26 @@ func CardMessages(r *pb.Run, name string, raw []byte) []*pb.UIMessage {
 			Before, After []int64
 		}
 		if json.Unmarshal(raw, &d) != nil || d.Approval == nil || !contract.KeyPattern.MatchString(d.Approval.Id) || !versionHash.MatchString(d.Approval.Digest) || d.Approval.ExpiresAt <= time.Now().UnixMilli() || len(d.Approval.Summary) > 8192 || d.Before == nil || d.After == nil || !ValidMenus(d.Before) || !ValidMenus(d.After) {
-			return nil
+			return nil, nil
 		}
 		fallback = "菜单变更草案，请在原审批入口核对"
 		root["component"] = "MenuDiff"
 		data = obj{"before": d.Before, "after": d.After, "approvalId": d.Approval.Id}
 	default:
 		if strings.HasPrefix(name, "draft_") || !queryName.MatchString(name) {
-			return nil
+			return nil, nil
 		}
 		// 通用查询只渲染受限数据，不携带动作或模型生成的组件描述。
 		var out struct{ Result string }
 		var result map[string]json.RawMessage
 		if json.Unmarshal(raw, &out) != nil || json.Unmarshal([]byte(out.Result), &result) != nil || result == nil {
-			return nil
+			return nil, nil
 		}
 		root["component"] = "AdminQuery"
 		fallback = "系统查询结果"
 		data = obj{"result": out.Result, "tool": name}
 	}
-	return surfaceFrames(surface, CatalogID, name, fallback, root, data)
+	return surfaceFrames(surface, CatalogID, name, fallback, root, data), data
 }
 
 // MemberFrames 只投影终态快照的统计。正文独立展示为纯文本，模型无法指定组件、动作或文件路径。

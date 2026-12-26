@@ -19,7 +19,10 @@ func TestCreateHelp(t *testing.T) {
 			t.Fatal(args)
 		}
 	}
-	for _, key := range strings.Fields("name module preset targets platforms api-url git deploy config source template-version sha256 offline skip-deps dry-run yes non-interactive json verbose") {
+	if strings.Contains(createUsage, "member") || strings.Join(targets, ",") != "api,admin,web,mobile,desktop,agent" {
+		t.Fatal("创建仅提供五个应用和 AI 助手")
+	}
+	for _, key := range strings.Fields("name module preset targets platforms api-url git deploy services config source template-version sha256 offline skip-deps dry-run yes non-interactive json verbose") {
 		if !strings.Contains(createUsage, "\n  --"+key+" ") {
 			t.Error("缺少创建参数", key)
 		}
@@ -48,15 +51,15 @@ func TestCreateHelp(t *testing.T) {
 // TestCreateWizard 检查每种组合只消费相关输入，回车保留预先指定的选项。
 func TestCreateWizard(t *testing.T) {
 	root := testRoot(t)
-	for _, tc := range []struct{ preset, answers, targets, platforms, apiURL, deploy string }{
-		{"management", "\nnone\nnone\n", "api,admin", "", "", "none"},
-		{"site", "none\n\n", "web", "", "", "docker"},
-		{"app", "\nandroid,ios\nnone\n\n", "api,admin,mobile,member", "android,ios", "", "docker"},
-		{"custom", "https://api.example.org\n\nnone\n\n", "admin,mobile,member", "weixin", "https://api.example.org", "docker"},
+	for _, tc := range []struct{ scenario, answers, targets, platforms, apiURL, deploy string }{
+		{"management", "\nnone\nnone\nsetup-manual\n", "api,admin", "", "", "none"},
+		{"site", "https://api.example.org\nnone\n\n", "web", "", "https://api.example.org", "docker"},
+		{"app", "\nandroid,ios\nnone\n\nsetup-later\n", "api,admin,mobile", "android,ios", "", "docker"},
+		{"custom", "https://api.example.org\n\nnone\n\n", "admin,mobile", "weixin", "https://api.example.org", "docker"},
 	} {
-		t.Run(tc.preset, func(t *testing.T) {
-			name := "shop-" + tc.preset
-			answers := "\n\n" + name + "\n\n" + tc.preset + "\n" + tc.targets + "\n" + tc.answers + "confirm\n"
+		t.Run(tc.scenario, func(t *testing.T) {
+			name := "shop-" + tc.scenario
+			answers := "\n\n" + name + "\n\n" + tc.targets + "\n" + tc.answers + "confirm\n"
 			c, out := createWithInput(t, root, name, answers)
 			if strings.Join(c.Targets, ",") != tc.targets || strings.Join(c.Platforms, ",") != tc.platforms || c.Git != "none" || c.APIURL != tc.apiURL || c.Deploy != tc.deploy || c.Project.Name != name {
 				t.Fatal(c, out)
@@ -70,10 +73,13 @@ func createWithInput(t *testing.T, root, name, input string) (config, string) {
 	t.Helper()
 	var out strings.Builder
 	m := choiceMenu{bufio.NewReader(strings.NewReader(input)), &out, false}
-	c := config{Schema: 1, Targets: []string{"api", "admin"}, Git: "mono"}
+	c := config{Schema: 1, UserAccounts: true, Targets: []string{"api", "admin"}, Git: "mono"}
 	c.Template.Version = "local"
 	if e := m.create(c, options{source: root, skipDeps: true}, preferences{"modulePrefix": "example.org"}, &result{}); e != nil {
 		t.Fatal(e, out.String())
+	}
+	if strings.Contains(out.String(), "项目预设") || !strings.Contains(out.String(), "应用和功能") {
+		t.Fatal("填写名称后应直接选择应用和功能", out.String())
 	}
 	got, e := load(name + "/" + declaration)
 	must(t, e)
@@ -120,7 +126,7 @@ func TestMenuKeys(t *testing.T) {
 // TestMenuNumbered 简易终端拒绝重复编号和无效功能，并允许用户保留已有输入重新选择。
 func TestMenuNumbered(t *testing.T) {
 	root := testRoot(t)
-	c, out := createWithInput(t, root, "shop", "\n\nBAD\nshop\n\ncustom\n1,1\n7\n1，2，7\n\n3\n2\nfiles\nedit\nb\n3\n2\nconfirm\n")
+	c, out := createWithInput(t, root, "shop", "\n\nBAD\nshop\n\n1,1\n6\n1，2，6\n\n3\n2\nsetup-later\nfiles\nedit\nb\n3\n2\nsetup-later\nconfirm\n")
 	if strings.Join(c.Targets, ",") != "api,admin,agent" || c.Git != "none" || c.Deploy != "none" || c.Project.Module != "example.org/shop" {
 		t.Fatal(c)
 	}

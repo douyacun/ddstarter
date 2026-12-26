@@ -96,7 +96,13 @@ func planAdd(initial []byte, old config, id string, o options, r *result, menu *
 		}
 		return out
 	}
+	if slices.Contains(strings.Split(id, ","), "member") {
+		return invalid("用户登录已随客户端提供，无需单独添加")
+	}
 	next.Targets = extend(old.Targets, id)
+	if !hasUserClient(old) && hasUserClient(next) && !has(old, "member") {
+		next.UserAccounts = true
+	}
 	next.Platforms = extend(old.Platforms, o.platforms)
 	if o.module != "" {
 		if old.Project.Module != "" && o.module != old.Project.Module {
@@ -212,19 +218,30 @@ func applyChanges(old, next config, before, after files) (err error) {
 		// 全部项目文件与新仓初始化完成后，最后发布声明。
 		if p == declaration {
 			if next.Git == "separate" {
-				for _, t := range next.Targets {
-					if d := appDir(next, t); d != "" && !has(old, t) {
-						git := filepath.Join(d, ".git")
-						if e = unused(git); e != nil {
-							return e
+				existing := separateDirs(old)
+				for _, d := range separateDirs(next) {
+					if slices.Contains(existing, d) {
+						continue
+					}
+					git := filepath.Join(d, ".git")
+					if e = unused(git); e != nil {
+						return e
+					}
+					if e = os.Mkdir(git, 0755); e != nil {
+						return e
+					}
+					repos = append(repos, git)
+					var paths []string
+					for _, file := range names {
+						if rel, ok := strings.CutPrefix(file, d+"/"); ok {
+							paths = append(paths, rel)
 						}
-						if e = os.Mkdir(git, 0755); e != nil {
-							return e
-						}
-						repos = append(repos, git)
-						if e = initGit(d); e != nil {
-							return e
-						}
+					}
+					if len(paths) == 0 {
+						return conflict("增补仓库缺少生成文件 " + d)
+					}
+					if e = newRepository(d, paths...); e != nil {
+						return e
 					}
 				}
 			}
@@ -306,6 +323,9 @@ func (m choiceMenu) add(initial []byte, old config, o options, r *result) error 
 		picked = selected
 		c := old
 		c.Targets = append(slices.Clone(old.Targets), picked...)
+		if !hasUserClient(old) && hasUserClient(c) && !has(old, "member") {
+			c.UserAccounts = true
+		}
 		if err := validateFeatures(c); err != nil {
 			m.warn(err)
 			continue
@@ -320,7 +340,7 @@ func (m choiceMenu) add(initial []byte, old config, o options, r *result) error 
 				prefix = "example.com"
 			}
 			o.module, e = m.input("Go 模块前缀", prefix+"/"+c.Project.ID, moduleInput)
-		} else if !has(c, "api") && (has(c, "admin") || has(c, "member")) && c.APIURL == "" && o.apiURL == "" {
+		} else if !has(c, "api") && (has(c, "admin") || userLogin(c)) && c.APIURL == "" && o.apiURL == "" {
 			o.apiURL, e = m.input("已有 API 源地址", "", addressInput)
 		}
 		if e == errBack {
@@ -333,7 +353,7 @@ func (m choiceMenu) add(initial []byte, old config, o options, r *result) error 
 		if !has(c, "api") && !agentSource(c) {
 			opts.module = ""
 		}
-		if has(c, "api") || (!has(c, "admin") && !has(c, "member")) {
+		if has(c, "api") || (!has(c, "admin") && !userLogin(c)) {
 			opts.apiURL = ""
 		}
 		if slices.Contains(picked, "mobile") {

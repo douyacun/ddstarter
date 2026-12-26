@@ -1,5 +1,13 @@
 # 项目助手与 Skill
 
+## 开发与独立审查
+
+遵循[本地门禁](../.codex/README.md)。未验证、未独审或 P0/P1 未清零不得提交或宣称通过。
+
+- 开工、上下文恢复和每次返修先读[架构与验收](docs/architecture.md)，按 G01–G10 检查职责和反例。不得通过业务专属编排、嵌套模型、样本特判或评测代办解决失败。
+- 开发按 [agent-development](../.agents/skills/agent-development/SKILL.md) 执行。每轮运行 make -C agent_go arch-check，资源变更另跑 make -C agent_go config-check。
+- 交付前运行 make -C agent_go verify，由独立审查者按 [agent-review](../.agents/skills/agent-review/SKILL.md) 只读复核。P0/P1 返修后复测并复审。功能与职责边界分别验收，注明跳过项。
+
 ## 目录约束
 
 `agent_go/` 是独立 Go 模块，配置、助手和技能为三个平级目录。全局配置仅用 `agent_go/config/config.yaml`，`agent_go/agents/` 每个助手一份小写蛇形命名的 YAML 文件（扩展名 `.yaml`），`agent_go/skills/` 每个技能子目录只放 `SKILL.md`。禁止混入源码、脚本或凭据。交付前核对文件路径和引用。
@@ -38,6 +46,8 @@
 - `agent_go/internal/config/` 和 `agent_go/internal/agents/` 负责组合和启动校验。保持旧配置兼容，未知引用、预算越界和受众越权启动即失败。技能文件只读。业务字段校验留在工具端，通用加载器不解析业务语义。
 - `agent_go/internal/models/` 和 `agent_go/internal/adkruntime/` 负责 Google ADK、上下文、模型预算和工具派发。按助手声明与服务端实际授权取交集，隔离每次调用的身份和工具。不得让模型指定操作者、会话、凭据或任意 MCP 地址。模型重试受时限、调用次数和输出预算约束。
 - `agent_go/internal/app/` 和 `agent_go/internal/storage/` 维护运行状态、租约和恢复。先核对持久化状态再重试，保证取消、失联、并发接管后只有有效执行者能提交终态。事件回放不得重放副作用。确认结果不明先查回执，不能以模型文本推断成功。
+
+- `internal/observability/` 统一控制追踪采集、脱敏和长度限制。模型传输和 ADK 回调只传递本次调用的消息或工具结果，禁止上报凭据、附件、思考块和原始异常。关闭正文时只保留元数据。
 
 ### A2UI 与验证
 

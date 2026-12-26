@@ -1,4 +1,4 @@
-// Package observability 仅为启用 Langfuse 的助手导出脱敏运行元数据。
+// Package observability 为助手导出运行元数据和显式启用的脱敏内容。
 package observability
 
 import (
@@ -58,7 +58,7 @@ func Start(ctx context.Context) (func(), *Tracer, error) {
 		if err := provider.Shutdown(shutdown); err != nil {
 			slog.Warn("Langfuse 追踪刷新失败")
 		}
-	}, &Tracer{provider.Tracer(scope), []byte(cfg.SecretKey)}, nil
+	}, &Tracer{provider.Tracer(scope), []byte(cfg.SecretKey), cfg.CaptureInput}, nil
 }
 
 // 只导出本次运行内的 ADK 和应用记录。原生事件、错误描述及属性可能包含原文。
@@ -105,7 +105,9 @@ func (p adkSpanProcessor) OnEnd(s sdktrace.ReadOnlySpan) {
 			linked = true
 		}
 		switch k {
-		case "langfuse.trace.name", "langfuse.user.id", "langfuse.session.id", "langfuse.observation.type", "langfuse.observation.metadata.status",
+		case "dd.capture.input", "dd.capture.output":
+			attrs = append(attrs, attribute.String("langfuse.observation."+strings.TrimPrefix(k, "dd.capture."), a.Value.AsString()))
+		case "langfuse.observation.metadata.tool", "langfuse.observation.metadata.frames", "langfuse.trace.name", "langfuse.user.id", "langfuse.session.id", "langfuse.observation.type", "langfuse.observation.metadata.status",
 			"langfuse.trace.metadata.run_id", "langfuse.trace.metadata.revision", "langfuse.trace.metadata.status", "langfuse.trace.metadata.agent",
 			"langfuse.trace.metadata.error", "langfuse.trace.metadata.decision", "langfuse.trace.metadata.source_run_id",
 			"gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens", "gen_ai.request.model", "gen_ai.response.model", "gen_ai.agent.name", "gen_ai.tool.name":

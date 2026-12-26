@@ -21,7 +21,7 @@ func projectGuide(source []byte, c config) ([]byte, error) {
 		return nil, invalid("开发指南缺少模板边界或标题")
 	}
 	api, admin := has(c, "api"), has(c, "admin")
-	member := has(c, "member")
+	member := userLogin(c)
 	proto := api || admin || agentSource(c) || member && (has(c, "web") || has(c, "mobile"))
 	var kept []string
 	for _, section := range strings.Split(common, "\n## ") {
@@ -37,6 +37,14 @@ func projectGuide(source []byte, c config) ([]byte, error) {
 			}
 		case "数据库设计与迁移", "按改动范围验证", "API 中英文（强制）":
 			if !api {
+				continue
+			}
+		case "移动端与微信小程序":
+			if !has(c, "mobile") {
+				continue
+			}
+		case "Agent 引擎与助手":
+			if !agentSource(c) {
 				continue
 			}
 		case "Agent 与工具（涉及 agent_go 时适用）":
@@ -116,11 +124,11 @@ func moduleGuide(source []byte, c config) []byte {
 		case "管理助手":
 			enabled = has(c, "admin") && has(c, "agent")
 		case "会员助手":
-			enabled = has(c, "member") && has(c, "agent")
+			enabled = userLogin(c) && has(c, "agent")
 		case "会员空间":
-			enabled = has(c, "member")
+			enabled = userLogin(c)
 		case "静态站点":
-			enabled = !has(c, "member")
+			enabled = !userLogin(c)
 		case "微信小程序":
 			enabled = slices.Contains(c.Platforms, "weixin")
 		case "Android":

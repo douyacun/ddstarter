@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"涉及 Go、管理后台或移动端模块时先读该模块 AGENTS.md 和架构规范，按模块指定的开发与独审 Skill 执行。恢复或返修时重新核对职责边界。\"}}'"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=\"$PWD\"; while [ \"$d\" != / ] && [ ! -f \"$d/.codex/gate.py\" ]; do d=$(dirname \"$d\"); done; python3 \"$d/.codex/gate.py\" post",
+            "timeout": 120
+          }
+        ],
+        "matcher": "^(apply_patch|Bash)$"
+      }
+    ]
+  }
+}

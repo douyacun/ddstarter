@@ -15,12 +15,12 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	pb "ddstarter/proto/gen/go/agent/v1"
-	rpc "ddstarter/proto/gen/go/agent/v1/agentv1connect"
 	"ddstarter/agent_go/internal/a2ui"
 	"ddstarter/agent_go/internal/contract"
 	"ddstarter/agent_go/internal/delegation"
 	"ddstarter/agent_go/internal/models"
+	pb "ddstarter/proto/gen/go/agent/v1"
+	rpc "ddstarter/proto/gen/go/agent/v1/agentv1connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
@@ -83,11 +83,34 @@ func checkUIFlow(t *testing.T, key string) {
 	s := testEngine(t, "assistant")
 	s.cfg.Runtime.MaxLLMCalls = 2
 	s.cfg.Runtime.MaxOutputTokens = 256
-	s.cfg.Assistants[0].Instruction = "只调用一次 read_role 工具查询编号 88 的示例角色，然后简短回复角色名称。禁止其他操作。"
+	// 使用真实配置拼接的完整指令，包含最后一个 Skill 文件的末尾换行。
+	expected := s.cfg.Find("assistant").Instruction
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	var calls, reads, drafts atomic.Int32
 	s.modelTransport = transport(func(req *http.Request) (*http.Response, error) {
+		var request struct {
+			Messages []struct {
+				Role    string
+				Content json.RawMessage
+			}
+		}
+		var system []string
+		if err := json.NewDecoder(req.Body).Decode(&request); err != nil {
+			return nil, err
+		}
+		for _, m := range request.Messages {
+			if m.Role == "system" {
+				var text string
+				if err := json.Unmarshal(m.Content, &text); err != nil {
+					return nil, err
+				}
+				system = append(system, text)
+			}
+		}
+		if len(system) != 1 || system[0] != expected {
+			t.Error("实际模型请求的系统提示词与助手及技能原文不一致")
+		}
 		delta := `{"content":"角色已查询","role":"assistant"}`
 		reason := "stop"
 		if calls.Add(1) == 1 {

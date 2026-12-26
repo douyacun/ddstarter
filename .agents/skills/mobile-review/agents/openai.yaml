@@ -1,0 +1,3 @@
+interface:
+  display_name: "Mobile Review"
+  short_description: "独立审查 DDStarter 移动端分包、会话隔离与平台交付"

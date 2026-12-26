@@ -8,11 +8,11 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	pb "ddstarter/proto/gen/go/agent/v1"
 	"ddstarter/agent_go/internal/a2ui"
 	"ddstarter/agent_go/internal/contract"
 	"ddstarter/agent_go/internal/delegation"
 	"ddstarter/agent_go/internal/storage"
+	pb "ddstarter/proto/gen/go/agent/v1"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -131,7 +131,14 @@ func (s *Engine) change(ctx context.Context, u, id, delta string, fn func(*pb.Ru
 		if previous == "running" && r.State == "completed" && a2ui.SupportsMemberUI(u, r.Ui) {
 			ui = a2ui.MemberFrames(r)
 		}
+		var finish func(error)
+		if len(ui) > 0 {
+			finish = s.tracing.A2UI(ctx, ui)
+		}
 		e = storage.Save(ctx, tx, r, delta, ui...)
+		if finish != nil {
+			finish(e)
+		}
 	}
 	return r, e
 }

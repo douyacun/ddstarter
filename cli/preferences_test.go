@@ -68,7 +68,7 @@ func TestPresets(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	for _, key := range presetNames {
 		name := "demo-" + key
-		args := []string{"create", name, "--source", root, "--preset", key, "--module", "example.org/" + name, "--git", "none", "--skip-deps", "--yes"}
+		args := []string{"create", name, "--source", root, "--preset", key, "--api-url", "https://api.example.org", "--module", "example.org/" + name, "--git", "none", "--skip-deps", "--yes"}
 		must(t, run(args, &result{}))
 		c, err := load(name + "/ddstarter.yaml")
 		must(t, err)
@@ -92,7 +92,7 @@ func TestPresets(t *testing.T) {
 func TestAddMenu(t *testing.T) {
 	root := testRoot(t)
 	t.Setenv("HOME", t.TempDir())
-	must(t, run([]string{"create", "desk", "--targets", "web", "--source", root, "--git", "none", "--skip-deps", "--yes"}, &result{}))
+	must(t, run([]string{"create", "desk", "--targets", "web", "--api-url", "https://api.example.org", "--source", root, "--git", "none", "--skip-deps", "--yes"}, &result{}))
 	t.Chdir("desk")
 	pick := func(input string, dry bool) error {
 		old, err := load(declaration)
@@ -122,20 +122,22 @@ func TestAddMenu(t *testing.T) {
 	must(t, run([]string{"check"}, &result{}))
 }
 
-// TestLocalTemplateParent 复现父目录有其他 api_go 项目，选择本地模板并沿用默认 Docker 的情况。
+// TestLocalTemplateParent 复现父目录有工作区指南、技能目录和其他 api_go 项目，选择本地模板并沿用默认 Docker 的情况。
 func TestLocalTemplateParent(t *testing.T) {
 	src := testRoot(t)
 	must(t, os.Mkdir("api_go", 0700))
 	must(t, os.WriteFile("api_go/go.mod", []byte("module example.org/other"), 0600))
 	must(t, os.Symlink(src, "ddstarter"))
-	if defaultSource(options{}, config{}) != codeupSource {
+	must(t, os.WriteFile("AGENTS.md", []byte("workspace"), 0600))
+	must(t, os.MkdirAll(".agents/skills", 0700))
+	if defaultSource(options{}, config{}) != officialSource {
 		t.Fatal("子目录不应改变官方默认来源")
 	}
 	var out bytes.Buffer
 	menu := choiceMenu{bufio.NewReader(strings.NewReader("local\n.\n\n")), &out, false}
 	var o options
 	must(t, menu.source(&o, config{}))
-	if o.source != "./ddstarter" || !strings.Contains(out.String(), "AGENTS.md") {
+	if o.source != "./ddstarter" || !strings.Contains(out.String(), "模板根目录") {
 		t.Fatal(o.source, out.String())
 	}
 	args := []string{"create", "demo", "--module", "example.org/demo", "--targets", "api,admin", "--deploy", "docker", "--git", "none", "--skip-deps", "--yes", "--source", "."}
@@ -144,14 +146,14 @@ func TestLocalTemplateParent(t *testing.T) {
 	if !strings.Contains(err.Error(), "模板根目录") || strings.Contains(err.Error(), "lstat") {
 		t.Fatal(err)
 	}
-	for _, p := range []string{"demo", "AGENTS.md"} {
+	for _, p := range []string{"demo", ".agents/skills/i18n"} {
 		if _, e := os.Lstat(p); !os.IsNotExist(e) {
 			t.Fatal("来源错误不应写入", p)
 		}
 	}
 	args[len(args)-1] = o.source
 	must(t, run(args, &result{}))
-	for _, p := range []string{"demo/AGENTS.md", "demo/deploy/compose.yml"} {
+	for _, p := range []string{"demo/AGENTS.md", "demo/.agents/skills/i18n/SKILL.md", "demo/deploy/compose.yml"} {
 		_, e := os.Stat(p)
 		must(t, e)
 	}

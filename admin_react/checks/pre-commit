@@ -1,0 +1,24 @@
+#!/bin/sh
+# Git 从仓库根运行。只从工作区解析 TypeScript 依赖，检查脚本和源码均取自暂存快照。
+(
+  set -eu
+  prefix=admin_react/
+  if git cat-file -e :package.json 2>/dev/null && ! git cat-file -e :admin_react/package.json 2>/dev/null; then
+    prefix=
+  fi
+  if git diff --cached --quiet -- "${prefix:-.}"; then exit 0; fi
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/admin-arch.XXXXXXXX")
+  trap 'rm -rf "$tmp"' EXIT
+  git ls-files -z -- "${prefix:-.}" > "$tmp/index-files"
+  git checkout-index --prefix="$tmp/" --stdin -z < "$tmp/index-files"
+  export NODE_PATH="$PWD/${prefix}node_modules"
+  cd "$tmp/$prefix"
+  if ! node -e "require.resolve('typescript')" 2>/dev/null; then
+    echo '请在 admin_react 安装锁定依赖，并确认 Node 可用' >&2
+    exit 1
+  fi
+  node tests/check-architecture.cjs
+  node tests/check-i18n.cjs
+)
+status=$?
+if [ "$status" -ne 0 ]; then exit "$status"; fi

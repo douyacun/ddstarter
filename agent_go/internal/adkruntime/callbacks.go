@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"ddstarter/agent_go/internal/contract"
 	"ddstarter/agent_go/internal/mcps"
 	"ddstarter/agent_go/internal/models"
+	"ddstarter/agent_go/internal/observability"
 	pb "ddstarter/proto/gen/go/agent/v1"
 	"google.golang.org/adk/v2/agent"
 	"google.golang.org/adk/v2/agent/llmagent"
@@ -37,6 +39,35 @@ func withBeijingTime(history []*genai.Content, now time.Time) []*genai.Content {
 		}
 	}
 	return history
+}
+
+// stripIdentity 只移除 ADK 按节点名称和描述生成的独立段落，保留业务指令和移交说明。
+func stripIdentity(req *model.LLMRequest, a *agents.Definition) {
+	if req.Config == nil || req.Config.SystemInstruction == nil {
+		return
+	}
+	identity := fmt.Sprintf("You are an agent. Your internal name is %q.", a.Name)
+	if a.Description != "" {
+		identity += fmt.Sprintf(" The description about you is %q.", a.Description)
+	}
+	for _, part := range req.Config.SystemInstruction.Parts {
+		if part == nil {
+			continue
+		}
+		// ADK 在原文后追加两个换行，Skill 自身的换行必须原样保留。
+		marker := "\n\n" + identity
+		if i := strings.LastIndex(part.Text, marker); i >= 0 {
+			tail := part.Text[i+len(marker):]
+			if tail == "" || strings.HasPrefix(tail, "\n\n") {
+				part.Text = part.Text[:i] + tail
+				return
+			}
+		}
+		if part.Text == identity || strings.HasPrefix(part.Text, identity+"\n\n") {
+			part.Text = strings.TrimPrefix(part.Text[len(identity):], "\n\n")
+			return
+		}
+	}
 }
 
 // buildTree 为每个节点装配独立模型和工具，整轮共享预算、审批状态与事件写入。
@@ -69,6 +100,7 @@ func buildTree(cfgProject *config.Config, ctx context.Context, u string, r *pb.R
 			if approval != nil || call >= cfgProject.Runtime.MaxLLMCalls {
 				return nil, contract.Conflict
 			}
+			stripIdentity(req, a)
 			req.Contents = withBeijingTime(compact(req.Contents, cfgProject.Runtime.ContextTurns), now)
 			started = time.Now()
 			call++
@@ -175,6 +207,7 @@ func buildTree(cfgProject *config.Config, ctx context.Context, u string, r *pb.R
 				}, messages...)
 			}}
 		}
+		cfg.AfterToolCallbacks = append([]llmagent.AfterToolCallback{observability.CaptureTool}, cfg.AfterToolCallbacks...)
 		return cfg, nil
 	})
 }

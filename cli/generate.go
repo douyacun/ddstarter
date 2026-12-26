@@ -84,15 +84,24 @@ var sharedProtoManifest string
 var sharedProtoGuide string
 
 //go:embed snapshots/2.4.0/files.txt
-var currentManifest string
+var codeupLastManifest string
 
 //go:embed snapshots/2.4.0/project.md.tmpl
+var codeupLastGuide string
+
+//go:embed snapshots/0.1.1/files.txt
+var currentManifest string
+
+//go:embed snapshots/0.1.1/project.md.tmpl
 var currentGuide string
 
 // templateInputs 仅对摘要匹配的正式归档选用发行清单，本地源码和开发包使用当前清单。
 func templateInputs(sha string) (string, string) {
 	if sha == legacySHA {
 		return legacyManifest, legacyGuide
+	}
+	if sha == codeupLastSHA {
+		return codeupLastManifest, codeupLastGuide
 	}
 	if sha == officialSHA {
 		return currentManifest, currentGuide
@@ -204,6 +213,20 @@ func render(path string, b []byte, c config) ([]byte, error) {
 		return moduleGuide(b, c), nil
 	}
 	id, module := c.Project.ID, c.Project.Module+"/api_go"
+	if strings.HasPrefix(path, "infra_docker/") {
+		flag := func(enabled bool) string {
+			if enabled {
+				return "1"
+			}
+			return "0"
+		}
+		origin := "http://api:8080"
+		if !has(c, "api") {
+			origin = c.APIURL
+		}
+		return []byte(strings.NewReplacer("@PROJECT@", id, "@API_ORIGIN@", origin,
+			"@MEMBER@", flag(c.UserAccounts || userLogin(c)), "@MEMBER_AI@", flag(userLogin(c))).Replace(string(b))), nil
+	}
 	if strings.HasPrefix(path, "agent_go/") {
 		module = c.Project.Module + "/agent_go"
 	}
@@ -242,7 +265,7 @@ func render(path string, b []byte, c config) ([]byte, error) {
 		return environmentExample(string(b), c)
 	case "agent_go/config/config.yaml":
 		for _, entry := range []string{"admin", "member"} {
-			if !has(c, entry) {
+			if entry == "admin" && !has(c, "admin") || entry == "member" && !userLogin(c) {
 				if err := replace("  - "+entry+"\n", ""); err != nil {
 					return nil, err
 				}
@@ -259,13 +282,13 @@ func render(path string, b []byte, c config) ([]byte, error) {
 		if !has(c, "admin") {
 			head = strings.Replace(head, "  roles: roles.md\n", "", 1)
 		}
-		if !has(c, "member") {
+		if !userLogin(c) {
 			head = strings.Replace(head, "  member: member.md\n", "", 1)
 		}
 		if has(c, "admin") {
 			head += "  - name: assistant" + admin
 		}
-		if has(c, "member") {
+		if userLogin(c) {
 			head += "  # 独立的会员入口" + member
 		}
 		b = []byte(head)
@@ -410,10 +433,20 @@ func prepare(root string, c *config) (files, error) {
 		f[p] = v
 	}
 	f[declaration] = encode(c)
-	f[".gitignore"] = []byte(".DS_Store\n.idea/\n.env*\n!.env.example\n")
 	list, _ := templateInputs(c.Archive)
-	if strings.Contains(list, "\nproto/package.json\n") {
-		f[".gitignore"] = append(f[".gitignore"], []byte("/proto/gen/\n/proto/node_modules/\n/node_modules/\n/go.work.sum\n")...)
+	if c.Git == "separate" {
+		if f["proto/buf.yaml"] != nil && strings.Contains(list, "\nproto/package.json\n") {
+			f["proto/.gitignore"] = []byte("/gen/\n/node_modules/\n")
+		}
+	} else {
+		f[".gitignore"] = []byte(".DS_Store\n.idea/\n.env*\n!.env.example\n")
+		if strings.Contains(list, "\nproto/package.json\n") {
+			f[".gitignore"] = append(f[".gitignore"], []byte("/proto/gen/\n/proto/node_modules/\n/node_modules/\n/go.work.sum\n")...)
+		}
+	}
+	// 旧发行包保留原快照，运行说明跟随当前 CLI。
+	if c.Archive == codeupLastSHA {
+		guideTemplate = startGuide
 	}
 	guide := strings.ReplaceAll(guideTemplate, "{{ID}}", c.Project.ID)
 	if !has(*c, "agent") || c.Deploy == "none" {
@@ -432,9 +465,6 @@ func prepare(root string, c *config) (files, error) {
 	}
 	for _, t := range c.Targets {
 		if dir := appDir(*c, t); dir != "" {
-			if c.Git == "separate" {
-				f[".gitignore"] = append(f[".gitignore"], []byte("/"+dir+"/\n")...)
-			}
 			if t != "api" && t != "admin" && t != "agent" {
 				guide += "\n进入 " + dir + " 执行 pnpm install --frozen-lockfile，随后在项目根目录运行 ddstarter build --targets " + t + "。\n"
 			}
@@ -442,7 +472,7 @@ func prepare(root string, c *config) (files, error) {
 	}
 	if agentSource(*c) {
 		if f["agent_go/internal/config/langfuse.go"] != nil {
-			guide += "\n助手按北京时间理解日期。可选 Langfuse 运行追踪默认关闭，配置 LANGFUSE_BASE_URL、LANGFUSE_PUBLIC_KEY 和 LANGFUSE_SECRET_KEY 后重启助手。仅导出运行元数据。\n"
+			guide += "\n助手按北京时间理解日期。可选 Langfuse 运行追踪默认关闭，使用 ddstarter setup --langfuse manual 创建私有 .env.langfuse，配置 LANGFUSE_BASE_URL、LANGFUSE_PUBLIC_KEY 和 LANGFUSE_SECRET_KEY 后重启助手。本机回环地址默认记录系统提示词、对话及工具输入输出。设置 LANGFUSE_TRACE_CAPTURE_INPUT=false 仅导出运行元数据，远程和容器默认不采集正文。\n"
 			if has(*c, "api") && has(*c, "admin") {
 				guide += "后台使用侧栏布局，工作台默认开启。设置 DDSTARTER_AGENT_A2UI=0 并重启 API 可关闭。\n"
 			}
@@ -450,9 +480,9 @@ func prepare(root string, c *config) (files, error) {
 		if has(*c, "api") {
 			guide += "\n本地开发在终端导出 DEEPSEEK_API_KEY 后执行 ddstarter start，API 和助手自动联启。未提供模型密钥时跳过助手进程。"
 			if c.Deploy != "none" {
-				guide += "默认启动独立 agent-db（127.0.0.1:13307），仅首次为空库建表。"
+				guide += "本地 setup 自动模式使用同一 MySQL 实例，助手独立库和账号。"
 			} else {
-				guide += "请先导入 agent_go/scripts/init.sql 并设置 AGENT_DSN。"
+				guide += "共享模式自动配置助手库，手动模式请先导入 agent_go/scripts/init.sql 并设置 AGENT_DSN。"
 			}
 			guide += "请勿提交 .env.agent、deploy/.env 或模型密钥。\n"
 		}
@@ -464,8 +494,13 @@ func prepare(root string, c *config) (files, error) {
 	if has(*c, "agent") && has(*c, "admin") && f["admin_react/src/pages/Assistant/Navigation.tsx"] != nil {
 		guide += "\n后台助手在 /assistant，业务菜单下方可新建、搜索、重命名和删除对话。悬停提问可编辑并重新发送，普通回复可重新生成。用左右箭头切换版本，后续消息跟随当前分支。工具和审批不会随切换重放。\n"
 	}
-	if has(*c, "member") && has(*c, "api") {
+	if c.UserAccounts && has(*c, "api") {
+		guide += "\n通过 ddstarter start 启动时默认开启用户账号。用户侧助手仍需单独授权账号。\n"
+	} else if userLogin(*c) && has(*c, "api") {
 		guide += "\n服务端设置 DDSTARTER_MEMBER_ENABLED=1 开启会员。会员助手另需 DDSTARTER_MEMBER_AI=1、配置独立引擎并授权账号。会员文本工作台另设 DDSTARTER_MEMBER_A2UI=1。\n"
+	}
+	if f["infra_docker/init.sh"] != nil {
+		guide += "\n## 独立服务部署\n\n进入 infra_docker 执行 `bash init.sh server`（server 为 SSH 别名），再到各应用目录执行 `make preview` 和 `make deploy`。详见 [独立部署](infra_docker/README.md)。以下旧版整套编排与独立部署二选一。\n"
 	}
 	if f["deploy/.env.example"] != nil {
 		guide += "\n容器部署请复制 deploy/.env.example 为 deploy/.env，独立设置密码、项目名与域名。进入 deploy 目录执行 docker compose config -q 校验。新库要先显式初始化。项目根目录可执行 ddstarter docker build --version v1 和 ddstarter deploy --env local --version v1 --dry-run。云效模板 deploy/flow.yml 在替换占位符和配置审批前不可启用。\n"
@@ -477,6 +512,12 @@ func prepare(root string, c *config) (files, error) {
 	guide += "\n开发前阅读 [AGENTS.md](AGENTS.md) " + reading + "。用 ddstarter verify --dry-run 核对本项目检查项。\n"
 	if f["proto/buf.yaml"] != nil && (f["proto/go.mod"] != nil || f["proto/package.json"] != nil) {
 		guide += "\n首次检出在根目录执行 ddstarter setup --mode deps --yes。只维护 proto 源文件与配置，协议变更运行 ddstarter gen proto，禁止提交 proto/gen。\n"
+	}
+	if c.Git == "separate" {
+		guide += "\n分仓模式下根目录仅作本地工作区。请单独备份根目录项目声明、工作区配置、指南和 .agents，恢复时按原目录检出各仓库。\n"
+	}
+	if c.Git == "separate" && f[".codex/gate.py"] != nil {
+		distributeLocalGates(f)
 	}
 	f["README.md"] = []byte(guide)
 	return f, nil
@@ -609,7 +650,7 @@ func check(root string, c config) error {
 				Member, Agent bool
 				Platforms     []string
 			}
-			if json.Unmarshal(b, &client) != nil || client.Name != c.Project.Name || client.Member != has(c, "member") || client.Agent != (has(c, "member") && has(c, "agent")) || strings.HasPrefix(p, "mobile_uniapp/") && !slices.Equal(client.Platforms, c.Platforms) {
+			if json.Unmarshal(b, &client) != nil || client.Name != c.Project.Name || client.Member != userLogin(c) || client.Agent != (userLogin(c) && has(c, "agent")) || strings.HasPrefix(p, "mobile_uniapp/") && !slices.Equal(client.Platforms, c.Platforms) {
 				return invalid("端配置与声明不匹配 " + p)
 			}
 		case "admin_react/package.json":
@@ -650,4 +691,28 @@ func check(root string, c config) error {
 		}
 	}
 	return nil
+}
+
+// distributeLocalGates 分仓只复制本端需要的本地规则。协议仓负责联合验证。
+func distributeLocalGates(f files) {
+	names := sortedNames(f)
+	for d, kind := range map[string]string{"api_go": "api", "admin_react": "admin", "mobile_uniapp": "mobile", "agent_go": "agent", "proto": "proto"} {
+		if f[d+"/checks/pre-commit"] == nil && !(d == "proto" && f["proto/buf.yaml"] != nil) {
+			continue
+		}
+		for _, p := range names {
+			skill := strings.TrimPrefix(p, ".agents/skills/")
+			if strings.HasPrefix(p, ".codex/") || skill != p && (strings.HasPrefix(skill, kind+"-") || kind == "admin" && strings.HasPrefix(skill, "responsive-ui/") || (kind == "admin" || kind == "api") && strings.HasPrefix(skill, "i18n/")) {
+				f[d+"/"+p] = f[p]
+			}
+		}
+		if d == "proto" {
+			f["proto/AGENTS.md"] = []byte("协议改动先读 .codex/README.md。在联合工作区生成并验证全部消费端，逐端检查权限和兼容性。禁止提交生成产物。\n")
+			continue
+		}
+		for _, p := range []string{d + "/AGENTS.md", d + "/docs/architecture.md"} {
+			f[p] = bytes.ReplaceAll(f[p], []byte("../.agents/"), []byte(".agents/"))
+			f[p] = bytes.ReplaceAll(f[p], []byte("../.codex/"), []byte(".codex/"))
+		}
+	}
 }

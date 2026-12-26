@@ -1,0 +1,36 @@
+name: API verification
+on: [pull_request, push]
+permissions:
+  contents: read
+jobs:
+  api-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: api_go/go.sum
+      - name: Check architecture and prevent baseline growth
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          make -C api_go arch-check
+          file=api_go/checks/baseline.txt
+          if git cat-file -e "$BASE:$file" 2>/dev/null; then
+            git show "$BASE:$file" > "$RUNNER_TEMP/previous"
+            sh api_go/checks/compare-baseline.sh "$RUNNER_TEMP/previous" "$file"
+          fi
+      - name: Generate Go contracts
+        env:
+          GOWORK: 'off'
+        run: |
+          go install github.com/bufbuild/buf/cmd/buf@v1.54.0
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.6
+          go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.18.1
+          buf generate proto --template proto/buf.gen.yaml
+      - name: Test, vet and build
+        run: make -C api_go verify

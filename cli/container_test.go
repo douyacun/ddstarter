@@ -16,9 +16,9 @@ func TestContainerTemplates(t *testing.T) {
 		{"desktop", nil, []string{"deploy/.env.example", "api_go/Dockerfile"}},
 		{"web", []string{"web_nextjs/Dockerfile", "deploy/nginx/web.conf"}, []string{"deploy/compose.api.yml", "deploy/compose.dev.yml", "deploy/compose.agent.yml"}},
 		{"api,admin", []string{"deploy/compose.local-api.yml", "admin_react/nginx.conf", "api_go/internal/health.go"}, []string{"deploy/compose.agent.yml", "agent_go/Dockerfile", "deploy/nginx/web.conf"}},
-		{"api,web,member,agent", []string{"agent_go/Dockerfile", "deploy/compose.agent-db.yml", "deploy/compose.agent.yml", "deploy/scripts/release.sh"}, []string{"deploy/compose.admin.yml"}},
+		{"api,web,agent", []string{"agent_go/Dockerfile", "deploy/compose.agent-db.yml", "deploy/compose.agent.yml", "deploy/scripts/release.sh"}, []string{"deploy/compose.admin.yml"}},
 	} {
-		c := config{Targets: strings.Split(tc.targets, ",")}
+		c := config{UserAccounts: true, Targets: strings.Split(tc.targets, ",")}
 		c.Project.ID = "alpha"
 		c.Project.Name = "示例"
 		c.Project.Module = "example.org/alpha"
@@ -38,10 +38,10 @@ func TestContainerTemplates(t *testing.T) {
 			continue
 		}
 		env := string(plan["deploy/.env.example"])
-		if strings.Contains(env, "LANGFUSE_SECRET_KEY=") != has(c, "agent") || strings.Contains(env, "DDSTARTER_AGENT_A2UI=1") != has(c, "agent") {
+		if strings.Contains(env, "LANGFUSE_TRACE_CAPTURE_INPUT=false") != has(c, "agent") || strings.Contains(env, "LANGFUSE_SECRET_KEY=") != has(c, "agent") || strings.Contains(env, "DDSTARTER_AGENT_A2UI=1") != has(c, "agent") {
 			t.Fatal("助手默认配置未按目标分发")
 		}
-		if !strings.Contains(env, "COMPOSE_PROJECT_NAME=alpha\n") || strings.Contains(env, "DEEPSEEK_API_KEY=") != has(c, "agent") || strings.Contains(env, "DDSTARTER_MEMBER_ENABLED=1") != has(c, "member") {
+		if !strings.Contains(env, "COMPOSE_PROJECT_NAME=alpha\n") || strings.Contains(env, "DEEPSEEK_API_KEY=") != has(c, "agent") || strings.Contains(env, "DDSTARTER_MEMBER_ENABLED=1") != has(c, "api") || strings.Contains(env, "DDSTARTER_MEMBER_AI=1") != (has(c, "api") && hasUserClient(c) && has(c, "agent")) {
 			t.Fatal("端配置未按声明隔离", tc.targets)
 		}
 		_, tail, found := strings.Cut(env, "COMPOSE_FILE=")

@@ -19,15 +19,17 @@ func TestProjectWorkflow(t *testing.T) {
 	}{
 		{"backend", "api", []string{"操作", "guardRole", "gen model --check", "go vet ./...", "proto --targets api"}, []string{"admin_react/", "agent_go", "pnpm build"}},
 		{"panel", "api,admin,agent", []string{"SaveForm.tsx", "systemActions.UpdateRole", "mcp.v1.tool", "agent_go/config/config.yaml", "pnpm test --runInBand"}, []string{"web_nextjs/", "cli/bin/", "会员助手"}},
+		{"standalone", "admin", []string{"pnpm arch:check", "admin-review"}, []string{"agent_go/", "api_go/", "管理助手"}},
 		{"external", "admin,agent", []string{"管理助手", "MenuDiff", "agent_go/config/config.yaml"}, []string{"api_go/", "会员助手"}},
-		{"static", "web", []string{"静态导出", "pnpm build"}, []string{"api_go/", "admin_react/", "数据库设计与迁移", "gen proto", "agent_go"}},
-		{"members", "api,web,mobile,member", []string{"web_nextjs/lib/backend.ts", "mobile_uniapp/src/account/index.vue", "proto --targets api,web,mobile"}, []string{"在一个仓库中", "admin_react/", "## Android", "## iOS", "会员助手", "静态导出"}},
-		{"personal", "api,web,mobile,desktop,member,agent", []string{"agent_go/skills/member/SKILL.md", "TextResult", "## 微信小程序"}, []string{"管理助手", "roles/SKILL.md", "## iOS"}},
+		{"website", "web", []string{"gen proto", "pnpm build"}, []string{"api_go/", "admin_react/", "数据库设计与迁移", "静态导出", "agent_go"}},
+		{"portable", "mobile", []string{"pnpm arch:check", "mobile-review", "## 微信小程序"}, []string{"agent_go/", "api_go/", "admin_react/", "会员助手", "## Android"}},
+		{"members", "api,web,mobile", []string{"web_nextjs/lib/backend.ts", "mobile_uniapp/src/account/index.vue", "proto --targets api,web,mobile"}, []string{"在一个仓库中", "admin_react/", "## Android", "## iOS", "会员助手", "静态导出"}},
+		{"personal", "api,web,mobile,desktop,agent", []string{"agent_go/skills/member/SKILL.md", "TextResult", "## 微信小程序"}, []string{"管理助手", "roles/SKILL.md", "## iOS"}},
 		{"desktopapp", "desktop", []string{"cargo test --locked", "desktop_tauri/src-tauri/src/main.rs"}, []string{"api_go/", "pnpm tsc", "gen proto"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			args := []string{"create", tc.name, "--source", root, "--targets", tc.targets, "--module", "example.org/" + tc.name, "--git", "none", "--skip-deps", "--yes"}
-			if tc.name == "external" {
+			if !strings.HasPrefix(tc.targets, "api") {
 				args = append(args, "--api-url", "https://api.example.org")
 			}
 			if strings.Contains(tc.targets, "mobile") {
@@ -42,7 +44,42 @@ func TestProjectWorkflow(t *testing.T) {
 			links := string(b)
 			admin := slices.Contains(selected, "admin")
 			api := slices.Contains(selected, "api")
+			agent := slices.Contains(selected, "agent")
+			mobile := slices.Contains(selected, "mobile")
 			for path, want := range map[string]bool{
+				".agents/skills/api-development/SKILL.md":    api,
+				".agents/skills/api-review/SKILL.md":         api,
+				".github/workflows/api-verify.yml":           api,
+				".codex/hooks.json":                          api || agent || admin || mobile,
+				".github/workflows/mobile-verify.yml":        mobile,
+				".agents/skills/mobile-development/SKILL.md": mobile,
+				".agents/skills/mobile-review/SKILL.md":      mobile,
+				"mobile_uniapp/GNUmakefile":                  mobile,
+				"mobile_uniapp/checks/pre-commit":            mobile,
+				"mobile_uniapp/checks/architecture.cjs":      mobile,
+				"mobile_uniapp/checks/architecture.test.cjs": mobile,
+				"mobile_uniapp/checks/session.test.mjs":      mobile,
+				"mobile_uniapp/docs/architecture.md":         mobile,
+				".github/workflows/admin-verify.yml":         admin,
+				".agents/skills/admin-development/SKILL.md":  admin,
+				".agents/skills/admin-review/SKILL.md":       admin,
+				"admin_react/GNUmakefile":                    admin,
+				"admin_react/checks/pre-commit":              admin,
+				"admin_react/tests/check-architecture.cjs":   admin,
+				"admin_react/tests/architecture.cjs":         admin,
+				"admin_react/docs/architecture.md":           admin,
+				".github/workflows/agent-verify.yml":         agent,
+				".agents/skills/agent-development/SKILL.md":  agent,
+				".agents/skills/agent-review/SKILL.md":       agent,
+				"agent_go/GNUmakefile":                       agent,
+				"agent_go/docs/architecture.md":              agent,
+				"agent_go/checks/pre-commit":                 agent,
+				"agent_go/internal/config/project_test.go":   agent,
+				"api_go/checks/pre-commit":                   api,
+				"api_go/checks/baseline.txt":                 api,
+				"api_go/architecture_test.go":                api,
+				"api_go/GNUmakefile":                         api,
+				"api_go/docs/architecture.md":                api,
 				"proto/mcp/v1/role_tools.proto":              api || admin,
 				"proto/buf.gen.yaml":                         api,
 				"api_go/internal/handler/agent_approval.go":  api,

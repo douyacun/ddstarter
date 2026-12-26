@@ -15,6 +15,7 @@ admin_react/**/.env*
 admin_react/**/.npmrc
 !admin_react/config/
 !admin_react/tests/check-i18n.cjs
+!admin_react/tests/check-architecture.cjs
 !admin_react/public/
 !admin_react/types/
 !admin_react/nginx.conf

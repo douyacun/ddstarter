@@ -4,15 +4,21 @@
 
 先读本文件，再读改动目录下的 `AGENTS.md`。跨模块时逐端核对，路径相对项目根目录。只在用户明确要求时修改开发约定。复杂设计、进度和验收写入 `docs/`。
 
+修改受本地门禁覆盖的模块前读取 .codex/README.md（如存在）。禁止跳过验证、代签独审或绕过提交检查。
+
 ## 大屏与手机界面（强制）
 
 新增、修改或审查后台和网站界面时，必须先读取 [responsive-ui](.agents/skills/responsive-ui/SKILL.md)，同时考虑大屏和手机触控。实现后分别验证关键操作，单端改动须回归另一端，交付说明实测范围和未测项。
 
 ## API 中英文（强制）
 
+涉及 api_go 时先按 [API 指南](api_go/AGENTS.md) 执行架构规范、开发与独立审查流程，恢复和返修时重新核对。
+
 修改 API 业务错误时先读取 [i18n](.agents/skills/i18n/SKILL.md)，按稳定业务码维护双语提示，在 API 模块运行 `go test ./internal/...`。
 
 ## 后台中英文（强制）
+
+涉及 admin_react 时按 [后台指南](admin_react/AGENTS.md) 执行开发与独立审查，恢复和返修时重新核对职责边界。
 
 新增、修改或审查管理后台界面、路由和提示时，必须先读取 [i18n](.agents/skills/i18n/SKILL.md)，同步维护简体中文与英文，禁止硬编码界面文案。运行 `pnpm i18n:check`，验证大屏和手机双向切换及输入保留。
 
@@ -20,6 +26,14 @@
 
 - 本项目含 `ddstarter.yaml` 时，修复后若发现其他项目也会遇到的问题，说明复现条件和建议范围。仅在用户明确授权后反哺，已授权无需重复确认。
 - 反哺时从项目根执行 `test -f ../.agents/skills/ddstarter-feedback/SKILL.md`。若存在，读取该 Skill 和工作区根 AGENTS.md（如有）。缺少工作区时正常开发，反哺前先确认模板位置。不要复制业务数据或密钥，不自动提交、推送或发布。
+
+## 移动端与微信小程序
+
+涉及 mobile_uniapp 时按 [移动端指南](mobile_uniapp/AGENTS.md) 执行开发和独立审查，恢复与返修时重新核对职责边界。
+
+## Agent 引擎与助手
+
+涉及 agent_go 时按 [Agent 指南](agent_go/AGENTS.md) 执行开发和独立审查，恢复与返修时重新核对职责边界。
 
 ## 最小必要改动原则（强制）
 

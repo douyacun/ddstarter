@@ -23,7 +23,7 @@ func verificationPlan(c config, o options) ([]task, error) {
 		// 纯展示网站和离线端没有协议生成物，不能要求安装无关的生成器。
 		// API 的生成计划已包含引擎，单独验证助手时才追加目标。
 		checkAgent := t == "agent" && !slices.Contains(selected, "api")
-		if checkAgent || t == "api" || t == "admin" || has(c, "member") && (t == "web" || t == "mobile") {
+		if checkAgent || t == "api" || t == "admin" || userLogin(c) && (t == "web" || t == "mobile") {
 			protoTargets = append(protoTargets, t)
 		}
 		add := func(s string) { jobs = append(jobs, task{t, dir, strings.Fields(s)}) }

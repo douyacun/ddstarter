@@ -1,0 +1,3 @@
+interface:
+  display_name: "API Review"
+  short_description: "只读审查 Go API 分层、授权、事务与回归风险"

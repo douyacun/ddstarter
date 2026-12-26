@@ -1,30 +1,30 @@
 # DDStarter CLI 使用说明
 
-日常使用先按 [CLI 安装指南](releases/2.4.0/README.md) 安装 CLI。无需克隆仓库，在项目父目录直接运行 `ddstarter create mall --module example.com/mall --yes`。下文保留从本地源码开发和测试模板的操作。
+日常使用先按 [CLI 安装指南](releases/0.1.1/README.md) 安装 CLI。无需克隆仓库，在项目父目录直接运行 `ddstarter create mall --module example.com/mall --yes`。下文保留从本地源码开发和测试模板的操作。
 
 容器构建与初始化见[Docker 打包与部署方案](Docker打包与部署方案.md)。创建时可选 `--deploy docker|none`。镜像、环境、状态、流水线和回退命令见 [M5 发布与回滚](M5发布与回滚.md)。
 
-[2.4.0 发布清单](releases/2.4.0/README.md)提供固定标签、源码构建方式及 SHA-256。CLI 2.4.0 保留对正式模板 2.3.0、2.2.0、2.1.0、2.0.0、1.5.1、1.5.0、1.4.2、1.4.1 和 1.2.1 的支持，补端使用原始版本和摘要。
+[0.1.1 发布清单](releases/0.1.1/README.md)提供固定标签、源码构建方式及 SHA-256。CLI 0.1.1 保留对正式模板 2.4.0、2.3.0、2.2.0、2.1.0、2.0.0、1.5.1、1.5.0、1.4.2、1.4.1 和 1.2.1 的支持，补端使用原始版本和摘要。
 
-CLI 2.4.0 支持 api、admin、web、mobile、desktop 以及可选的 member、agent。Git 布局支持 mono、none 和 separate。多端组合、add、dev、build、pack 及远程校验见 [M4 多端模板使用说明](M4多端模板使用说明.md)。
+源码版 CLI 支持 api、admin、web、mobile、desktop 和可选的 agent。网站、移动端和桌面端默认带用户登录。Git 布局支持 mono、none 和 separate。多端组合、add、dev、build、pack 及远程校验见 [M4 多端模板使用说明](M4多端模板使用说明.md)。
 
-模板 2.4.0 选择 agent 时交付完整 `agent_go/` 模块和按受众裁剪的配置。正式模板 1.5.0 保留原来的配置交付方式。按[使用手册](使用手册.md)创建或在同版项目中执行 `ddstarter add agent --yes`。外部 API 项目可用 `--module` 设置前缀，省略时默认 `example.com/项目ID`，业务 API 仍须实现兼容的委托和回调。
+模板 0.1.1 选择 agent 时交付完整 `agent_go/` 模块和按受众裁剪的配置。正式模板 1.5.0 保留原来的配置交付方式。按[使用手册](使用手册.md)创建或在同版项目中执行 `ddstarter add agent --yes`。外部 API 项目可用 `--module` 设置前缀，省略时默认 `example.com/项目ID`，业务 API 仍须实现兼容的委托和回调。
 
 `setup`、`doctor`、`verify`、`build`、`gen proto` 和 `docker build` 均可指定 `--targets agent`。源码版同时选择 API 和助手时可用 `ddstarter start` 自动联启，详见[本地启动](使用手册.md#本地联启-ai-助手)。单独启动使用 `ddstarter dev --targets agent`。省略目标时 dev 不启动助手，其他构建和检查覆盖已选模块。生成 API 协议时同步更新引擎通用协议，单独生成引擎时不需要 API 源码。
 
 源码版 CLI 创建时按模板清单检查完整性。已有项目可删除后台业务页面和对应服务文件，需同步清理路由及引用，并用 `pnpm tsc` 和 `pnpm build` 验证。
 
-CLI 2.4.0 支持项目内 `info`、`doctor`、`setup`、`self upgrade|rollback` 和 Shell 补全。示例及参数说明统一见 [初始化](使用手册.md#一键初始化)和[升级、回退与补全](使用手册.md#cli-升级回退和补全)。
+CLI 0.1.1 支持项目内 `info`、`doctor`、`setup`、`self upgrade|rollback` 和 Shell 补全。示例及参数说明统一见 [初始化](使用手册.md#一键初始化)和[升级、回退与补全](使用手册.md#cli-升级回退和补全)。
 
 ## Codex 开发和验证
 
-[Codex 开发指南](Codex开发指南.md)说明如何使用 CLI 2.4.0。生成项目根目录运行 `ddstarter verify --dry-run` 预览，`ddstarter verify --json` 执行，按需指定 `--targets api,admin`。旧版 1.2.2 仍按原生命令验证。
+[Codex 开发指南](Codex开发指南.md)说明如何使用 CLI 0.1.1。生成项目根目录运行 `ddstarter verify --dry-run` 预览，`ddstarter verify --json` 执行，按需指定 `--targets api,admin`。旧版 1.2.2 仍按原生命令验证。
 
 ## 1. 生成项目
 
 执行 `ddstarter help` 查看命令索引。使用 `ddstarter help create` 或 `ddstarter create --help` 查看各参数的用途、默认值、可选值及组合限制。直接运行 `ddstarter create` 进入向导。正式版支持[方向键和空格选择](使用手册.md#交互菜单)。
 
-从 `ddstarter/` 的父目录执行。构建只用 Go 标准库，集成验证使用 Go 1.24.13。源码版默认在当前目录创建项目，在 master 上提交「项目初始化」并安装依赖，不推送远端。进入项目后运行 `ddstarter start`。
+从 `ddstarter/` 的父目录执行。构建只用 Go 标准库，集成验证使用 Go 1.24.13。源码版默认在当前目录创建项目，在 master 上提交「项目初始化」并安装依赖，不推送远端。创建时按提示选择本地数据服务。未配置时进入项目运行 `ddstarter setup`，再运行 `ddstarter start`。
 
 ~~~sh
 export GOTOOLCHAIN=go1.24.13
@@ -43,7 +43,7 @@ cd mall
 
 ### B24 和 B25 交互功能
 
-[交互菜单](使用手册.md#交互菜单)、[项目预设](使用手册.md#项目预设)和[个人配置](使用手册.md#个人配置)使用 CLI 2.4.0。用 `ddstarter config --help` 查看白名单。脚本可用 `ddstarter config list --json` 查询个人配置。个人默认值会影响未明确指定选项的创建命令，自动化环境建议使用固定项目声明或隔离 HOME。
+[交互菜单](使用手册.md#交互菜单)、[项目预设](使用手册.md#项目预设)和[个人配置](使用手册.md#个人配置)使用 CLI 0.1.1。用 `ddstarter config --help` 查看白名单。脚本可用 `ddstarter config list --json` 查询个人配置。个人默认值会影响未明确指定选项的创建命令，自动化环境建议使用固定项目声明或隔离 HOME。
 
 `ddstarter add` 无目标时仅在交互终端打开菜单。脚本继续使用 `ddstarter add web --dry-run` 等显式参数，确认后用 `--yes` 写入。遇到手写文件冲突时先检查文件差异，增补不会自动覆盖业务内容。
 

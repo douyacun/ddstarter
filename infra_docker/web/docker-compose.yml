@@ -1,0 +1,19 @@
+name: @PROJECT@-web
+services:
+  web:
+    image: ${IMAGE:?请先执行 make deploy}
+    env_file: .env
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    ports: ["127.0.0.1:${HOST_PORT}:8080"]
+    tmpfs:
+      - /var/cache/nginx:uid=101,gid=101,mode=0750
+      - /var/run:uid=101,gid=101
+      - /tmp:mode=1777
+    container_name: @PROJECT@-web
+networks:
+  default:
+    external: true
+    name: @PROJECT@-network

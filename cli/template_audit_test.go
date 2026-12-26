@@ -30,7 +30,8 @@ func TestTemplateBoundary(t *testing.T) {
 				rel := strings.TrimPrefix(p, "agent_go/")
 				switch rel {
 				case "internal/app/testdata/a2ui-v0.9.jsonl", "internal/app/testdata/a2ui-v0.9-cases.json", "internal/app/testdata/member-text-v0.9.jsonl",
-					"AGENTS.md", "main.go", "architecture_test.go", "Dockerfile", "Dockerfile.dockerignore", ".gitignore", "go.mod", "go.sum", "scripts/init.sql",
+					"GNUmakefile", "checks/install-hooks.sh", "checks/pre-commit", "docs/architecture.md",
+					"AGENTS.md", "main.go", "architecture_test.go", "Dockerfile", "Makefile", "Dockerfile.dockerignore", ".gitignore", "go.mod", "go.sum", "scripts/init.sql",
 					"scripts/20261221_01_会话软删除.sql", "scripts/20261221_02_会话分支.sql":
 					continue
 				}
@@ -146,7 +147,7 @@ func TestMemberSurface(t *testing.T) {
 			t.Fatal("会员目录适配器分叉", p)
 		}
 	}
-	must(t, run([]string{"create", "cards", "--module", "example.org/cards", "--source", src, "--targets", "api,member,web,mobile,desktop", "--platforms", "weixin", "--git", "none", "--skip-deps", "--yes"}, &result{}))
+	must(t, run([]string{"create", "cards", "--module", "example.org/cards", "--source", src, "--targets", "api,web,mobile,desktop", "--platforms", "weixin", "--git", "none", "--skip-deps", "--yes"}, &result{}))
 	t.Chdir("cards")
 	for _, enabled := range []bool{false, true} {
 		if enabled {
@@ -199,5 +200,17 @@ func TestRemovedProjectFiles(t *testing.T) {
 			t.Fatalf("已有项目仍须检查 %s，得到 %v", path, err)
 		}
 		must(t, os.Rename(path+".bak", path))
+	}
+}
+
+// TestAdminBuildChecks 确保构建脚本调用的检查工具随模板及容器上下文一起交付。
+func TestAdminBuildChecks(t *testing.T) {
+	ignore, err := os.ReadFile("../admin_react/Dockerfile.dockerignore")
+	must(t, err)
+	for _, file := range []string{"check-architecture.cjs", "check-i18n.cjs"} {
+		path := "admin_react/tests/" + file + "\n"
+		if !strings.Contains(manifest, "\n"+path) || !bytes.Contains(ignore, []byte("\n!"+path)) {
+			t.Errorf("后台构建缺少检查脚本 %s", path)
+		}
 	}
 }

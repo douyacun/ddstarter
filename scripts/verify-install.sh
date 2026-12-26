@@ -1,5 +1,5 @@
 #!/bin/sh
-# 发布后用真实 Codeup 只读标签验证。所有版本入口、模板缓存和项目都放在临时目录。
+# 发布后用真实 GitHub 及旧版 Codeup 只读标签验证。所有版本入口、模板缓存和项目都放在临时目录。
 set -eu
 repo=git@codeup.aliyun.com:601282d657a5c7b95a42b958/douyacun/ddstarter.git
 base=$(cd "$(dirname "$0")/.." && pwd)
@@ -7,7 +7,9 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/ddstarter-verify.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 cd "$tmp"
-git archive --remote="$repo" refs/tags/cli/v2.4.0 scripts/install.sh >installer.tar
+git init -q --bare snapshot
+git -C snapshot fetch -q --no-tags --depth=1 https://github.com/douyacun/ddstarter.git refs/tags/v0.1.1
+git -C snapshot archive FETCH_HEAD scripts/install.sh >installer.tar
 tar -xf installer.tar scripts/install.sh
 cmp scripts/install.sh "$base/scripts/install.sh"
 prefix="$tmp/test prefix"
@@ -18,7 +20,7 @@ reject() {
 # 先做无缓存安装，再切换两个真实版本，确认重复安装不会覆盖回退记录。
 install_cli
 cli="$prefix/bin/ddstarter"
-"$cli" version | grep -F 'ddstarter 2.4.0 '
+"$cli" version | grep -F 'ddstarter 0.1.1 '
 # 确认安装入口指向新版，并且两种帮助调用均不触发交互或模板下载。
 "$cli" help create >help.txt
 "$cli" create --help >create-help.txt
@@ -30,24 +32,24 @@ install_cli --version 1.4.1
 install_cli --offline --version 1.4.1
 "$cli" version | grep -F 'ddstarter 1.4.1 '
 install_cli --rollback
-"$cli" version | grep -F 'ddstarter 2.4.0 '
+"$cli" version | grep -F 'ddstarter 0.1.1 '
 printf 'bad' >>"$prefix/lib/ddstarter/1.4.1/ddstarter"
 reject install_cli --rollback
-"$cli" version | grep -F 'ddstarter 2.4.0 '
+"$cli" version | grep -F 'ddstarter 0.1.1 '
 
 # 首次预览不写缓存。实际生成后切断 Git 网络，校验缓存创建、补端和摘要拒绝。
 export HOME="$tmp/home"
 mkdir "$HOME"
-sha=$(awk '$2=="template-2.4.0.zip"{print $1}' "$base/docs/releases/2.4.0/SHA256SUMS")
+sha=$(awk '$2=="template-0.1.1.zip"{print $1}' "$base/docs/releases/0.1.1/SHA256SUMS")
 cache=$HOME/.ddstarter/cache/templates/$sha.zip
 reject "$cli" doctor --offline
-reject "$cli" create nope --targets web --template-version 9.9.9 --yes
-reject "$cli" create nope --targets web --sha256 "$(printf '%064d' 0)" --yes
+reject "$cli" create nope --targets web --api-url https://api.example.org --template-version 9.9.9 --yes
+reject "$cli" create nope --targets web --api-url https://api.example.org --sha256 "$(printf '%064d' 0)" --yes
 test ! -e nope
 "$cli" create sample --module example.org/sample --git none --dry-run --json >preview.json
 test ! -e sample
 test ! -e "$cache"
-"$cli" create sample --module example.org/sample --git none --template-version 2.4.0 --skip-deps --yes
+"$cli" create sample --module example.org/sample --git none --template-version 0.1.1 --skip-deps --yes
 test -f sample/api_go/AGENTS.md
 test -f sample/go.work
 test -f sample/pnpm-workspace.yaml
@@ -64,9 +66,9 @@ grep -Fq "$sha" sample/ddstarter.yaml
 (
   export GIT_SSH_COMMAND=false
   (cd sample && "$cli" add web,agent --offline --yes && test -f agent_go/go.mod && test -f agent_go/internal/app/engine.go && test -f agent_go/internal/observability/export.go && "$cli" check && "$cli" verify --dry-run --json)
-  "$cli" create cached --skip-deps --targets web --git none --yes
+  "$cli" create cached --skip-deps --targets web --api-url https://api.example.org --git none --yes
   echo invalid >"$cache"
-  reject "$cli" create broken --targets web --offline --git none --yes
+  reject "$cli" create broken --targets web --api-url https://api.example.org --offline --git none --yes
   test ! -e broken
 )
 "$cli" doctor --targets api
@@ -105,4 +107,4 @@ test -f layered/agent/config.yaml
 "$cli" doctor --template-version 1.2.1
 "$cli" create legacy --offline --template-version 1.2.1 --module example.org/legacy --git none --yes
 (cd legacy && "$cli" add web --offline --yes && "$cli" check)
-echo '通过 Codeup 安装、回退和模板缓存验证'
+echo '通过 GitHub 安装、回退和模板缓存验证'

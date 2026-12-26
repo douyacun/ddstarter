@@ -72,8 +72,13 @@ func TestLocalSetup(t *testing.T) {
 	}
 	data, e := os.ReadFile(localAPI)
 	must(t, e)
-	if !bytes.Contains(data, []byte("port: 13306")) || !bytes.Contains(data, []byte("port: 16379")) {
-		t.Fatal("端口不匹配")
+	env, err := os.ReadFile(localEnv)
+	must(t, err)
+	for _, line := range strings.Split(string(env), "\n") {
+		k, v, _ := strings.Cut(line, "=")
+		if (k == "MYSQL_LOCAL_PORT" || k == "REDIS_LOCAL_PORT") && !bytes.Contains(data, []byte("port: "+v+"\n")) {
+			t.Fatal("端口不匹配")
+		}
 	}
 	custom := append(data, []byte("# 自定义\n")...)
 	must(t, os.WriteFile(localAPI, custom, 0600))
@@ -183,7 +188,7 @@ func TestSetupModes(t *testing.T) {
 			bin := t.TempDir()
 			fakeGenerators(t, bin)
 			t.Setenv("PATH", bin)
-			must(t, os.WriteFile(filepath.Join(bin, "docker"), []byte("#!/bin/sh\nexit 0\n"), 0700))
+			must(t, os.WriteFile(filepath.Join(bin, "docker"), []byte("#!/bin/sh\necho present\n"), 0700))
 			must(t, os.WriteFile(filepath.Join(bin, "go"), []byte(`#!/bin/sh
 if [ "$1" = run ]; then
  test -n "$DDSTARTER_ADMIN_PASSWORD" && test ! -f ../initialized || exit 1
@@ -251,16 +256,68 @@ MYSQL_PASSWORD=test' > "$root/mysql/projects/$1.env"
 			must(t, err)
 			st, err := os.Stat(adminFile)
 			must(t, err)
-			if st.Mode().Perm() != 0600 || string(cred) != "DDSTARTER_ADMIN_PASSWORD="+string(pw) || strings.Contains(r.Message+strings.Join(r.Changes, ""), strings.TrimSpace(string(pw))) {
+			if r.initialPassword != strings.TrimSpace(string(pw)) || bytes.Contains(encode(r), bytes.TrimSpace(pw)) || st.Mode().Perm() != 0600 || string(cred) != "DDSTARTER_ADMIN_PASSWORD="+string(pw) || strings.Contains(r.Message+strings.Join(r.Changes, ""), strings.TrimSpace(string(pw))) {
 				t.Fatal("初始密码未安全传递")
 			}
-			must(t, run(append(args, "--yes"), &result{}))
+			var repeated result
+			must(t, run(append(args, "--yes"), &repeated))
+			if repeated.initialPassword != "" {
+				t.Fatal("重复执行泄露初始密码")
+			}
 			must(t, run([]string{"setup", "--yes"}, &result{}))
 			after, err := os.ReadFile(adminFile)
 			must(t, err)
 			if !bytes.Equal(cred, after) {
 				t.Fatal("重复初始化覆盖口令")
 			}
+			if mode == "shared" {
+				// 同名项目重新生成，已有凭据但本地配置丢失。禁止调用建库脚本和 init_db。
+				must(t, os.Remove(localAPI))
+				must(t, os.Remove(adminFile))
+				root := infraRoot()
+				must(t, os.WriteFile(root+"/mysql/create-db.sh", []byte("#!/bin/sh\nexit 1\n"), 0700))
+				must(t, os.WriteFile(filepath.Join(bin, "docker"), []byte(`#!/bin/sh
+IFS= read -r pw
+test "$pw" = test || exit 1
+IFS= read -r sql || :
+case "$sql" in
+ 'SELECT '*|'SHOW TABLES;') echo present;;
+ *) exit 1;;
+esac
+`), 0700))
+				var reuse result
+				must(t, run(append(args, "--dry-run"), &reuse))
+				if strings.Contains(strings.Join(reuse.Changes, " "), "init_db") || apiConfigured() {
+					t.Fatal("复用预览不应初始化")
+				}
+				env, err := os.ReadFile(root + "/mysql/projects/test_api.env")
+				must(t, err)
+				must(t, os.WriteFile(root+"/mysql/projects/test_api.env", bytes.ReplaceAll(env, []byte("test_api"), []byte("wrong")), 0600))
+				expectCode(t, run(append(args, "--yes"), &result{}), 3)
+				if apiConfigured() {
+					t.Fatal("错误凭据写入项目")
+				}
+				must(t, os.WriteFile(root+"/mysql/projects/test_api.env", env, 0600))
+				must(t, run(append(args, "--yes"), &result{}))
+				if !apiConfigured() {
+					t.Fatal("未恢复连接")
+				}
+				if _, err := os.Stat(adminFile); !os.IsNotExist(err) {
+					t.Fatal("复用时不应创建管理员密码")
+				}
+				must(t, os.MkdirAll("agent_go/scripts", 0700))
+				must(t, os.WriteFile("agent_go/scripts/init.sql", []byte("CREATE TABLE forbidden"), 0600))
+				must(t, os.WriteFile(root+"/mysql/projects/test_api_agent.env", bytes.ReplaceAll(env, []byte("test_api"), []byte("test_api_agent")), 0600))
+				c, err := load(declaration)
+				must(t, err)
+				must(t, setupAgentDB(c, sharedReady))
+				saved, err := os.ReadFile(".env.agent")
+				must(t, err)
+				if !bytes.Contains(saved, []byte("/test_api_agent?")) {
+					t.Fatal("未恢复助手库")
+				}
+			}
+
 		})
 	}
 }
@@ -284,19 +341,17 @@ echo "$1" >> ../installed
 	for _, lang := range []string{"go", "ts"} {
 		_, e := os.Stat("proto/gen/" + lang + "/fixture")
 		must(t, e)
-		must(t, exec.Command("git", "check-ignore", "proto/gen/"+lang+"/fixture").Run())
+		must(t, exec.Command("git", "-C", "proto", "check-ignore", "gen/"+lang+"/fixture").Run())
 	}
-	for _, root := range []string{".", "api_go", "admin_react"} {
+	for _, root := range []string{"proto", "deploy", "api_go", "admin_react"} {
 		out, err := exec.Command("git", "-C", root, "log", "-1", "--format=%D|%s").Output()
 		must(t, err)
 		if strings.TrimSpace(string(out)) != "HEAD -> master|项目初始化" {
 			t.Fatal(root, string(out))
 		}
 	}
-	out, err := exec.Command("git", "ls-files", "api_go", "admin_react").Output()
-	must(t, err)
-	if len(out) > 0 {
-		t.Fatal("根仓重复提交子项目")
+	if _, err := os.Lstat(".git"); !os.IsNotExist(err) {
+		t.Fatal("分仓工作区不应初始化根仓")
 	}
 	installed, err := os.ReadFile("installed")
 	must(t, err)
@@ -306,7 +361,7 @@ echo "$1" >> ../installed
 	var r result
 	must(t, run([]string{"start", "--dry-run"}, &r))
 	plan := strings.Join(r.Changes, "\n")
-	if !strings.Contains(plan, "go run . server") || !strings.Contains(plan, "pnpm dev") || !strings.Contains(plan, "init_db") || apiConfigured() {
+	if !strings.Contains(plan, "go run . server") || !strings.Contains(plan, "pnpm dev") || strings.Contains(plan, "init_db") || !strings.Contains(plan, "ddstarter setup") || apiConfigured() {
 		t.Fatal(plan)
 	}
 	var admin result
@@ -322,7 +377,7 @@ func TestInstallFailure(t *testing.T) {
 	bin := t.TempDir()
 	must(t, os.WriteFile(filepath.Join(bin, "pnpm"), []byte("#!/bin/sh\nexit 1\n"), 0700))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	err := run([]string{"create", "retry", "--source", src, "--targets", "web", "--git", "mono", "--yes"}, &result{})
+	err := run([]string{"create", "retry", "--source", src, "--targets", "web", "--api-url", "https://api.example.org", "--git", "mono", "--yes"}, &result{})
 	if err == nil || !strings.Contains(err.Error(), "setup --mode deps") {
 		t.Fatal(err)
 	}
@@ -389,4 +444,178 @@ func TestSharedProtoLifecycle(t *testing.T) {
 	if string(data) != "handwritten" {
 		t.Fatal("误写其他端文件")
 	}
+}
+
+// TestCreateServices 验证稍后配置不触发隐式建库、切换失败回滚和备份。
+func TestCreateServices(t *testing.T) {
+	src := testRoot(t)
+	clearSetupEnv(t)
+	args := []string{"create", "pilot", "--source", src, "--targets", "api", "--module", "example.org/pilot", "--git", "none", "--skip-deps", "--yes", "--services"}
+	expectCode(t, run(append(args, "invalid"), &result{}), 2)
+	must(t, run(append(args, "later"), &result{}))
+	t.Chdir("pilot")
+	c, err := load(declaration)
+	must(t, err)
+	expectCode(t, checkStartDatabases(c, options{}, &result{}, true, false), 2)
+	if apiConfigured() {
+		t.Fatal("未选择配置却写入了连接")
+	}
+	must(t, run(strings.Fields("setup --mode manual --skip-deps --yes"), &result{}))
+	custom := []byte("# custom connection")
+	must(t, os.WriteFile(localAPI, custom, 0600))
+	t.Setenv("DDSTARTER_INFRA_DIR", t.TempDir())
+	if run(strings.Fields("setup --reconfigure --mode shared --skip-deps --yes"), &result{}) == nil {
+		t.Fatal("共享服务不存在")
+	}
+	data, err := os.ReadFile(localAPI)
+	must(t, err)
+	if !bytes.Equal(data, custom) {
+		t.Fatal("未还原旧配置")
+	}
+	var r result
+	must(t, run(strings.Fields("setup --reconfigure --mode manual --skip-deps --yes"), &r))
+	backup, err := filepath.Glob(".env.backup-*/config.yml")
+	must(t, err)
+	if len(backup) != 1 {
+		t.Fatal("缺少备份")
+	}
+	data, err = os.ReadFile(backup[0])
+	must(t, err)
+	if !bytes.Equal(data, custom) {
+		t.Fatal("备份不完整")
+	}
+}
+
+// TestOccupiedPort 模拟两个项目使用同一默认端口。
+func TestOccupiedPort(t *testing.T) {
+	occupied, err := net.Listen("tcp4", "127.0.0.1:0")
+	must(t, err)
+	defer occupied.Close()
+	ln, err := localListener(strconv.Itoa(occupied.Addr().(*net.TCPAddr).Port))
+	must(t, err)
+	defer ln.Close()
+	if occupied.Addr().String() == ln.Addr().String() {
+		t.Fatal("重复端口")
+	}
+}
+
+// TestSeparateAdd 从纯桌面项目增补网站，仅提交新增仓库的模板文件。
+func TestSeparateAdd(t *testing.T) {
+	src := testRoot(t)
+	must(t, run([]string{"create", "addon", "--targets", "desktop", "--api-url", "https://api.example.org", "--git", "separate", "--source", src, "--yes", "--skip-deps"}, &result{}))
+	t.Chdir("addon")
+	for _, d := range []string{".git", "proto", "deploy"} {
+		if _, err := os.Lstat(d); !os.IsNotExist(err) {
+			t.Fatal("意外目录", d)
+		}
+	}
+	must(t, os.Mkdir("web_nextjs", 0755))
+	must(t, os.WriteFile("web_nextjs/private.txt", []byte("local"), 0600))
+	must(t, run([]string{"add", "web", "--source", src, "--yes"}, &result{}))
+	for _, d := range []string{"desktop_tauri", "web_nextjs", "proto", "deploy"} {
+		out, err := exec.Command("git", "-C", d, "log", "-1", "--format=%s").Output()
+		must(t, err)
+		if strings.TrimSpace(string(out)) != "项目初始化" {
+			t.Fatal(d, string(out))
+		}
+	}
+	out, err := exec.Command("git", "-C", "web_nextjs", "ls-files", "private.txt").Output()
+	must(t, err)
+	if len(out) > 0 {
+		t.Fatal("提交了已有文件")
+	}
+}
+
+// TestSharedInspection 只有明确的未知库错误才允许重建，不能将认证或表结构问题当成空库。
+func TestSharedInspection(t *testing.T) {
+	testRoot(t)
+	root := t.TempDir()
+	t.Setenv("DDSTARTER_INFRA_DIR", root)
+	t.Setenv("PATH", root)
+	must(t, os.MkdirAll(root+"/mysql/projects", 0700))
+	must(t, os.WriteFile(root+"/mysql/projects/sample.env", []byte("MYSQL_HOST=127.0.0.1\nMYSQL_PORT=3306\nMYSQL_USER=sample\nMYSQL_DATABASE=sample\nMYSQL_PASSWORD=test\n"), 0600))
+	must(t, os.WriteFile(root+"/docker", []byte(`#!/bin/sh
+IFS= read -r pw
+IFS= read -r sql || :
+case "$STATE" in
+ missing) echo "ERROR 1049 (42000): Unknown database 'sample'" >&2; exit 1;;
+ denied) echo "ERROR 1045 (28000): Access denied" >&2; exit 1;;
+ empty) exit 0;;
+ partial) test "$sql" = 'SHOW TABLES;' || exit 1; echo present;;
+ ready) echo present;;
+ *) exit 1;;
+esac
+`), 0700))
+	for state, want := range map[string]sharedState{"missing": sharedMissing, "empty": sharedEmpty, "denied": "", "partial": "", "ready": sharedReady} {
+		t.Setenv("STATE", state)
+		for _, agent := range []bool{true, false} {
+			got, err := inspectShared("sample", agent, nil)
+			if got != want || (err != nil) != (want == "") {
+				t.Fatalf("%s %v: %s %v", state, agent, got, err)
+			}
+		}
+	}
+	// 真实启动入口复用相同判断，预览和无人值守都不能写库。
+	clearSetupEnv(t)
+	t.Setenv("DDSTARTER_INFRA_DIR", root)
+	must(t, os.MkdirAll("api_go/config", 0700))
+	must(t, os.WriteFile(localAPI, []byte(sharedMarker+`mysql:
+  host: 127.0.0.1
+  port: 3306
+  user: "sample"
+  password: "test"
+  db_name: "sample"
+`), 0600))
+	var c config
+	c.Project.ID = "sample"
+	for _, state := range []string{"missing", "empty", "ready", "partial", "denied"} {
+		t.Setenv("STATE", state)
+		var preview result
+		err := checkStartDatabases(c, options{dry: true}, &preview, true, false)
+		needsInit := state == "missing" || state == "empty"
+		if (err != nil) != (state == "partial" || state == "denied") || strings.Contains(strings.Join(preview.Changes, " "), "需确认") != needsInit {
+			t.Fatal(state, err, preview.Changes)
+		}
+		err = checkStartDatabases(c, options{noninteractive: true}, &result{}, true, false)
+		if (err == nil) != (state == "ready") {
+			t.Fatal(state, err)
+		}
+		if _, err := os.Lstat(adminFile); !os.IsNotExist(err) {
+			t.Fatal("未确认时生成密码")
+		}
+	}
+	if _, err := inspectShared("sample", true, []byte("AGENT_DSN=external\n")); err == nil {
+		t.Fatal("助手连接归属错误未被拦截")
+	}
+}
+
+// TestResetPassword 在隔离目录验证预览、确认、失败保护和口令输出边界。
+func TestResetPassword(t *testing.T) {
+	src := testRoot(t)
+	clearSetupEnv(t)
+	must(t, run([]string{"create", "demo", "--targets", "api", "--source", src, "--module", "example.com/demo", "--git", "none", "--skip-deps", "--yes"}, &result{}))
+	t.Chdir("demo")
+	must(t, privateFile(localAPI, []byte(sharedMarker)))
+	old := []byte("DDSTARTER_ADMIN_PASSWORD=old\n")
+	must(t, privateFile(adminFile, old))
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	must(t, run([]string{"reset-password", "--dry-run"}, &result{}))
+	expectCode(t, run([]string{"reset-password", "--json"}, &result{}), 2)
+	expectCode(t, run([]string{"reset-password", "--yes"}, &result{}), 2)
+	data, err := read(".", adminFile)
+	must(t, err)
+	if !bytes.Equal(old, data) {
+		t.Fatal("失败覆盖了原密码文件")
+	}
+	must(t, os.WriteFile(bin+"/go", []byte("#!/bin/sh\nIFS= read -r pw || :\ntest -n \"$pw\"\n"), 0700))
+	var r result
+	must(t, run([]string{"reset-password", "--yes", "--json"}, &r))
+	data, err = read(".", adminFile)
+	must(t, err)
+	if r.initialPassword == "" || string(data) != "DDSTARTER_ADMIN_PASSWORD="+r.initialPassword+"\n" || bytes.Contains(encode(r), []byte(r.initialPassword)) {
+		t.Fatal("密码文件或输出错误")
+	}
+	t.Setenv("DDSTARTER_ENV", "prod")
+	expectCode(t, run([]string{"reset-password", "--yes"}, &result{}), 2)
 }

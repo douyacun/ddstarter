@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { mergeEvent } from './events';
-import { capability, restore, submission, type View } from './surface';
+import { capability, isQueryCard, restore, submission, type View } from './surface';
 import type { RunEvent } from '@ddstarter/proto/agent/v1/agent_pb';
 
 // 生成工程不包含维护仓 docs，内嵌首版目录的两组固定指令。
@@ -176,6 +176,8 @@ test('通用查询只接受匹配工具的只读卡片', async () => {
     }
     return restore({ ...run, sequence: 3n }, async () => events);
   };
-  expect((await read({})).cards?.[0].data).toEqual(data);
+  const card = (await read({})).cards![0];
+  expect(card.data).toEqual(data);
+  expect(isQueryCard(card)).toBe(true);
   expect((await read({ event: { name: 'draft_delete_user' } })).incompatible).toBe(true);
 });

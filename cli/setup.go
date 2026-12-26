@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/rand"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,8 +20,9 @@ const localEnv = "deploy/.env"
 const localAPI = "api_go/config/config.yml"
 
 type setupOptions struct {
-	mode                string
-	infra, initDB, skip bool
+	mode                             string
+	initialAdminPassword             string
+	infra, initDB, skip, reconfigure bool
 }
 
 // describe 保留机器可读的声明，避免脚本解析终端文案。
@@ -148,6 +151,10 @@ func projectDoctor(o options, r *result) error {
 
 // localConfigs 只接受模板的简单赋值，避免执行用户的 shell 表达式。已有私有文件永不重写。
 func localConfigs(c config, initDB bool) (files, error) {
+	return dockerConfigs(c, initDB, map[string]string{})
+}
+
+func dockerConfigs(c config, initDB bool, values map[string]string) (files, error) {
 	pending := files{}
 	if _, e := read(".", "deploy/compose.dev.yml"); e != nil {
 		return nil, e
@@ -160,7 +167,6 @@ func localConfigs(c config, initDB bool) (files, error) {
 	if e != nil {
 		return nil, e
 	}
-	values := map[string]string{}
 	lines := strings.Split(string(data), "\n")
 	for i, line := range lines {
 		k, v, ok := strings.Cut(line, "=")
@@ -171,6 +177,17 @@ func localConfigs(c config, initDB bool) (files, error) {
 			return nil, invalid("部署配置中存在重复键")
 		}
 		switch k {
+		case "MYSQL_LOCAL_PORT", "REDIS_LOCAL_PORT":
+			// 同时保留两个监听，避免本次探测重复分配。已有配置沿用原端口。
+			if fresh {
+				ln, err := localListener(v)
+				if err != nil {
+					return nil, err
+				}
+				defer ln.Close()
+				v = strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
+				lines[i] = k + "=" + v
+			}
 		case "MYSQL_PASSWORD", "MYSQL_ROOT_PASSWORD", "REDIS_PASSWORD", "DDSTARTER_MIDDLEWARE_JWT_KEY", "DDSTARTER_AGENT_KEY", "AGENT_DB_PASSWORD", "AGENT_DB_ROOT_PASSWORD":
 			if fresh && v == "" {
 				v = rand.Text() + rand.Text()
@@ -285,14 +302,55 @@ func dependencyJobs(c config, apps []string) []task {
 
 // execute 先完成计划和工具检查，确认后才安装依赖、配置服务和初始化空库。
 func (s setupOptions) execute(c config, o options, r *result) error {
+	if o.langfuse != "" && (s.reconfigure || s.mode == "deps" || s.infra || s.initDB || (o.targets != "" && !slices.Contains(strings.Split(o.targets, ","), "agent"))) {
+		return invalid("--langfuse 请单独使用，或配合包含 agent 的 shared、docker、manual 模式")
+	}
+	if s.reconfigure {
+		return s.switchServices(c, o, r)
+	}
 	apps, e := applications(c, o.targets)
 	if e != nil {
 		return e
 	}
-	if e = s.selectMode(c, o, slices.Contains(apps, "api")); e != nil {
+	onlyTrace := o.langfuse != "" && s.mode == ""
+	if !onlyTrace {
+		if e = s.selectMode(c, o, slices.Contains(apps, "api")); e != nil {
+			return e
+		}
+	} else if !o.dry && !o.yes && !o.interactive() {
+		return invalid("请先 --dry-run 预览或传 --yes 执行")
+	}
+	prompt := o.interactive() && !o.dry && s.mode != "" && s.mode != "deps" && slices.Contains(apps, "agent")
+	trace, e := planLangfuse(c, o.langfuse, choiceMenu{bufio.NewReader(os.Stdin), os.Stderr, true}, prompt, false)
+	if e != nil {
 		return e
 	}
+	if trace != nil {
+		r.Changes = append(r.Changes, "创建 "+traceFile+" · 仅供本地 Agent 使用")
+	}
+	if onlyTrace {
+		s.skip = true
+	}
+	var apiState, agentState sharedState
+	if s.mode == "shared" && slices.Contains(apps, "api") {
+		data, err := read(".", localAPI)
+		if err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		apiState, e = inspectShared(sharedName(c), false, data)
+		if e != nil {
+			return e
+		}
+		if s.initDB && apiState == sharedReady {
+			return conflict("目标数据库非空，已停止初始化")
+		}
+		s.initDB = apiState != sharedReady
+		r.Changes = append(r.Changes, "业务库 "+sharedName(c)+" · "+string(apiState))
+	}
 	password := os.Getenv("DDSTARTER_ADMIN_PASSWORD")
+	if password == "" {
+		password = s.initialAdminPassword
+	}
 	generate := s.initDB && password == ""
 	if s.initDB && !o.dry && (len(password) > 72 || !generate && strings.TrimSpace(password) == "") {
 		return invalid("管理员密码不能为空白，最多 72 字节")
@@ -311,11 +369,19 @@ func (s setupOptions) execute(c config, o options, r *result) error {
 		jobs = dependencyJobs(c, apps)
 	}
 	pending := files{}
-	if s.mode == "shared" {
+	configureShared := apiState != "" && !apiConfigured()
+	if configureShared {
+		if !s.initDB {
+			r.Changes = append(r.Changes, "复用已有共享库，校验后台表并恢复连接，保留原管理员密码")
+		}
 		if _, err := renderAPI(c, files{}, map[string]string{"MYSQL_DATABASE": sharedName(c)}, true); err != nil {
 			return err
 		}
 		r.Changes = append(r.Changes, "使用 "+infraRoot()+" · "+sharedName(c)+" · 创建 "+localAPI)
+	}
+	manualCheck := s.mode == "manual" && apiConfigured()
+	if manualCheck {
+		r.Changes = append(r.Changes, "使用 API 配置验证 MySQL 和 Redis 连接")
 	}
 	if s.mode == "manual" && !apiConfigured() {
 		sample, err := read(".", "api_go/config/config.example.yml")
@@ -355,12 +421,42 @@ func (s setupOptions) execute(c config, o options, r *result) error {
 		}
 	}
 	withAgent := (s.mode == "docker" || s.mode == "shared" || s.infra && s.initDB) && agentSource(c) && slices.Contains(apps, "agent")
-	if sharedProto() && len(protocolTargets(c, apps)) > 0 {
+	if (!s.skip || s.initDB) && sharedProto() && len(protocolTargets(c, apps)) > 0 {
 		r.Changes = append(r.Changes, "生成所选端的协议代码")
 	}
+	withAgent = withAgent && os.Getenv("AGENT_DSN") == ""
 	if withAgent {
-		if _, err := prepareAgent(c, true, r); err != nil {
+		if data, err := read(".", ".env.agent"); err == nil && s.mode == "shared" && bytes.Contains(data, []byte("AGENT_DSN=")) {
+			agentState, e = inspectShared(sharedName(c)+"_agent", true, data)
+			if e != nil {
+				return e
+			}
+		} else if err == nil {
+			// 保留已绑定的库，包括老版本独立容器，不能因重复 setup 切换助手历史。
+			withAgent = false
+			if !bytes.Contains(data, []byte("AGENT_DSN=")) {
+				r.Changes = append(r.Changes, "保留已有 .env.agent 配置")
+			}
+		} else if !os.IsNotExist(err) {
 			return err
+		}
+	}
+	if withAgent {
+		if s.mode == "docker" && c.Project.ID == "assistant" {
+			return invalid("业务库与助手库同名，请设置 AGENT_DSN")
+		}
+		if s.mode == "shared" && len(sharedName(c)) > 26 {
+			return invalid("共享助手库需要项目标识不超过 26 位或指定 AGENT_DSN")
+		}
+		r.Changes = append(r.Changes, "助手与 API 共用 MySQL 实例，独立库和账号")
+		if s.mode == "shared" {
+			if agentState == "" {
+				agentState, e = inspectShared(sharedName(c)+"_agent", true, nil)
+				if e != nil {
+					return e
+				}
+			}
+			r.Changes = append(r.Changes, "助手库 "+sharedName(c)+"_agent · "+string(agentState))
 		}
 	}
 	if o.dry {
@@ -395,8 +491,8 @@ func (s setupOptions) execute(c config, o options, r *result) error {
 			return e
 		}
 	}
-	if s.mode == "shared" {
-		pending, e = sharedConfigs(c)
+	if apiState != "" && (configureShared || s.initDB) {
+		pending, e = sharedConfigs(c, apiState)
 		if e != nil {
 			return e
 		}
@@ -408,7 +504,13 @@ func (s setupOptions) execute(c config, o options, r *result) error {
 	}
 	r.Message = "初始化完成 · " + c.Project.ID
 	if s.mode == "manual" && pending[localAPI] != nil {
-		r.Message = "请填写 " + localAPI + "，确认目标为空库后执行 ddstarter setup --init-db --skip-deps --yes"
+		r.Message = "请填写 " + localAPI + "，运行 ddstarter setup --mode manual --skip-deps --yes 验证连接，确认空库再用 --init-db"
+	}
+	if manualCheck {
+		if err := checkConnections(c); err != nil {
+			return err
+		}
+		r.Message += " · MySQL 和 Redis 连接正常"
 	}
 	if s.initDB {
 		if generate {
@@ -416,7 +518,6 @@ func (s setupOptions) execute(c config, o options, r *result) error {
 			if e = privateFile(adminFile, []byte("DDSTARTER_ADMIN_PASSWORD="+password+"\n")); e != nil {
 				return e
 			}
-			r.Message += "\n管理员 admin 初始密码见 " + adminFile + "，请登录后修改"
 		}
 		if e = runSetup(".", initJob, s.infra || s.mode == "shared", password); e != nil {
 			if generate {
@@ -425,8 +526,29 @@ func (s setupOptions) execute(c config, o options, r *result) error {
 			return e
 		}
 	}
+	if generate {
+		r.initialPassword = password
+		r.Message += "\n管理员 admin 初始密码已保存到 " + adminFile
+	}
+	if trace != nil {
+		if e = privateFile(traceFile, trace); e != nil {
+			return e
+		}
+		r.Message += " · Langfuse " + traceFile
+	}
+	if withAgent && !s.initDB && s.mode == "docker" {
+		// 已创建的独立助手容器继续使用原来的卷。
+		cmd := exec.Command("docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+c.Project.ID, "--filter", "label=com.docker.compose.service=agent-db")
+		out, err := cmd.Output()
+		if err != nil {
+			return err
+		}
+		if len(bytes.TrimSpace(out)) > 0 {
+			return nil
+		}
+	}
 	if withAgent {
-		if _, err := prepareAgent(c, false, &result{}); err != nil {
+		if err := setupAgentDB(c, agentState); err != nil {
 			return err
 		}
 	}
@@ -486,4 +608,17 @@ func runSetup(root string, j task, local bool, password string) error {
 		return fmt.Errorf("%s 执行 %s 失败 %w", j.dir, j.args[0], e)
 	}
 	return nil
+}
+
+// localListener 仅在默认端口被占用时让系统选择可用回环端口。
+func localListener(port string) (net.Listener, error) {
+	n, err := strconv.ParseUint(port, 10, 16)
+	if err != nil || n == 0 {
+		return nil, invalid("本机端口无效")
+	}
+	ln, err := net.Listen("tcp4", "127.0.0.1:"+port)
+	if err != nil {
+		return net.Listen("tcp4", "127.0.0.1:0")
+	}
+	return ln, nil
 }

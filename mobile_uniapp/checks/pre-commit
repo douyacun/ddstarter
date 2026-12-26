@@ -1,0 +1,23 @@
+#!/bin/sh
+# 以暂存版本为准。依赖从开发机解析，不必生成协议或连接服务。
+(
+  set -eu
+  prefix=mobile_uniapp/
+  if git cat-file -e :package.json 2>/dev/null && ! git cat-file -e :mobile_uniapp/package.json 2>/dev/null; then
+    prefix=
+  fi
+  if git diff --cached --quiet -- "${prefix:-.}"; then exit 0; fi
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/mobile-arch.XXXXXXXX")
+  trap 'rm -rf "$tmp"' EXIT
+  git ls-files -z -- "${prefix:-.}" > "$tmp/index-files"
+  git checkout-index --prefix="$tmp/" --stdin -z < "$tmp/index-files"
+  export NODE_PATH="$PWD/${prefix}node_modules"
+  cd "$tmp/$prefix"
+  if ! node -e "require.resolve('typescript'); require.resolve('@vue/compiler-sfc')" 2>/dev/null; then
+    echo '请在 mobile_uniapp 安装锁定依赖并确认 Node 可用' >&2
+    exit 1
+  fi
+  node checks/architecture.cjs
+)
+status=$?
+if [ "$status" -ne 0 ]; then exit "$status"; fi

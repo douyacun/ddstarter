@@ -1,0 +1,27 @@
+name: Agent verification
+on: [pull_request, push]
+permissions:
+  contents: read
+jobs:
+  agent-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: agent_go/go.sum
+      - name: Check architecture and load project configuration
+        run: make -C agent_go arch-check config-check
+      - name: Generate only the engine contracts
+        env:
+          GOWORK: 'off'
+        run: |
+          go install github.com/bufbuild/buf/cmd/buf@v1.54.0
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.6
+          go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.18.1
+          buf generate proto --template proto/buf.agent.yaml --path proto/agent --path proto/common/v1/base.proto
+      - name: Test, vet and build
+        run: make -C agent_go verify

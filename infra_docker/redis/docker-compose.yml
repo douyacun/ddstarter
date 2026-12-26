@@ -1,0 +1,31 @@
+name: @PROJECT@-redis
+services:
+  redis:
+    image: ${REDIS_IMAGE:-redis:7.2-alpine@sha256:2f66de68111e64c3927859f158f8e666066dae2b97d9f82770a6f37a5aa1c335}
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?请设置缓存密码}
+    # 密码只写入内存文件，禁止把密码展开到启动参数。
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        case "$$REDIS_PASSWORD" in *[!a-zA-Z0-9_-]*) echo "Redis 密码仅支持字母、数字、下划线和连字符"; exit 1;; esac
+        umask 077
+        printf 'requirepass %s\nappendonly yes\n' "$$REDIS_PASSWORD" >/tmp/redis.conf
+        exec redis-server /tmp/redis.conf
+    user: redis
+    tmpfs: [/tmp]
+    volumes:
+      - data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    container_name: @PROJECT@-redis
+networks:
+  default:
+    external: true
+    name: @PROJECT@-network
+volumes:
+  data: {}

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Agent Development"
+  short_description: "开发 DDStarter 助手、引擎与运行时技能并验证职责边界"

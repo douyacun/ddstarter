@@ -12,8 +12,8 @@ import (
 var errBack = errors.New("已返回上一步")
 var presetNames = []string{"management", "ai", "site", "saas", "app", "tool", "all", "custom"}
 var presetTargets = map[string]string{
-	"management": "api,admin", "ai": "api,admin,agent", "site": "web", "saas": "api,admin,web,member",
-	"app": "api,admin,mobile,member", "tool": "desktop", "all": strings.Join(targets, ","),
+	"management": "api,admin", "ai": "api,admin,agent", "site": "web", "saas": "api,admin,web",
+	"app": "api,admin,mobile", "tool": "desktop", "all": strings.Join(targets, ","),
 }
 
 // presetPlatforms 全端预设包含三个平台，其余预设从微信小程序开始。
@@ -51,9 +51,20 @@ func (m choiceMenu) input(label, def string, check func(string) error) (string, 
 	}
 }
 
-// localRoot 在输入来源时检查所有模板共用的项目指南，不能仅凭同名 api_go 目录识别模板。
-// 显式输入的路径始终由用户决定。缺文件时不切换来源、不在工作区补建文件。
+// nestedTemplate 只在当前目录不是维护仓时推荐子仓。工作区也可能有 AGENTS.md 和其他项目的 api_go。
+func nestedTemplate(root string) bool {
+	if _, err := os.Lstat(filepath.Join(root, "cli", "files.txt")); !os.IsNotExist(err) {
+		return false
+	}
+	info, err := os.Lstat(filepath.Join(root, "ddstarter", "cli", "files.txt"))
+	return err == nil && info.Mode().IsRegular()
+}
+
+// localRoot 显式路径错误时给出子仓位置，不静默切换来源。解压的模板可以不含 CLI。
 func localRoot(root string) error {
+	if nestedTemplate(root) {
+		return invalid(fmt.Sprintf("请指定 DDStarter 模板根目录 %q，当前目录 %q 是其父目录（请核对 AGENTS.md 和 cli/files.txt）", filepath.Join(root, "ddstarter"), root))
+	}
 	info, err := os.Lstat(filepath.Join(root, "AGENTS.md"))
 	if err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("无法检查本地模板目录 %s：%w", root, err)
@@ -64,12 +75,9 @@ func localRoot(root string) error {
 	return nil
 }
 
-// localDefault 仅在用户主动选择本地来源后推荐子目录，避免把项目父目录当成模板。
 func localDefault() string {
-	if localRoot(".") != nil && localRoot("./ddstarter") == nil {
-		if info, err := os.Stat("ddstarter/cli/files.txt"); err == nil && info.Mode().IsRegular() {
-			return "./ddstarter"
-		}
+	if nestedTemplate(".") {
+		return "./ddstarter"
 	}
 	return "."
 }
@@ -78,19 +86,19 @@ func localDefault() string {
 func (m choiceMenu) source(o *options, c config) error {
 	raw := defaultSource(*o, c)
 	current := "local"
-	if raw == codeupSource {
-		current = "codeup"
+	if raw == officialSource {
+		current = "github"
 	} else if strings.Contains(raw, "://") {
 		current = "https"
 	}
-	choice, err := m.one("模板来源", []string{"codeup", "local", "https"}, current)
+	choice, err := m.one("模板来源", []string{"github", "local", "https"}, current)
 	if err != nil {
 		return err
 	}
 	switch choice {
-	case "codeup":
-		o.source = codeupSource
-		if current != "codeup" {
+	case "github":
+		o.source = officialSource
+		if current != "github" {
 			o.sha, o.release = "", ""
 		}
 	case "local":
@@ -149,7 +157,7 @@ func moduleInput(v string) error {
 }
 func addressInput(v string) error {
 	if v == "" {
-		return invalid("不含 API 时，后台或会员需要已有 API 地址")
+		return invalid("不含 API 时，后台或用户端需要已有 API 地址")
 	}
 	return validateOrigin(v)
 }
@@ -158,14 +166,6 @@ func addressInput(v string) error {
 func (m choiceMenu) create(c config, o options, p preferences, r *result) error {
 	fmt.Fprintln(m.out, "创建项目 · 菜单按 b 返回、q 取消，文本输入 :back 返回、:q 取消")
 	explicitAPI := o.apiURL
-	initialPlatforms := o.platforms
-	preset := o.preset
-	if preset == "" {
-		preset = "management"
-		if o.targets != "" {
-			preset = "custom"
-		}
-	}
 	prefix := p["modulePrefix"]
 	if prefix == "" {
 		prefix = "example.com"
@@ -174,7 +174,6 @@ func (m choiceMenu) create(c config, o options, p preferences, r *result) error 
 		src = iota
 		identity
 		name
-		kind
 		apps
 		module
 		address
@@ -188,7 +187,7 @@ func (m choiceMenu) create(c config, o options, p preferences, r *result) error 
 		case module:
 			return has(c, "api")
 		case address:
-			return !has(c, "api") && (has(c, "admin") || has(c, "member"))
+			return !has(c, "api") && (has(c, "admin") || userLogin(c))
 		case platform:
 			return has(c, "mobile")
 		case deploy:
@@ -227,18 +226,6 @@ func (m choiceMenu) create(c config, o options, p preferences, r *result) error 
 				}
 				return nil
 			})
-		case kind:
-			var next string
-			next, err = m.one("项目预设（下一步可调整）", presetNames, preset)
-			if err == nil && next != preset {
-				preset = next
-				if next != "custom" {
-					c.Targets = strings.Split(presetTargets[next], ",")
-					if initialPlatforms == "" {
-						o.platforms = ""
-					}
-				}
-			}
 		case apps:
 			var selected []string
 			selected, err = m.choose("应用和功能", targets, c.Targets, true)
@@ -263,7 +250,7 @@ func (m choiceMenu) create(c config, o options, p preferences, r *result) error 
 			o.apiURL, err = m.input("已有 API 源地址", o.apiURL, addressInput)
 		case platform:
 			if o.platforms == "" {
-				o.platforms = presetPlatforms(preset)
+				o.platforms = presetPlatforms(o.preset)
 			}
 			var ps []string
 			ps, err = m.choose("移动平台", platforms, strings.Split(o.platforms, ","), true)
@@ -374,11 +361,17 @@ func (m choiceMenu) confirm(c config, paths []string, action string) error {
 }
 
 // nextSteps 只列出已选端实际能运行的命令，多平台开发时限定一个目标。
-func nextSteps(c config, installed bool) string {
+func nextSteps(c config, installed bool, services string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "已创建 %s，下一步\n  cd %s\n", c.Project.Name, c.Project.ID)
-	if !installed {
+	if !installed && !(has(c, "api") && services == "later") {
 		b.WriteString("  ddstarter setup --mode deps --yes\n")
+	}
+	if has(c, "api") && services == "later" {
+		b.WriteString("  ddstarter setup\n")
+	}
+	if services == "manual" {
+		b.WriteString("  # 填写 api_go/config/config.yml，运行 ddstarter setup --mode manual --skip-deps --yes 验证，确认空库后执行 ddstarter setup --init-db --skip-deps --yes\n")
 	}
 	b.WriteString("  ddstarter start")
 	if len(c.Platforms) > 1 {

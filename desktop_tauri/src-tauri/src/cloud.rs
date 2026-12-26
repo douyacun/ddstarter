@@ -16,6 +16,11 @@ pub async fn request(
     let config: Value =
         serde_json::from_str(include_str!("../../project.json")).map_err(|_| "项目配置无效")?;
     let endpoint = config["api"].as_str().unwrap_or("");
+    // 仅开发构建跟随本机联启端口，发行包只使用项目配置。
+    #[cfg(debug_assertions)]
+    let dev_origin = std::env::var("DDSTARTER_API_URL").ok();
+    #[cfg(debug_assertions)]
+    let endpoint = dev_origin.as_deref().unwrap_or(endpoint);
     if config["member"] != true || endpoint.is_empty() {
         return Err("未配置会员服务".into());
     }

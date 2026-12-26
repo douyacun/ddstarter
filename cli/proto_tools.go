@@ -78,7 +78,7 @@ func protoTools(path string, goCode, ts bool) (string, string, error) {
 func protocolTargets(c config, apps []string) []string {
 	var targets []string
 	for _, t := range apps {
-		if t == "api" || t == "admin" || t == "agent" && agentSource(c) || has(c, "member") && (t == "web" || t == "mobile") {
+		if t == "api" || t == "admin" || t == "agent" && agentSource(c) || userLogin(c) && (t == "web" || t == "mobile") {
 			targets = append(targets, t)
 		}
 	}

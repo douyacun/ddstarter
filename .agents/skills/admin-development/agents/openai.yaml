@@ -1,0 +1,3 @@
+interface:
+  display_name: "Admin Development"
+  short_description: "按 DDStarter 架构开发管理后台并验证双端双语交互"

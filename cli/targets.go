@@ -13,11 +13,30 @@ import (
 )
 
 // 顺序也是生成声明和启动进程的稳定顺序，避免平台增补产生无关差异。
-var targets = []string{"api", "admin", "web", "mobile", "desktop", "member", "agent"}
+var targets = []string{"api", "admin", "web", "mobile", "desktop", "agent"}
 var platforms = []string{"weixin", "android", "ios"}
 var directories = map[string]string{"api": "api_go", "admin": "admin_react", "web": "web_nextjs", "mobile": "mobile_uniapp", "desktop": "desktop_tauri"}
 
 func has(c config, t string) bool { return slices.Contains(c.Targets, t) }
+
+// userLogin 由用户端自动启用登录，旧项目仍按原声明裁剪，避免升级后改变文件和授权边界。
+func userLogin(c config) bool {
+	if c.UserAccounts {
+		return hasUserClient(c)
+	}
+	return has(c, "member")
+}
+
+func hasUserClient(c config) bool {
+	return has(c, "web") || has(c, "mobile") || has(c, "desktop")
+}
+
+func targetOrder(c config) []string {
+	if !c.UserAccounts {
+		return []string{"api", "admin", "web", "mobile", "desktop", "member", "agent"}
+	}
+	return targets
+}
 
 // agentSource 依据所选快照决定交付方式，旧版只提供配置或客户端入口。
 func agentSource(c config) bool {
@@ -36,7 +55,7 @@ func appDir(c config, t string) string {
 }
 
 func normalize(c *config) {
-	for _, pair := range []struct{ list, order []string }{{c.Targets, targets}, {c.Platforms, platforms}} {
+	for _, pair := range []struct{ list, order []string }{{c.Targets, targetOrder(*c)}, {c.Platforms, platforms}} {
 		slices.SortFunc(pair.list, func(a, b string) int { return slices.Index(pair.order, a) - slices.Index(pair.order, b) })
 	}
 	c.APIURL = strings.TrimSuffix(c.APIURL, "/")
@@ -44,7 +63,7 @@ func normalize(c *config) {
 
 // 校验客户端组合。服务地址只表示无凭据的源，业务前缀由各端适配层附加。
 func validateTargets(c config) error {
-	for _, pair := range []struct{ list, order []string }{{c.Targets, targets}, {c.Platforms, platforms}} {
+	for _, pair := range []struct{ list, order []string }{{c.Targets, targetOrder(c)}, {c.Platforms, platforms}} {
 		for i, v := range pair.list {
 			if !slices.Contains(pair.order, v) || slices.Contains(pair.list[:i], v) {
 				return invalid("未知或重复的选择 " + v)
@@ -57,7 +76,7 @@ func validateTargets(c config) error {
 	if err := validateFeatures(c); err != nil {
 		return err
 	}
-	if (has(c, "member") || has(c, "admin")) && !has(c, "api") && c.APIURL == "" {
+	if (userLogin(c) || has(c, "admin")) && !has(c, "api") && c.APIURL == "" {
 		return invalid("请指定 api 或 --api-url")
 	}
 	if err := validateOrigin(c.APIURL); err != nil {
@@ -72,16 +91,54 @@ func validateTargets(c config) error {
 // 仅复制所选端需要的模板。会员按项目共享，后台助手不能自动打开用户端入口。
 func include(c config, p string) bool {
 	dir, rest, _ := strings.Cut(p, "/")
-	if c.Deploy == "none" && (dir == "deploy" || relDocker(rest)) {
+	if c.Deploy == "none" && (dir == "deploy" || dir == "infra_docker" || rest == "Makefile" || relDocker(rest)) {
 		return false
 	}
-	member := has(c, "member")
+	member := userLogin(c)
 	switch dir {
+	case "infra_docker":
+		service, _, _ := strings.Cut(rest, "/")
+		switch service {
+		case "mysql":
+			return has(c, "api") || agentSource(c)
+		case "redis":
+			return has(c, "api")
+		case "agent":
+			return agentSource(c)
+		case "api", "admin", "web":
+			return has(c, service)
+		}
+		return has(c, "api") || has(c, "admin") || has(c, "web") || agentSource(c)
 	case "go.work":
 		return has(c, "api") || agentSource(c)
 	case "pnpm-workspace.yaml":
 		return has(c, "admin") || member && (has(c, "mobile") || has(c, "web"))
+	case ".codex":
+		return has(c, "api") || agentSource(c) || has(c, "admin") || has(c, "mobile")
+	case ".github":
+		if rest == "workflows/mobile-verify.yml" {
+			return has(c, "mobile")
+		}
+		if rest == "workflows/admin-verify.yml" {
+			return has(c, "admin")
+		}
+		if rest == "workflows/agent-verify.yml" {
+			return agentSource(c)
+		}
+		return has(c, "api")
 	case ".agents":
+		if strings.HasPrefix(rest, "skills/mobile-development/") || strings.HasPrefix(rest, "skills/mobile-review/") {
+			return has(c, "mobile")
+		}
+		if strings.HasPrefix(rest, "skills/admin-development/") || strings.HasPrefix(rest, "skills/admin-review/") {
+			return has(c, "admin")
+		}
+		if strings.HasPrefix(rest, "skills/agent-development/") || strings.HasPrefix(rest, "skills/agent-review/") {
+			return agentSource(c)
+		}
+		if strings.HasPrefix(rest, "skills/api-development/") || strings.HasPrefix(rest, "skills/api-review/") {
+			return has(c, "api")
+		}
 		if strings.HasPrefix(rest, "skills/i18n/") {
 			return has(c, "admin") || has(c, "api")
 		}
@@ -192,7 +249,7 @@ func include(c config, p string) bool {
 // renderClient 只渲染明确管理的配置字段，品牌名始终以 JSON 字符串编码。
 func renderClient(path string, b []byte, c config) ([]byte, error) {
 	dir, rel, _ := strings.Cut(path, "/")
-	member := has(c, "member")
+	member := userLogin(c)
 	if !member && rel == "Dockerfile" && dir == "web_nextjs" {
 		// 纯静态站无协议、工作区和生成器依赖。
 		var lines []string
@@ -326,31 +383,61 @@ func projectGit(root string, args ...string) error {
 	return nil
 }
 
-// newRepository 仅提交临时目录中的生成文件，依赖安装和运行时配置在首次提交之后执行。
-func newRepository(root string) error {
+// newRepository 创建时只处理临时项目。增补时只提交本次生成的文件，避免带入已有业务文件。
+func newRepository(root string, paths ...string) error {
 	if err := initGit(root); err != nil {
 		return err
 	}
-	if err := projectGit(root, "add", "--all", "--", "."); err != nil {
+	if len(paths) == 0 {
+		paths = []string{"."}
+	}
+	if err := projectGit(root, append([]string{"add", "--"}, paths...)...); err != nil {
 		return err
 	}
-	return projectGit(root, "commit", "-q", "-m", "项目初始化")
+	if err := projectGit(root, "commit", "-q", "-m", "项目初始化"); err != nil {
+		return err
+	}
+	// 只在新仓写入固定入口，不执行模板提供的脚本，不覆盖用户 Git 模板。
+	if _, err := os.Stat(filepath.Join(root, ".codex", "gate.py")); os.IsNotExist(err) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	hook := filepath.Join(root, ".git", "hooks", "pre-commit")
+	if err := os.MkdirAll(filepath.Dir(hook), 0755); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(hook, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0755)
+	if err != nil {
+		return fmt.Errorf("保留已有钩子，请手工串联门禁: %w", err)
+	}
+	if _, err = file.WriteString("#!/bin/sh\nset -eu\nexec python3 .codex/gate.py staged\n"); err != nil {
+		file.Close()
+		return err
+	}
+	return file.Close()
 }
 
-// 分仓模式保留根仓维护契约与项目声明。各端自带生成物、依赖锁和构建入口。
+// separateDirs 根据实际交付清单建仓，跳过根目录文件和本地 Skills。
+func separateDirs(c config) []string {
+	var dirs []string
+	for _, p := range selected(c) {
+		d, _, ok := strings.Cut(p, "/")
+		if ok && d != ".agents" && d != ".codex" && d != ".github" && !slices.Contains(dirs, d) {
+			dirs = append(dirs, d)
+		}
+	}
+	return dirs
+}
+
 func repositories(root string, c config) error {
-	if c.Git == "none" {
-		return nil
-	}
-	if e := newRepository(root); e != nil {
-		return e
-	}
-	if c.Git == "separate" {
-		for _, t := range c.Targets {
-			if d := appDir(c, t); d != "" {
-				if e := newRepository(filepath.Join(root, d)); e != nil {
-					return e
-				}
+	switch c.Git {
+	case "mono":
+		return newRepository(root)
+	case "separate":
+		for _, d := range separateDirs(c) {
+			if err := newRepository(filepath.Join(root, d)); err != nil {
+				return err
 			}
 		}
 	}
@@ -399,12 +486,16 @@ func environmentExample(source string, c config) ([]byte, error) {
 				}
 			case "WEB_IMAGE", "API_IMAGE", "ADMIN_IMAGE":
 				value = strings.Replace(value, "ddstarter-", c.Project.ID+"-", 1)
-			case "DDSTARTER_MEMBER_ENABLED", "DDSTARTER_MEMBER_AI":
-				if has(c, "member") {
+			case "DDSTARTER_MEMBER_ENABLED":
+				if c.UserAccounts || userLogin(c) {
+					value = "1"
+				}
+			case "DDSTARTER_MEMBER_AI":
+				if userLogin(c) {
 					value = "1"
 				}
 			case "ADMIN_API_ORIGIN", "MEMBER_API_URL":
-				if key == "MEMBER_API_URL" && !has(c, "member") {
+				if key == "MEMBER_API_URL" && !userLogin(c) {
 					continue
 				}
 				if !has(c, "api") && c.APIURL != "" {
@@ -429,11 +520,9 @@ func relDocker(p string) bool {
 
 // validateFeatures 在向导选择阶段与非交互创建中使用同一套功能依赖规则。
 func validateFeatures(c config) error {
-	if has(c, "member") && !has(c, "api") && !has(c, "web") && !has(c, "mobile") && !has(c, "desktop") {
-		return invalid("会员需要客户端或 API")
-	}
-	if has(c, "agent") && !has(c, "member") && !has(c, "admin") {
-		return invalid("助手需要 admin 或 member")
+
+	if has(c, "agent") && !userLogin(c) && !has(c, "admin") {
+		return invalid("助手需要后台、网站、移动端或桌面端")
 	}
 	return nil
 }

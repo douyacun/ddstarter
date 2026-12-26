@@ -1,0 +1,35 @@
+name: Admin verification
+on: [pull_request, push]
+permissions:
+  contents: read
+jobs:
+  admin-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '10'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Install locked dependencies
+        env:
+          HUSKY: '0'
+        run: |
+          (cd proto && pnpm install --frozen-lockfile)
+          (cd admin_react && pnpm install --frozen-lockfile)
+      - name: Generate browser contracts
+        env:
+          GOWORK: 'off'
+        run: |
+          go install github.com/bufbuild/buf/cmd/buf@v1.54.0
+          export PATH="$PWD/admin_react/node_modules/.bin:$PATH"
+          buf generate proto --template proto/buf.web.yaml --path proto/agent --path proto/system --path proto/common
+      - run: cd admin_react && pnpm verify

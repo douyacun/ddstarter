@@ -19,20 +19,21 @@ type choiceMenu struct {
 }
 
 var menuLabels = map[string]string{
-	"setup-shared": "共享 infra_docker · 使用项目专属库",
+	"trace-env":    "导入终端地址和项目密钥到 .env.langfuse",
+	"trace-manual": "手动填写 .env.langfuse",
+	"trace-off":    "关闭追踪 · 不继承终端配置",
+	"setup-later":  "暂不配置 · 稍后运行 ddstarter setup",
+	"setup-shared": "复用 infra_docker（推荐）· 使用项目专属库",
 	"setup-docker": "独立 Docker · 启动 MySQL 和 Redis",
 	"setup-manual": "手动配置 · 自备 MySQL 和 Redis",
 	"setup-deps":   "仅安装依赖",
-	"codeup":       "官方固定模板 " + templateVersion, "local": "本地模板目录", "https": "自建 HTTPS 模板",
-	"management": "管理系统 · API + 后台", "ai": "AI 应用 · API + 后台 + 助手",
-	"site": "企业官网 · 网站", "saas": "SaaS · API + 后台 + 网站 + 会员",
-	"app": "移动应用 · API + 后台 + 移动端 + 会员", "tool": "桌面工具", "all": "全部应用与功能", "custom": "自定义 · 保留当前选择",
+	"github":       "官方固定模板 " + templateVersion, "local": "本地模板目录", "https": "自建 HTTPS 模板",
 	"confirm": "确认执行", "edit": "返回修改", "files": "查看文件清单", "cancel": "取消操作",
 
 	"api": "Go 后端", "admin": "管理后台", "web": "网站", "mobile": "移动端", "desktop": "桌面工具",
-	"member": "会员（需 API 或用户端）", "agent": "AI 助手（需后台或会员）",
+	"agent":  "AI 助手（需后台或用户端）",
 	"weixin": "微信小程序", "android": "Android 应用", "ios": "iOS 应用",
-	"mono": "单仓管理全部应用", "separate": "各应用独立建仓", "docker": "生成容器和部署配置",
+	"mono": "单仓管理全部应用", "separate": "应用、协议、部署独立建仓，根目录不建仓", "docker": "生成容器和部署配置",
 }
 
 // keyMode 仅在标准终端具备系统 stty 时逐键读取。保存完整终端参数，退出时恢复回显和行输入。
@@ -221,9 +222,9 @@ func (m choiceMenu) navigate(title string, values, defaults []string, multi bool
 			}
 			notice = "请至少选择一项"
 		}
-		// 勾选时立即显示依赖缺项，保留选择，避免擅自增加后台或会员能力。
+		// 勾选时立即显示依赖缺项，保留选择，避免擅自增加应用。
 		if slices.Equal(values, targets) && len(selected) > 0 {
-			if err := validateFeatures(config{Targets: selected}); err != nil {
+			if err := validateFeatures(config{Targets: selected, UserAccounts: true}); err != nil {
 				notice = m.color("33", err.Error())
 			}
 		}

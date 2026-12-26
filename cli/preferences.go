@@ -18,7 +18,7 @@ ddstarter config reset [键]              清除指定选项或全部个人偏�
   modulePrefix     Go 模块前缀，如 douyacun.com
   git              mono | separate | none
   deploy           docker | none
-  templateSource   codeup 或本地模板绝对路径
+  templateSource   github 或本地模板绝对路径
   packageManager   pnpm（沿用模板锁文件）
 文件 ~/.ddstarter/config.yaml。仅影响新项目，不保存密码和密钥。`
 
@@ -33,7 +33,7 @@ func checkPreference(key, value string) error {
 	case "deploy":
 		ok = value == "docker" || value == "none"
 	case "templateSource":
-		ok = value == "codeup" || filepath.IsAbs(value) && !strings.ContainsAny(value, "\r\n\x00")
+		ok = value == "github" || value == "codeup" || filepath.IsAbs(value) && !strings.ContainsAny(value, "\r\n\x00")
 	case "packageManager":
 		ok = value == "pnpm"
 	}
@@ -152,8 +152,8 @@ func (p preferences) applyDefaults(c *config, o *options) {
 	}
 	if o.source == "" && o.release == "" && o.sha == "" {
 		o.source = p["templateSource"]
-		if o.source == "codeup" {
-			o.source = codeupSource
+		if o.source == "github" || o.source == "codeup" {
+			o.source = officialSource
 		}
 	}
 	if c.Project.Module == "" && has(*c, "api") && c.Project.ID != "" && p["modulePrefix"] != "" {

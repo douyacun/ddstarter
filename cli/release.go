@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const templateVersion = "2.4.0"
+const templateVersion = version
 const archiveLimit = 64 << 20
 
 func checksum(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
@@ -81,7 +81,7 @@ func exclusive(path string, b []byte) error {
 
 // 远程与缓存都重新核验外部固定摘要。禁止跳转，缓存失败不回退到其他版本。
 func archive(o options) ([]byte, error) {
-	if o.source != codeupSource {
+	if o.source != officialSource {
 		if err := validateOrigin(origin(o.source)); err != nil {
 			return nil, err
 		}
@@ -101,8 +101,8 @@ func archive(o options) ([]byte, error) {
 		return nil, invalid("离线模板缓存缺失或摘要不匹配")
 	}
 	var b []byte
-	if o.source == codeupSource {
-		b, e = codeupArchive(o)
+	if o.source == officialSource {
+		b, e = officialArchive(o)
 	} else {
 		b, e = httpArchive(o.source)
 	}
@@ -178,7 +178,7 @@ func resolve(o *options, c *config) (func(), error) {
 		o.release = c.Template.Version
 	}
 	// 版本和摘要成对绑定。旧项目补端仍使用原始清单、ZIP 版本标记和生成说明。
-	if o.source == codeupSource {
+	if o.source == officialSource {
 		if o.release == "" {
 			o.release = templateVersion
 		}

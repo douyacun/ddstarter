@@ -5,7 +5,8 @@ import { registerCatalog, XCard } from '@ant-design/x-card';
 import { Alert, Button, Space, Tag } from 'antd';
 import MenuTree from '../system/Role/components/MenuTree';
 import type { Grant } from '../system/Role/permissions';
-import { capability, type Surface, type Role, type Diff } from './surface';
+import { capability, isQueryCard, type Surface, type Role, type Diff } from './surface';
+import { toolLabel } from './skills';
 import { AdminQuery } from './Review';
 import styles from './index.less';
 
@@ -168,6 +169,13 @@ class Boundary extends Component<{ children: ReactNode }> {
 export default function Card(props: Props) {
   useIntl();
   const { card, expanded, status, open } = props;
+  if (!expanded && isQueryCard(card)) {
+    return (
+      <Button id={'open-' + card.id} type="link" onClick={open}>
+        {toolLabel(card.data.tool)} · {msg(props.selectedTask ? 'cards.workspace' : 'cards.open')}
+      </Button>
+    );
+  }
   return (
     <section className={styles.card} data-active={props.selectedTask}>
       {status && <small>{status}</small>}

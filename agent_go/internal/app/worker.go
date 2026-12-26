@@ -133,7 +133,7 @@ func (s *Engine) work(ctx context.Context) {
 						slog.Warn("模型或工具调用失败", "run", t.id)
 					}
 				}
-				final, finishErr := s.change(ctx, t.u, t.id, "", func(current *pb.Run, _ string) (bool, error) {
+				final, finishErr := s.change(observability.FinishContext(ctx, traced), t.u, t.id, "", func(current *pb.Run, _ string) (bool, error) {
 					if current.State != "running" {
 						return false, nil
 					}

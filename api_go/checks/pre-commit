@@ -1,0 +1,19 @@
+#!/bin/sh
+# Git 从仓库根执行。只读暂存快照，支持单仓和 api_go 独立仓。
+set -eu
+prefix=api_go/
+if git cat-file -e :go.mod 2>/dev/null && ! git cat-file -e :api_go/go.mod 2>/dev/null; then
+  prefix=
+fi
+if git diff --cached --quiet -- "${prefix:-.}"; then exit 0; fi
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/api-arch.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+git ls-files -z -- "${prefix:-.}" > "$tmp/index-files"
+git checkout-index --prefix="$tmp/" --stdin -z < "$tmp/index-files"
+base=${prefix}checks/baseline.txt
+if git cat-file -e "HEAD:$base" 2>/dev/null; then
+  git show "HEAD:$base" > "$tmp/previous"
+  sh "$tmp/${prefix}checks/compare-baseline.sh" "$tmp/previous" "$tmp/$base"
+fi
+cd "$tmp/$prefix"
+GOWORK=off GO111MODULE=off go test -count=1 architecture_test.go

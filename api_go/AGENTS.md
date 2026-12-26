@@ -1,6 +1,15 @@
 # API 开发约定
 
-- API 的 main.go 注册命令，command 负责装配和生命周期，internal/handler 下的入口适配协议，共用应用函数编排业务，internal/dao 负责持久化，internal/middleware 处理身份与授权。业务规则不得依赖传输框架或端侧界面。
+## 架构与独立审查
+
+遵循[本地门禁](../.codex/README.md)。未验证、未独审或 P0/P1 未清零不得提交或宣称通过。
+
+- 开工、恢复和返修先读[架构规范](docs/architecture.md)，按 A01–A10 核对。新业务按模块分层，现有路径只做必要维护和接线。未经确认禁止扩展目录、扩大基线或降低门禁。
+- 开发用 [api-development](../.agents/skills/api-development/SKILL.md)，每轮执行 make -C api_go arch-check。交付前从项目根执行 make -C api_go verify。
+- 提交或交付前按 [api-review](../.agents/skills/api-review/SKILL.md) 由独立审查者只读复核完整差异。P0、P1 修复后重新验证并复审。分别报告功能、架构、独审和未验证项。未独审不得放行。
+
+## 现有协议与兼容约束
+
 - 业务接口统一使用 ConnectRPC 和 net/http。禁止重新引入 Hertz 或旧 REST 适配器。验证码图片、文件及 Webhook 等专用 HTTP 入口按各自协议维护。禁止用内部 HTTP 回退绕过授权或重复执行写操作。
 - 在关键判断处说明原因和必须保持的条件，尤其是权限边界、锁顺序、事务快照、并发冲突、幂等、兼容转换及异步结果失效。不要逐行翻译代码。改行为时同步修订注释、示例和测试。
 - Proto 服务和 RPC 说明业务用途、调用身份、写入副作用及调用方需处理的错误。字段说明含义、单位、取值、是否可省略及缺省行为。枚举、状态、时间、金额、版本号和跨表 ID 要能从契约判断如何使用。

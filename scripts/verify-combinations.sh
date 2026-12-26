@@ -1,5 +1,5 @@
 #!/bin/sh
-# 在空目录按位枚举五种应用与两种功能。独立计算合法组合，避免把创建失败当成不支持。
+# 在空目录按位枚举五种应用与可选助手。独立计算合法组合，避免把创建失败当成不支持。
 set -eu
 base=$(cd "$(dirname "$0")/.." && pwd)
 cli=${1:-$base/cli/bin/ddstarter}
@@ -10,16 +10,15 @@ trap 'exit 1' HUP INT TERM
 cd "$work"
 count=0
 mask=1
-while [ "$mask" -lt 128 ]; do
+while [ "$mask" -lt 64 ]; do
   bits=$mask
   mask=$((mask+1))
-  # 低五位是应用。会员需要 API 或用户端，助手需要会员或后台。
+  # 低五位是应用。助手需要后台或用户端。
   [ $((bits & 31)) -ne 0 ] || continue
-  [ $((bits & 32)) -eq 0 ] || [ $((bits & 29)) -ne 0 ] || continue
-  [ $((bits & 64)) -eq 0 ] || [ $((bits & 34)) -ne 0 ] || continue
+  [ $((bits & 32)) -eq 0 ] || [ $((bits & 30)) -ne 0 ] || continue
   names=
   bit=1
-  for name in api admin web mobile desktop member agent; do
+  for name in api admin web mobile desktop agent; do
     if [ $((bits & bit)) -ne 0 ]; then names=${names:+$names,}$name; fi
     bit=$((bit*2))
   done

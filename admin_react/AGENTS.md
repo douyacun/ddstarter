@@ -8,6 +8,14 @@
 
 新增、修改或审查管理后台界面、路由和提示时，必须先读取 [i18n](../.agents/skills/i18n/SKILL.md)，同步维护简体中文与英文，禁止硬编码界面文案。运行 `pnpm i18n:check`，验证大屏和手机双向切换及输入保留。
 
+## 架构与独立审查
+
+遵循[本地门禁](../.codex/README.md)。未验证、未独审或 P0/P1 未清零不得提交或宣称通过。
+
+- 开工、恢复与返修先读[后台架构](docs/architecture.md)，按 R01–R10 确认改动归属与验收范围。
+- 开发按 [admin-development](../.agents/skills/admin-development/SKILL.md) 执行，每轮在后台运行 pnpm arch:check 和 pnpm i18n:check。不得扩大历史例外或放宽测试绕过失败。
+- 交付前运行 pnpm verify，由独立审查者按 [admin-review](../.agents/skills/admin-review/SKILL.md) 只读复核。P0/P1 修复后重新验证并复审，分别报告功能、架构、双端与双语、独审及未验证项。
+
 ## 管理端验证
 
 - 通过 @ddstarter/proto 按需导入共享类型和服务，不在应用内保留生成代码。

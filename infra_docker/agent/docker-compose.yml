@@ -1,0 +1,21 @@
+name: @PROJECT@-agent
+services:
+  agent:
+    image: ${IMAGE:?请先执行 make deploy}
+    env_file: .env
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    volumes:
+      - ./releases/${REVISION}/config:/config:ro
+      - ./releases/${REVISION}/agents:/agents:ro
+      - ./releases/${REVISION}/skills:/skills:ro
+      - files:/files
+    container_name: @PROJECT@-agent
+networks:
+  default:
+    external: true
+    name: @PROJECT@-network
+volumes:
+  files: {}

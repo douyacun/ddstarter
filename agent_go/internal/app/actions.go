@@ -104,7 +104,7 @@ func (s *Engine) SubmitUIAction(ctx context.Context, q *connect.Request[pb.Submi
 		// 调用者断开也必须收尾，未知结果只允许查看原运行，不重放草案。
 		end, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		messages := a2ui.CardMessages(r, a.Name, raw)
+		messages, result := a2ui.ProjectCard(r, a.Name, raw)
 		var out struct {
 			Approval  *pb.Approval
 			Unchanged bool
@@ -130,6 +130,7 @@ func (s *Engine) SubmitUIAction(ctx context.Context, q *connect.Request[pb.Submi
 			case len(messages) == 0:
 				x.State = "completed"
 				x.Text = "菜单未发生变化"
+				result = map[string]bool{"unchanged": true}
 			default:
 				x.State = "waiting"
 				x.Approval = out.Approval
@@ -137,6 +138,7 @@ func (s *Engine) SubmitUIAction(ctx context.Context, q *connect.Request[pb.Submi
 			}
 			return true, nil
 		}, messages...)
+		observability.CaptureUIAction(ctx, a.Name, args, result, r, e)
 		finish(r, e)
 		if e != nil {
 			logLostResult(end, s, u, runID)

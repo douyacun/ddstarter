@@ -60,6 +60,7 @@ import { Review } from './Review';
 import Card from './Card';
 import {
   capability,
+  isQueryCard,
   restore,
   submission,
   type View,
@@ -512,7 +513,8 @@ function Chat({
   const shownCard = useRef('');
   const accept = (r: View) => {
     setBranch(r.runId);
-    const id = r.cards?.at(-1)?.id;
+    const latest = r.cards?.at(-1);
+    const id = latest && !isQueryCard(latest) ? latest.id : undefined;
     if (id && id !== shownCard.current) {
       shownCard.current = id;
       choose(id);
